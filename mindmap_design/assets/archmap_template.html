@@ -507,6 +507,22 @@
       background: var(--accent-blue);
       color: #090D16;
     }
+    .arch-review-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent-blue);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .arch-review-card.v-bug { border-left-color: #f43f5e; }
+    .arch-review-card.v-risk { border-left-color: #fbbf24; }
+    .arch-review-card.v-ok { border-left-color: #34d399; }
+    .arch-review-badge {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 4px;
+    }
 
     .code-method-list {
       list-style: none;
@@ -759,7 +775,13 @@
 
     <div class="drawer-content">
       <button class="drawer-ai-btn" id="btnCopyArchContext" data-i18n="copy_ai">📋 Copy AI Context</button>
+      <button class="drawer-ai-btn" id="btnArchOpenMindmap" data-i18n="open_mindmap" style="display:none;">🧠 Show in Mind Map</button>
       <button class="drawer-ai-btn" id="btnArchOpenFlow" data-i18n="open_flow" style="display:none;">🔀 Inspect in Flow Map</button>
+
+      <div class="drawer-section" id="drawerReviewsSection" style="display:none;">
+        <div class="section-label" data-i18n="lbl_reviews">AI Review Verdicts</div>
+        <div id="drawerReviewsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
 
       <div class="drawer-section">
         <div class="section-label" data-i18n="lbl_source">Kaynak Kod Konumu (Source Truth)</div>
@@ -801,6 +823,7 @@
   <!-- EMBEDDED ARCHITECTURE DATA -->
   <script>
     const ARCH_DATA = __ARCH_DATA_JSON__;
+    const REVIEWS_DATA = __REVIEWS_JSON__;
   </script>
 
   <!-- INTERACTIVE APPLICATION SCRIPT -->
@@ -821,14 +844,16 @@
       const I18N = {
         en: { brand: "ARCH-MAP", search: "Search nodes, files, rules (Ctrl+K)...", theme: "Toggle dark / light theme",
               reset: "Reset view", prev: "Previous", next: "Next step", play: "▶ Play", pause: "⏸ Pause", close: "✕ Close",
-              step: "Step", line: "Line", copy_ai: "📋 Copy AI Context", open_flow: "🔀 Inspect in Flow Map", copied: "✓ Copied!", copy_path_hint: "Click to copy file path",
+              step: "Step", line: "Line", copy_ai: "📋 Copy AI Context", open_mindmap: "🧠 Show in Mind Map", open_flow: "🔀 Inspect in Flow Map", copied: "✓ Copied!", copy_path_hint: "Click to copy file path",
               export_svg: "⬇ SVG", export_svg_t: "Download standalone SVG",
+              lbl_reviews: "AI Review Verdicts", v_bug: "🔴 Bug", v_risk: "🟡 Risk", v_ok: "🟢 Intentional", v_info: "🔵 Note", fix_prefix: "Suggestion: ",
               lbl_source: "Source location (ground truth)", lbl_summary: "Responsibility", lbl_methods: "Key functions & signals",
               lbl_rules: "Rules & conventions", lbl_links: "Connected components" },
         tr: { brand: "MİMARİ HARİTA", search: "Düğüm, dosya veya kural ara (Ctrl+K)...", theme: "Koyu/Açık tema değiştir",
               reset: "Merkeze hizala", prev: "Önceki", next: "Sonraki adım", play: "▶ Oynat", pause: "⏸ Duraklat", close: "✕ Kapat",
-              step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
+              step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_mindmap: "🧠 Zihin Haritasında Göster", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
               export_svg: "⬇ SVG", export_svg_t: "SVG olarak indir",
+              lbl_reviews: "AI İnceleme Kararları", v_bug: "🔴 Hata", v_risk: "🟡 Risk", v_ok: "🟢 Bilinçli Tasarım", v_info: "🔵 Not", fix_prefix: "Öneri: ",
               lbl_source: "Kaynak kod konumu (gerçek kaynak)", lbl_summary: "Mimari sorumluluk", lbl_methods: "Kritik fonksiyon ve sinyaller",
               lbl_rules: "İş kuralları ve standartlar", lbl_links: "Bağlantılı bileşenler" }
       };
@@ -1036,9 +1061,53 @@
         });
 
         // Populate Drawer
+        const inStudio = window.parent !== window;
+        const btnArchOpenMindmap = document.getElementById("btnArchOpenMindmap");
+        if (btnArchOpenMindmap) btnArchOpenMindmap.style.display = inStudio ? "block" : "none";
         const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
         if (btnArchOpenFlow) {
-          btnArchOpenFlow.style.display = (window.parent !== window && node.file) ? "block" : "none";
+          btnArchOpenFlow.style.display = (inStudio && node.file) ? "block" : "none";
+        }
+        const revSec = document.getElementById("drawerReviewsSection");
+        const revList = document.getElementById("drawerReviewsList");
+        revList.textContent = "";
+        if (Array.isArray(REVIEWS_DATA) && REVIEWS_DATA.length) {
+          const hay = `${node.title || ""} ${node.file || ""} ${(node.methods || []).join(" ")}`.toLowerCase();
+          const hits = REVIEWS_DATA.filter(r => {
+            const t = (r.target || "").toLowerCase(), f = (r.file || "").toLowerCase();
+            return (t && hay.includes(t)) || (f && hay.includes(f));
+          });
+          revSec.style.display = hits.length ? "flex" : "none";
+          hits.forEach(r => {
+            const card = document.createElement("div");
+            card.className = `arch-review-card v-${r.verdict || "info"}`;
+            const b = document.createElement("div");
+            b.className = "arch-review-badge";
+            b.textContent = L[`v_${r.verdict || "info"}`] || L.v_info;
+            card.appendChild(b);
+            if (r.title) {
+              const t = document.createElement("div");
+              t.style.fontWeight = "700";
+              t.textContent = r.line ? `${r.title} (L${r.line})` : r.title;
+              card.appendChild(t);
+            }
+            if (r.explanation) {
+              const p = document.createElement("div");
+              p.style.color = "var(--text-muted)";
+              p.textContent = r.explanation;
+              card.appendChild(p);
+            }
+            if (r.suggestion) {
+              const s = document.createElement("div");
+              s.style.color = "var(--accent-blue)";
+              s.style.marginTop = "4px";
+              s.textContent = L.fix_prefix + r.suggestion;
+              card.appendChild(s);
+            }
+            revList.appendChild(card);
+          });
+        } else {
+          revSec.style.display = "none";
         }
         document.getElementById("drawerTitle").textContent = node.title;
         document.getElementById("drawerType").textContent = node.type;
@@ -1352,6 +1421,16 @@
         });
       });
 
+      const btnArchOpenMindmap = document.getElementById("btnArchOpenMindmap");
+      if (btnArchOpenMindmap) {
+        btnArchOpenMindmap.addEventListener("click", () => {
+          const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+          if (node && window.parent !== window) {
+            window.parent.postMessage({ type: "studio:drill", target: "mindmap", query: node.title || node.file || "" }, "*");
+          }
+        });
+      }
+
       const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
       if (btnArchOpenFlow) {
         btnArchOpenFlow.addEventListener("click", () => {
@@ -1364,8 +1443,20 @@
 
       window.addEventListener("message", (e) => {
         const msg = e.data;
-        if (msg && msg.type === "studio:theme") {
+        if (!msg || typeof msg !== "object") return;
+        if (msg.type === "studio:theme") {
           document.body.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
+        } else if (msg.type === "studio:open-arch" && msg.query) {
+          const q = String(msg.query).toLowerCase();
+          const hit = ARCH_DATA.nodes.find(n =>
+            (n.title && n.title.toLowerCase().includes(q)) ||
+            (n.file && n.file.toLowerCase().includes(q)) ||
+            (n.methods && n.methods.some(m => m.toLowerCase().includes(q)))
+          );
+          if (hit) {
+            selectNode(hit.id);
+            centerOnNode(hit.id);
+          }
         }
       });
 

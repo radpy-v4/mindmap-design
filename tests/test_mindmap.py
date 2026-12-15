@@ -16,7 +16,7 @@ from mindmap_design.flow import analyze_project_hotspots, analyze_python_source
 from mindmap_design.modules import build_modules, unmatched_patterns
 from mindmap_design.outline import build_outline, clean
 from mindmap_design.parser import MarkdownMindMapParser
-from mindmap_design.render import build_archmap, build_mindmap, build_unified, validate_spec
+from mindmap_design.render import build_archmap, build_mindmap, build_unified, load_reviews, validate_spec
 from mindmap_design.scanner import CodeGraph
 
 SAMPLE = ROOT / "examples" / "sample-shop"
@@ -439,6 +439,38 @@ class EdgeCaseTests(unittest.TestCase):
             # Empty Markdown outline falls back to Central Topic
             root = MarkdownMindMapParser().parse_markdown("   \n\n")
             self.assertEqual(root.label, "Central Topic")
+
+    def test_reviews_and_bidirectional_navigation_buttons(self):
+        evil = "</script><script>window.__pwned=1</script>"
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            reviews_file = base / "reviews.json"
+            reviews_file.write_text(json.dumps([{
+                "target": "OrderService",
+                "file": "src/shop/services/orders.py",
+                "line": 12,
+                "verdict": "risk",
+                "title": f"Review {evil}",
+                "explanation": "Check transaction boundary",
+                "suggestion": "Wrap in transaction",
+            }]), encoding="utf-8")
+            loaded = load_reviews(reviews_file)
+            self.assertEqual(len(loaded), 1)
+            self.assertEqual(loaded[0]["verdict"], "risk")
+
+            out_dir = base / "out"
+            code = cli_main(["build", str(SAMPLE), "-o", str(out_dir), "--reviews", str(reviews_file), "--lang", "tr"])
+            self.assertEqual(code, 0)
+            mm = (out_dir / "mindmap.html").read_text(encoding="utf-8")
+            am = (out_dir / "architecture.html").read_text(encoding="utf-8")
+            idx = (out_dir / "index.html").read_text(encoding="utf-8")
+            for html in (mm, am, idx):
+                self.assertNotIn(evil, html)
+                self.assertIsNone(re.search(r"(\{\{REVIEWS_JSON\}\}|__REVIEWS_JSON__)", html))
+            self.assertIn('id="btnOpenArch"', mm)
+            self.assertIn('id="btnArchOpenMindmap"', am)
+            self.assertIn("btnFlowOpenMindmap", idx)
+            self.assertIn("btnFlowOpenArch", idx)
 
 
 if __name__ == "__main__":

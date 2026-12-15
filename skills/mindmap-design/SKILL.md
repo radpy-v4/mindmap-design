@@ -69,6 +69,22 @@ mindmap render outline.md -o outline.html --title "My Topic"
 mindmap archmap spec.json -o architecture.html
 ```
 
+4. **Embed AI Review Verdicts (`--reviews reviews.json`):** When the user asks you to inspect code for bugs, inspect `mindmap flow <file> --json` + actual source lines, write a JSON array of grounded verdicts, and pass `--reviews reviews.json` to `build`, `merge`, `flow`, `render`, or `archmap`:
+
+```json
+[
+  {
+    "target": "OrderService.create_order",
+    "file": "src/shop/services/orders.py",
+    "line": 24,
+    "verdict": "bug | risk | ok | info",
+    "title": "Short finding title",
+    "explanation": "Why this is a bug or intentional design.",
+    "suggestion": "Concrete fix or verification step."
+  }
+]
+```
+
 ## Customize module grouping
 
 ```bash

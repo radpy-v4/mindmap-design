@@ -290,6 +290,8 @@
       <button class="btn" id="btnZoomReset">100%</button>
       <button class="btn" id="btnZoomOut">-</button>
       <button class="btn" id="btnExportSvg" data-i18n="export_svg">⬇ SVG</button>
+      <button class="btn" id="btnFlowOpenMindmap" data-i18n-title="open_mindmap_t" style="display:none;" title="Show in Mind Map">🧠</button>
+      <button class="btn" id="btnFlowOpenArch" data-i18n-title="open_arch_t" style="display:none;" title="Show in Architecture">🏗️</button>
       <button class="btn" id="btnTheme">🌓</button>
       <button class="btn btn-ai" id="btnCopyBugPrompt" data-i18n="copy_bug">🐞 Copy AI Bug-Hunt</button>
     </div>
@@ -335,21 +337,29 @@
 
   <script>
     const FLOW_DATA = __FLOW_DATA_JSON__;
+    const REVIEWS_DATA = __REVIEWS_JSON__;
     const I18N = {
       en: {
         cc: "Complexity", depth: "Max Depth", risks: "Flags",
         findings_h: "Static Risk & Bug Flags", no_findings: "✓ No static risk flags detected in this function.",
         copy_bug: "🐞 Copy AI Bug-Hunt Prompt", copied: "✓ Copied!", export_svg: "⬇ SVG",
+        open_mindmap_t: "Show in Mind Map", open_arch_t: "Show in Architecture Map",
+        v_bug: "AI: Bug", v_risk: "AI: Risk", v_ok: "AI: Intentional", v_info: "AI: Note", fix_prefix: "Suggestion: ",
       },
       tr: {
         cc: "Karmaşıklık", depth: "Maks. Derinlik", risks: "Uyarı",
         findings_h: "Statik Risk & Hata Bayrakları", no_findings: "✓ Bu fonksiyonda statik risk bayrağı bulunamadı.",
         copy_bug: "🐞 AI Hata Analizi Kopyala", copied: "✓ Kopyalandı!", export_svg: "⬇ SVG",
+        open_mindmap_t: "Zihin Haritasında Göster", open_arch_t: "Mimari Haritada Göster",
+        v_bug: "AI: Hata", v_risk: "AI: Risk", v_ok: "AI: Bilinçli", v_info: "AI: Not", fix_prefix: "Öneri: ",
       }
     };
     const L = I18N["__LANG__"] || I18N.en;
     document.querySelectorAll("[data-i18n]").forEach(el => {
       if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n];
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach(el => {
+      if (L[el.dataset.i18nTitle]) el.title = L[el.dataset.i18nTitle];
     });
 
     const fnSelect = document.getElementById("fnSelect");
@@ -358,6 +368,22 @@
     const findingsList = document.getElementById("findingsList");
     const codeContainer = document.getElementById("codeContainer");
     const btnCopyBugPrompt = document.getElementById("btnCopyBugPrompt");
+    const btnFlowOpenMindmap = document.getElementById("btnFlowOpenMindmap");
+    const btnFlowOpenArch = document.getElementById("btnFlowOpenArch");
+    if (window.parent !== window) {
+      btnFlowOpenMindmap.style.display = "inline-block";
+      btnFlowOpenArch.style.display = "inline-block";
+      btnFlowOpenMindmap.addEventListener("click", () => {
+        if (!activeFn) return;
+        const q = activeFn.name.split(".").pop() || activeFn.file || FLOW_DATA.file;
+        window.parent.postMessage({ type: "studio:drill", target: "mindmap", query: q }, "*");
+      });
+      btnFlowOpenArch.addEventListener("click", () => {
+        if (!activeFn) return;
+        const q = activeFn.file || FLOW_DATA.file || activeFn.name;
+        window.parent.postMessage({ type: "studio:drill", target: "archmap", query: q }, "*");
+      });
+    }
 
     let zoom = 1, panX = 40, panY = 56, isDragging = false, startX = 0, startY = 0;
     let activeFn = (FLOW_DATA.functions && FLOW_DATA.functions[0]) || null;
@@ -680,8 +706,32 @@
     }
 
     function renderFindings(fn) {
-      findingsList.innerHTML = "";
-      if (!fn.findings.length) {
+      findingsList.textContent = "";
+      const fnFile = (fn.file || FLOW_DATA.file || "").toLowerCase();
+      const fnName = (fn.name || "").toLowerCase();
+      const reviews = Array.isArray(REVIEWS_DATA) ? REVIEWS_DATA.filter(r => {
+        const t = (r.target || "").toLowerCase(), f = (r.file || "").toLowerCase();
+        return (t && (fnName.includes(t) || t.includes(fnName))) || (f && fnFile.includes(f));
+      }) : [];
+
+      reviews.forEach(r => {
+        const item = document.createElement("div");
+        const sev = r.verdict === "bug" ? "error" : "warn";
+        item.className = `finding-item sev-${sev}`;
+        const badge = document.createElement("span");
+        badge.className = "finding-line";
+        badge.textContent = (L[`v_${r.verdict || "info"}`] || L.v_info) + (r.line ? ` L${r.line}` : "");
+        const msg = document.createElement("span");
+        msg.textContent = [r.title, r.explanation, r.suggestion ? (L.fix_prefix + r.suggestion) : ""].filter(Boolean).join(" — ");
+        item.appendChild(badge);
+        item.appendChild(msg);
+        if (r.line) {
+          item.addEventListener("click", () => highlightCodeLines(r.line, r.line));
+        }
+        findingsList.appendChild(item);
+      });
+
+      if (!fn.findings.length && !reviews.length) {
         const ok = document.createElement("div");
         ok.className = "no-findings";
         ok.textContent = L.no_findings;

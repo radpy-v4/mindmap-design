@@ -225,8 +225,18 @@
 
     window.addEventListener("message", (e) => {
       const msg = e.data;
-      if (!msg || typeof msg !== "object") return;
-      if (msg.type === "studio:drill" && msg.target === "flow" && FLOW_HTML) {
+      if (!msg || typeof msg !== "object" || msg.type !== "studio:drill") return;
+      if (msg.target === "mindmap") {
+        showView("mindmap");
+        if (frameMindmap.contentWindow && msg.query) {
+          frameMindmap.contentWindow.postMessage({ type: "studio:jump-mindmap", query: msg.query }, "*");
+        }
+      } else if (msg.target === "archmap") {
+        showView("archmap");
+        if (frameArchmap.contentWindow && msg.query) {
+          frameArchmap.contentWindow.postMessage({ type: "studio:open-arch", query: msg.query }, "*");
+        }
+      } else if (msg.target === "flow" && FLOW_HTML) {
         showView("flow");
         if (frameFlow.contentWindow && msg.query) {
           frameFlow.contentWindow.postMessage({ type: "studio:open-flow", query: msg.query }, "*");

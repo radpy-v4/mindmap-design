@@ -15,7 +15,7 @@ from .flow import analyze_project_hotspots, analyze_python_file
 from .modules import build_modules, unmatched_patterns
 from .outline import build_outline
 from .query import format_callers, format_deps, format_file, load_graph_data
-from .render import build_archmap, build_flowmap, build_mindmap, build_unified
+from .render import build_archmap, build_flowmap, build_mindmap, build_unified, load_reviews
 from .scanner import CodeGraph
 
 COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow"}
@@ -61,7 +61,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     else:
         outline_path = out_dir / "mindmap.md"
         outline_path.write_text(build_outline(graph, modules, cfg), encoding="utf-8")
-    mindmap = build_mindmap(outline_path, out_dir / "mindmap.html", title=cfg.display_name, lang=cfg.lang)
+    reviews = load_reviews(getattr(args, "reviews", None))
+    mindmap = build_mindmap(outline_path, out_dir / "mindmap.html", title=cfg.display_name, lang=cfg.lang, reviews=reviews)
     print(f"Mind map            -> {mindmap}")
 
     # 2. Architecture map (auto-generated, or a hand-written spec)
@@ -70,10 +71,11 @@ def cmd_build(args: argparse.Namespace) -> int:
         print(f"Using hand-written architecture spec: {root / cfg.architecture_spec}")
     else:
         spec = build_arch_spec(graph, modules, cfg)
-    archmap = build_archmap(spec, out_dir / "architecture.html", title=f"{cfg.display_name} — Architecture")
+    archmap = build_archmap(spec, out_dir / "architecture.html", title=f"{cfg.display_name} — Architecture", reviews=reviews)
     print(f"Architecture map    -> {archmap}")
     flow_data = analyze_project_hotspots(root, list(graph.files.keys()), lang=cfg.lang)
-    unified = build_unified(outline_path, spec, out_dir / "index.html", title=cfg.display_name, lang=cfg.lang, flow_data=flow_data)
+    unified = build_unified(outline_path, spec, out_dir / "index.html", title=cfg.display_name, lang=cfg.lang,
+                            flow_data=flow_data, reviews=reviews)
     print(f"Unified studio      -> {unified}")
 
     if args.docs:
@@ -125,14 +127,16 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 
 def cmd_render(args: argparse.Namespace) -> int:
-    out = build_mindmap(args.input, args.output, title=args.title, lang=args.lang)
+    reviews = load_reviews(getattr(args, "reviews", None))
+    out = build_mindmap(args.input, args.output, title=args.title, lang=args.lang, reviews=reviews)
     print(f"Mind map -> {out.resolve()}")
     return 0
 
 
 def cmd_archmap(args: argparse.Namespace) -> int:
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
-    out = build_archmap(spec, args.output, title=args.title)
+    reviews = load_reviews(getattr(args, "reviews", None))
+    out = build_archmap(spec, args.output, title=args.title, reviews=reviews)
     print(f"Architecture map -> {out.resolve()}")
     return 0
 
@@ -140,7 +144,9 @@ def cmd_archmap(args: argparse.Namespace) -> int:
 def cmd_merge(args: argparse.Namespace) -> int:
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
     flow_data = analyze_python_file(args.flow, lang=args.lang) if args.flow else None
-    out = build_unified(args.input, spec, args.output, title=args.title, lang=args.lang, flow_data=flow_data)
+    reviews = load_reviews(getattr(args, "reviews", None))
+    out = build_unified(args.input, spec, args.output, title=args.title, lang=args.lang,
+                        flow_data=flow_data, reviews=reviews)
     print(f"Unified studio -> {out.resolve()}")
     return 0
 
@@ -151,7 +157,8 @@ def cmd_flow(args: argparse.Namespace) -> int:
         print(json.dumps(data, indent=2, ensure_ascii=False))
         return 0
     data = analyze_python_file(args.file, func_name=args.function, lang=args.lang)
-    out = build_flowmap(args.file, args.output, func_name=args.function, title=args.title, lang=args.lang)
+    reviews = load_reviews(getattr(args, "reviews", None))
+    out = build_flowmap(args.file, args.output, func_name=args.function, title=args.title, lang=args.lang, reviews=reviews)
     flags = sum(len(f["findings"]) for f in data["functions"])
     print(f"Flow map ({len(data['functions'])} function(s), {flags} flag(s)) -> {out.resolve()}")
     return 0
@@ -189,6 +196,7 @@ def make_parser() -> argparse.ArgumentParser:
     b.add_argument("--docs", action="store_true", help="also write Markdown docs per module")
     b.add_argument("--refresh-readmes", action="store_true", help="overwrite existing module README.md files when using --docs")
     b.add_argument("--cache", action="store_true", help="also write the raw code graph as JSON")
+    b.add_argument("--reviews", help="optional JSON file of AI review verdicts to embed in HTML")
     b.set_defaults(func=cmd_build)
 
     i = sub.add_parser("init", help="write a starter mindmap.config.json with auto-detected modules")
@@ -206,12 +214,14 @@ def make_parser() -> argparse.ArgumentParser:
     r.add_argument("-o", "--output")
     r.add_argument("-t", "--title")
     r.add_argument("--lang", default="en")
+    r.add_argument("--reviews", help="optional JSON file of AI review verdicts")
     r.set_defaults(func=cmd_render)
 
     a = sub.add_parser("archmap", help="architecture spec JSON -> interactive architecture map HTML")
     a.add_argument("spec")
     a.add_argument("-o", "--output", required=True)
     a.add_argument("-t", "--title")
+    a.add_argument("--reviews", help="optional JSON file of AI review verdicts")
     a.set_defaults(func=cmd_archmap)
 
     m = sub.add_parser("merge", help="combine Markdown outline + architecture spec (+ optional flow) into one unified HTML")
@@ -221,6 +231,7 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument("-o", "--output", required=True)
     m.add_argument("-t", "--title")
     m.add_argument("--lang", default="en")
+    m.add_argument("--reviews", help="optional JSON file of AI review verdicts")
     m.set_defaults(func=cmd_merge)
 
     f = sub.add_parser("flow", help="Python file -> Visustin-style control-flow flowchart + static bug flags")
@@ -230,6 +241,7 @@ def make_parser() -> argparse.ArgumentParser:
     f.add_argument("--json", action="store_true", help="print CFG + findings as JSON instead of HTML")
     f.add_argument("-t", "--title")
     f.add_argument("--lang", default="en")
+    f.add_argument("--reviews", help="optional JSON file of AI review verdicts")
     f.set_defaults(func=cmd_flow)
 
     q = sub.add_parser("query", help="query callers, dependencies, or file info from a code graph")

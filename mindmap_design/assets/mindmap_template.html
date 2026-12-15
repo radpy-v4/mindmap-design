@@ -279,6 +279,36 @@
       background: var(--accent);
       color: #000;
     }
+    .reviews-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .review-card {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    html.light .review-card { background: rgba(241, 245, 249, 0.8); }
+    .review-card.v-bug { border-left-color: #f43f5e; }
+    .review-card.v-risk { border-left-color: #fbbf24; }
+    .review-card.v-ok { border-left-color: #34d399; }
+    .review-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
+    }
+    .review-title { font-weight: 700; color: var(--text); margin-bottom: 3px; }
+    .review-body { color: var(--text-muted); }
+    .review-fix { margin-top: 5px; font-size: 11.5px; color: var(--accent); }
 
     /* NODE STYLES */
     .node {
@@ -367,8 +397,10 @@
     <div class="panel-actions">
       <button class="panel-action-btn" id="btnCopyContext" data-i18n="copy_ai">Copy AI Context</button>
       <button class="panel-action-btn" id="btnCopyPath" data-i18n="copy_path" style="display:none;">Copy Path</button>
+      <button class="panel-action-btn" id="btnOpenArch" data-i18n="open_arch" style="display:none;">🏗️ Architecture</button>
       <button class="panel-action-btn" id="btnOpenFlow" data-i18n="open_flow" style="display:none;">🔀 View Flow</button>
     </div>
+    <div class="reviews-box" id="panelReviewsBox" style="display:none;"></div>
     <div class="relations-box" id="panelRelationsBox" style="display:none;">
       <div class="relations-title" data-i18n="relations">🔗 Related nodes:</div>
       <div class="relations-list" id="panelRelationsList"></div>
@@ -380,19 +412,22 @@
   <!-- TREE DATA & ENGINE -->
   <script>
     const RAW_DATA = {{DATA_JSON}};
+    const REVIEWS_DATA = {{REVIEWS_JSON}};
     const I18N = {
       en: { expand: "Expand (+)", collapse: "Collapse (-)", expand_t: "Expand all", collapse_t: "Collapse all",
             layout_t: "Layout direction (horizontal / vertical)", reset_t: "Re-center", theme_t: "Toggle theme",
             vertical: "↕️ Vertical", horizontal: "↔️ Horizontal", relations: "🔗 Related nodes:",
             level: "DEPTH: LEVEL", source: "SOURCE / CITATION:", jump: "Click to jump to", nodetails: "No extra details for this node.",
-            copy_ai: "📋 Copy AI Context", copy_path: "📄 Copy Path", open_flow: "🔀 View Flow", copied: "✓ Copied!",
-            export_svg: "⬇ SVG", export_svg_t: "Download standalone SVG" },
+            copy_ai: "📋 Copy AI Context", copy_path: "📄 Copy Path", open_arch: "🏗️ Architecture", open_flow: "🔀 View Flow", copied: "✓ Copied!",
+            v_bug: "🔴 AI Verdict: Bug", v_risk: "🟡 AI Verdict: Risk", v_ok: "🟢 AI Verdict: Intentional", v_info: "🔵 AI Note",
+            fix_prefix: "Suggestion: ", export_svg: "⬇ SVG", export_svg_t: "Download standalone SVG" },
       tr: { expand: "Aç (+)", collapse: "Kapat (-)", expand_t: "Tüm düğümleri aç", collapse_t: "Tüm düğümleri kapat",
             layout_t: "Düzen yönü (yatay / dikey)", reset_t: "Merkeze dön", theme_t: "Tema değiştir",
             vertical: "↕️ Dikey", horizontal: "↔️ Yatay", relations: "🔗 Çapraz ilişkili düğümler:",
             level: "DERİNLİK: SEVİYE", source: "KAYNAK / ALINTI:", jump: "Tıkla ve git:", nodetails: "Bu düğüm için ek ayrıntı yok.",
-            copy_ai: "📋 AI Bağlamı Kopyala", copy_path: "📄 Yolu Kopyala", open_flow: "🔀 Akışı Aç", copied: "✓ Kopyalandı!",
-            export_svg: "⬇ SVG", export_svg_t: "SVG olarak indir" }
+            copy_ai: "📋 AI Bağlamı Kopyala", copy_path: "📄 Yolu Kopyala", open_arch: "🏗️ Mimaride Göster", open_flow: "🔀 Akışı Aç", copied: "✓ Kopyalandı!",
+            v_bug: "🔴 AI Teşhisi: Hata", v_risk: "🟡 AI Teşhisi: Risk", v_ok: "🟢 AI Teşhisi: Bilinçli Tasarım", v_info: "🔵 AI Notu",
+            fix_prefix: "Öneri: ", export_svg: "⬇ SVG", export_svg_t: "SVG olarak indir" }
     };
     const L = I18N["{{LANG}}"] || I18N.en;
     document.querySelectorAll("[data-i18n]").forEach(el => { if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n]; });
@@ -714,7 +749,9 @@
     const panelRelationsList = document.getElementById('panelRelationsList');
     const btnCopyContext = document.getElementById('btnCopyContext');
     const btnCopyPath = document.getElementById('btnCopyPath');
+    const btnOpenArch = document.getElementById('btnOpenArch');
     const btnOpenFlow = document.getElementById('btnOpenFlow');
+    const panelReviewsBox = document.getElementById('panelReviewsBox');
     let currentPanelNode = null;
     let currentPanelPath = '';
 
@@ -746,7 +783,7 @@
     }
 
     function extractNodePath(node) {
-      const candidates = [node.details || '', node.label || ''];
+      const candidates = [node.details || '', node.citation || '', node.label || ''];
       for (const text of candidates) {
         const m = text.match(/\b([A-Za-z0-9_.\-/]+\.[A-Za-z0-9]{1,8}(?::\d+)?)\b/);
         if (m && m[1].includes('/')) return m[1];
@@ -792,9 +829,15 @@
       copyTextToClipboard(currentPanelPath, btnCopyPath, L.copy_path);
     });
 
+    btnOpenArch.addEventListener('click', () => {
+      if (!currentPanelNode || window.parent === window) return;
+      const q = (currentPanelPath ? currentPanelPath.split(':')[0] : '') || (currentPanelNode.label || '').replace(/\(\)$/, '');
+      if (q) window.parent.postMessage({ type: 'studio:drill', target: 'archmap', query: q }, '*');
+    });
+
     btnOpenFlow.addEventListener('click', () => {
       if (!currentPanelNode || window.parent === window) return;
-      const q = currentPanelPath || (currentPanelNode.label || '').replace(/\(\)$/, '');
+      const q = (currentPanelPath ? currentPanelPath.split(':')[0] : '') || (currentPanelNode.label || '').replace(/\(\)$/, '');
       if (q) window.parent.postMessage({ type: 'studio:drill', target: 'flow', query: q }, '*');
     });
 
@@ -808,14 +851,63 @@
       }
     });
 
+    function renderNodeReviews(node, pathStr) {
+      panelReviewsBox.textContent = '';
+      if (!Array.isArray(REVIEWS_DATA) || !REVIEWS_DATA.length) {
+        panelReviewsBox.style.display = 'none';
+        return;
+      }
+      const hay = `${node.label || ''} ${pathStr || ''} ${node.citation || ''}`.toLowerCase();
+      const hits = REVIEWS_DATA.filter(r => {
+        const t = (r.target || '').toLowerCase();
+        const f = (r.file || '').toLowerCase();
+        return (t && hay.includes(t)) || (f && hay.includes(f));
+      });
+      if (!hits.length) {
+        panelReviewsBox.style.display = 'none';
+        return;
+      }
+      panelReviewsBox.style.display = 'flex';
+      hits.forEach(r => {
+        const card = document.createElement('div');
+        card.className = `review-card v-${r.verdict || 'info'}`;
+        const badge = document.createElement('div');
+        badge.className = 'review-badge';
+        badge.textContent = L[`v_${r.verdict || 'info'}`] || L.v_info;
+        card.appendChild(badge);
+        if (r.title) {
+          const ttl = document.createElement('div');
+          ttl.className = 'review-title';
+          ttl.textContent = r.line ? `${r.title} (L${r.line})` : r.title;
+          card.appendChild(ttl);
+        }
+        if (r.explanation) {
+          const body = document.createElement('div');
+          body.className = 'review-body';
+          body.textContent = r.explanation;
+          card.appendChild(body);
+        }
+        if (r.suggestion) {
+          const fix = document.createElement('div');
+          fix.className = 'review-fix';
+          fix.textContent = L.fix_prefix + r.suggestion;
+          card.appendChild(fix);
+        }
+        panelReviewsBox.appendChild(card);
+      });
+    }
+
     function openPanel(node) {
       currentPanelNode = node;
       currentPanelPath = extractNodePath(node);
       btnCopyPath.style.display = currentPanelPath ? 'inline-block' : 'none';
-      const canFlow = (window.parent !== window) && (Boolean(currentPanelPath) || (node.label || '').endsWith('()'));
+      const inStudio = window.parent !== window;
+      btnOpenArch.style.display = (inStudio && node.depth >= 1) ? 'inline-block' : 'none';
+      const canFlow = inStudio && (Boolean(currentPanelPath) || (node.label || '').endsWith('()'));
       btnOpenFlow.style.display = canFlow ? 'inline-block' : 'none';
       btnCopyContext.textContent = L.copy_ai;
       btnCopyPath.textContent = L.copy_path;
+      renderNodeReviews(node, currentPanelPath);
 
       panelTitle.textContent = node.label;
       panelDepth.textContent = `${L.level} ${node.depth + 1}`;
