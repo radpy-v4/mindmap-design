@@ -50,15 +50,17 @@ def cmd_build(args: argparse.Namespace) -> int:
     out_dir = Path(args.output).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    graph = CodeGraph(cfg).scan()
+    cache_path = (out_dir / "code_graph.json") if args.cache else None
+    graph = CodeGraph(cfg).scan(cache_path=cache_path)
     if not graph.files:
         print(f"error: no source files found in {root} (extensions: {', '.join(sorted(cfg.extensions))})", file=sys.stderr)
         return 1
     for warning in unmatched_patterns(graph, cfg):
         print(f"warning: {warning}", file=sys.stderr)
     modules = build_modules(graph, cfg)
+    cache_note = f" (cached: {graph.cache_hits})" if graph.cache_hits > 0 else ""
     print(f"Scanned {len(graph.files)} files, {sum(len(f['symbols']) for f in graph.files.values())} symbols, "
-          f"{len(modules)} modules, {len(graph.edges)} file dependencies")
+          f"{len(modules)} modules, {len(graph.edges)} file dependencies{cache_note}")
 
     # 1. Markdown outline -> mind map (a hand-written outline can replace the generated one)
     if cfg.outline_markdown:

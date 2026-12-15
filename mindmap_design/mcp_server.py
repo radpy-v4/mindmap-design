@@ -18,6 +18,7 @@ from . import __version__
 from .cli import main as cli_main
 
 PROTOCOL_VERSION = "2024-11-05"
+SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_OUTPUT_CHARS = 16000
 
 _PROJECT = {"type": "string", "description": "Project directory (default: current directory)"}
@@ -142,8 +143,10 @@ def handle(msg: Any) -> dict[str, Any] | list[dict[str, Any]] | None:
         return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}}
 
     if method == "initialize":
+        requested = (msg.get("params") or {}).get("protocolVersion")
+        version = requested if isinstance(requested, str) and requested in SUPPORTED_PROTOCOL_VERSIONS else PROTOCOL_VERSION
         return ok({
-            "protocolVersion": PROTOCOL_VERSION,
+            "protocolVersion": version,
             "capabilities": {"tools": {}},
             "serverInfo": {"name": "mindmap-design", "version": __version__},
         })

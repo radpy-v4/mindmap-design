@@ -578,6 +578,68 @@ def trapped(xs):
             self.assertEqual(len(hot["functions"]), 2)
             self.assertEqual(hot["functions"][0]["name"], "risky_fn")
 
+    def test_wave3_incremental_cache_and_query_freshness(self):
+        from mindmap_design.config import Config
+        from mindmap_design.query import load_graph_data
+
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            write(base, {
+                "a.py": "def alpha():\n    return 1\n",
+                "b.py": "def beta():\n    return 2\n",
+            })
+            cache_file = base / "mindmap-out" / "code_graph.json"
+            g1 = CodeGraph(Config(root=base)).scan()
+            g1.save(cache_file)
+
+            g2 = CodeGraph(Config(root=base)).scan(cache_path=cache_file)
+            self.assertEqual(g2.cache_hits, 2)
+
+            (base / "b.py").write_text("def beta():\n    return 2\n\ndef fresh_symbol():\n    return 3\n",
+                                      encoding="utf-8")
+            g3 = CodeGraph(Config(root=base)).scan(cache_path=cache_file)
+            self.assertEqual(g3.cache_hits, 1)
+            self.assertIn("fresh_symbol", g3.definitions)
+            g3.save(cache_file)
+
+            (base / "a.py").write_text("def alpha():\n    return 1\n\ndef even_newer():\n    return 4\n",
+                                      encoding="utf-8")
+            loaded = load_graph_data(project_root=base)
+            a_syms = {s["name"] for s in loaded["files"]["a.py"]["symbols"]}
+            self.assertIn("even_newer", a_syms)
+
+    def test_wave3_js_methods_comments_and_generic_idents(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            alpha_refs = "\n".join(f"var _v{i} Alpha{i:03d}" for i in range(1, 451))
+            write(base, {
+                "client.ts": (
+                    "class OrderClient {\n"
+                    "  async fetchOrder(id: string) {\n"
+                    "    helper();\n"
+                    "  }\n"
+                    "}\n"
+                    "/* fakeCall(); */\n"
+                    'const s = "stringCall()";\n'
+                    "afterCall();\n"
+                    "function helper() {}\n"
+                    "function fakeCall() {}\n"
+                    "function stringCall() {}\n"
+                    "function afterCall() {}\n"
+                ),
+                "caller.go": f"package main\n{alpha_refs}\nvar z ZebraService\n",
+                "zebra.go": "package main\ntype ZebraService struct {}\n",
+            })
+            g = scan(base)
+            ts_syms = g.files["client.ts"]["symbols"]
+            self.assertTrue(any(s["name"] == "fetchOrder" and s["kind"] == "method" and s["parent"] == "OrderClient"
+                                for s in ts_syms))
+            self.assertNotIn("fakeCall", g.callers)
+            self.assertNotIn("stringCall", g.callers)
+            self.assertEqual([c["caller"] for c in g.callers["afterCall"]], ["<module>"])
+            self.assertIn("ZebraService", g.files["caller.go"]["idents"])
+            self.assertIn(("caller.go", "zebra.go"), g.edges)
+
 
 if __name__ == "__main__":
     unittest.main()

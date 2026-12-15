@@ -24,7 +24,7 @@ from .config import LANGUAGES, Config
 
 MAX_CALLS_PER_FILE = 4000
 MAX_CALLERS_PER_SYMBOL = 40
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 
 # --------------------------------------------------------------------------- helpers
 
@@ -101,6 +101,16 @@ _JS_CLASS = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\
 _JS_FUNC = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)")
 _JS_ARROW = re.compile(r"^\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:React\.)?(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::\s*[^=]+)?=>")
 _JS_ROUTE = re.compile(r"""\b(?:router|app|server)\.(get|post|put|delete|patch|all)\s*\(\s*["'`]([^"'`]+)["'`]""")
+_JS_STRING = re.compile(r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`""")
+_JS_METHOD = re.compile(
+    r"^\s*(?:(?:public|private|protected|static|readonly|override|async|get|set)\s+)*"
+    r"([A-Za-z_$][\w$]*)\s*(?:<[^>]+>)?\s*\([^)]*\)\s*(?::\s*[^{=]+)?\{"
+)
+_JS_METHOD_STOP = {
+    "if", "for", "while", "switch", "catch", "return", "function", "typeof", "require",
+    "import", "super", "new", "await", "constructor", "else", "try", "finally", "do",
+    "with", "class", "interface", "type",
+}
 _CALL = re.compile(r"\b([A-Za-z_$][\w$]{2,})\s*\(")
 _CALL_STOP = {"if", "for", "while", "switch", "catch", "return", "function", "typeof", "require", "import", "super", "new", "await"}
 
@@ -158,27 +168,56 @@ class CodeGraph:
         self.table_schemas: dict[str, str] = {}
         self.truncated_callers: dict[str, int] = {}
         self.truncated_files: set[str] = set()
+        self.cache_hits: int = 0
+        self._raw_calls: dict[str, list[list[Any]]] = {}
 
     # ---- scanning
 
-    def scan(self) -> CodeGraph:
+    def scan(self, cache_path: Path | None = None) -> CodeGraph:
         self.known_tables = self._load_schema_tables()
         self._table_lookup = {t.lower() for t in self.known_tables}
+        cached_files: dict[str, Any] = {}
+        cached_calls: dict[str, Any] = {}
+        if cache_path is not None and cache_path.is_file():
+            try:
+                payload = json.loads(cache_path.read_text(encoding="utf-8"))
+                if (isinstance(payload, dict)
+                        and payload.get("version") == CACHE_VERSION
+                        and set(payload.get("tables") or []) == self.known_tables):
+                    cached_files = payload.get("files") or {}
+                    cached_calls = payload.get("file_calls") or {}
+            except (OSError, ValueError, TypeError):
+                cached_files, cached_calls = {}, {}
+
         for path in iter_source_files(self.cfg):
             rel = path.relative_to(self.root).as_posix()
             lang = LANGUAGES.get(path.suffix.lower())
             try:
-                text = path.read_text(encoding="utf-8", errors="ignore")
+                st = path.stat()
             except OSError:
                 continue
-            info = {"lang": lang, "lines": text.count("\n") + 1, "doc": "", "symbols": [], "imports": [],
-                    "calls": [], "tables": self._tables_in(text), "routes": [], "idents": []}
-            if lang == "python":
-                self._parse_python(text, rel, info)
-            elif lang in ("javascript", "typescript"):
-                self._parse_js(text, rel, info)
-            elif lang in GENERIC_RULES:
-                self._parse_generic(text, lang, info)
+            prev = cached_files.get(rel)
+            if (isinstance(prev, dict)
+                    and prev.get("mtime_ns") == st.st_mtime_ns
+                    and prev.get("size") == st.st_size
+                    and prev.get("lang") == lang
+                    and rel in cached_calls):
+                info = {**prev, "calls": list(cached_calls[rel])}
+                self.cache_hits += 1
+            else:
+                try:
+                    text = path.read_text(encoding="utf-8", errors="ignore")
+                except OSError:
+                    continue
+                info = {"lang": lang, "lines": text.count("\n") + 1, "doc": "", "symbols": [], "imports": [],
+                        "calls": [], "tables": self._tables_in(text), "routes": [], "idents": [],
+                        "mtime_ns": st.st_mtime_ns, "size": st.st_size}
+                if lang == "python":
+                    self._parse_python(text, rel, info)
+                elif lang in ("javascript", "typescript"):
+                    self._parse_js(text, rel, info)
+                elif lang in GENERIC_RULES:
+                    self._parse_generic(text, lang, info)
             self.files[rel] = info
             for sym in info["symbols"]:
                 self.definitions[sym["name"]].append({**sym, "file": rel})
@@ -309,30 +348,67 @@ class CodeGraph:
     def _parse_js(self, text: str, rel: str, info: dict[str, Any]) -> None:
         lines = text.splitlines()
         symbols, calls, routes = info["symbols"], info["calls"], info["routes"]
-        for m in _JS_IMPORT.finditer(text):
+        in_block = False
+        stripped_lines: list[str] = []
+        for line in lines:
+            code, in_block = _strip_js_comments(line, in_block)
+            stripped_lines.append(code)
+        for m in _JS_IMPORT.finditer("\n".join(stripped_lines)):
             info["imports"].append(next(g for g in m.groups() if g))
+
+        brace_depth = 0
+        class_stack: list[tuple[str, int]] = []
+        func_scope: tuple[str, int] | None = None
         scope = "<module>"
-        for idx, line in enumerate(lines):
+
+        def advance_braces(no_str: str) -> None:
+            nonlocal brace_depth, func_scope, scope
+            delta = no_str.count("{") - no_str.count("}")
+            brace_depth = max(0, brace_depth + delta)
+            if (func_scope is not None and brace_depth <= func_scope[1]
+                    and (delta != 0 or "}" in no_str or ("{" not in no_str and "=>" in no_str))):
+                func_scope = None
+            while class_stack and brace_depth <= class_stack[-1][1] and (delta != 0 or "}" in no_str):
+                class_stack.pop()
+            scope = func_scope[0] if func_scope else (class_stack[-1][0] if class_stack else "<module>")
+
+        for idx, code in enumerate(stripped_lines):
             lineno = idx + 1
-            if line.lstrip().startswith(("import ", "//", "*", "/*")):
+            if not code.strip() or code.lstrip().startswith("import "):
                 continue
-            m = _JS_CLASS.match(line)
+            no_str = _JS_STRING.sub('""', code)
+            m = _JS_CLASS.match(code)
             if m:
-                symbols.append({"name": m.group(1), "kind": "class", "line": lineno, "parent": "",
+                cls = m.group(1)
+                symbols.append({"name": cls, "kind": "class", "line": lineno, "parent": "",
                                 "doc": leading_comment(lines, idx), "bases": [m.group(2)] if m.group(2) else []})
-                scope = m.group(1)
+                class_stack.append((cls, brace_depth))
+                func_scope = None
+                advance_braces(no_str)
                 continue
-            m = _JS_FUNC.match(line) or _JS_ARROW.match(line)
+            m = _JS_FUNC.match(code) or _JS_ARROW.match(code)
             if m:
-                symbols.append({"name": m.group(1), "kind": "function", "line": lineno, "parent": "",
+                fn = m.group(1)
+                symbols.append({"name": fn, "kind": "function", "line": lineno, "parent": "",
                                 "doc": leading_comment(lines, idx)})
-                scope = m.group(1)
+                func_scope = (fn, brace_depth)
+                advance_braces(no_str)
                 continue
-            m = _JS_ROUTE.search(line)
+            if class_stack and brace_depth == class_stack[-1][1] + 1:
+                m = _JS_METHOD.match(code)
+                if m and m.group(1) not in _JS_METHOD_STOP:
+                    cls = class_stack[-1][0]
+                    meth = m.group(1)
+                    symbols.append({"name": meth, "kind": "method", "line": lineno, "parent": cls,
+                                    "doc": leading_comment(lines, idx)})
+                    func_scope = (f"{cls}.{meth}", brace_depth)
+                    advance_braces(no_str)
+                    continue
+            m = _JS_ROUTE.search(code)
             if m:
                 routes.append({"route": f"{m.group(1).upper()} {m.group(2)}", "line": lineno, "handler": scope})
             if len(calls) < MAX_CALLS_PER_FILE:
-                for cm in _CALL.finditer(line):
+                for cm in _CALL.finditer(no_str):
                     if cm.group(1) not in _CALL_STOP:
                         if len(calls) < MAX_CALLS_PER_FILE:
                             calls.append([cm.group(1), lineno, scope])
@@ -341,6 +417,7 @@ class CodeGraph:
                             break
             else:
                 self.truncated_files.add(rel)
+            advance_braces(no_str)
 
     # ---- Go / Java / Kotlin / C# / Rust / PHP / Ruby (best effort)
 
@@ -355,7 +432,7 @@ class CodeGraph:
                     info["symbols"].append({"name": m.group(1), "kind": kind, "line": idx + 1, "parent": "",
                                             "doc": leading_comment(lines, idx)})
                     break
-        info["idents"] = sorted(set(_IDENT.findall(text)))[:400]
+        info["idents"] = list(dict.fromkeys(_IDENT.findall(text)))[:2000]
 
     # ---- relationships
 
@@ -367,7 +444,8 @@ class CodeGraph:
                     total_counts[name] += 1
                     if len(self.callers[name]) < MAX_CALLERS_PER_SYMBOL:
                         self.callers[name].append({"file": rel, "line": line, "caller": scope})
-            # drop raw calls from memory: callers/edges are all we keep
+            # drop raw calls from memory after stashing for cache: callers/edges are all we keep
+            self._raw_calls[rel] = info["calls"]
             info["called"] = sorted({c[0] for c in info["calls"] if c[0] in self.definitions})[:300]
             info["calls"] = []
         self.truncated_callers = {n: tot for n, tot in total_counts.items() if tot > MAX_CALLERS_PER_SYMBOL}
@@ -464,12 +542,53 @@ class CodeGraph:
             "callers": self.callers,
             "tables": sorted(self.known_tables),
             "table_schemas": self.table_schemas,
+            "file_calls": self._raw_calls,
             "truncated": {
                 "callers": self.truncated_callers,
                 "files": sorted(set(self.truncated_files)),
             },
         }
         path.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _strip_js_comments(line: str, in_block: bool) -> tuple[str, bool]:
+    """Strip /* ... */ and // ... comments from one JS/TS line, respecting string literals."""
+    out: list[str] = []
+    i = 0
+    n = len(line)
+    quote = ""
+    while i < n:
+        ch = line[i]
+        if in_block:
+            end = line.find("*/", i)
+            if end == -1:
+                return "".join(out), True
+            in_block = False
+            i = end + 2
+            continue
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(line[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = ""
+            i += 1
+            continue
+        if ch in ("'", '"', "`"):
+            quote = ch
+            out.append(ch)
+            i += 1
+        elif line.startswith("/*", i):
+            in_block = True
+            i += 2
+        elif line.startswith("//", i):
+            break
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out), in_block
 
 
 def _python_route(deco: ast.expr) -> str:

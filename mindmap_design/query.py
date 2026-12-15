@@ -7,12 +7,35 @@ from pathlib import Path
 from typing import Any
 
 from .config import load_config
-from .scanner import CodeGraph
+from .scanner import CACHE_VERSION, CodeGraph
+
+
+def _is_cache_fresh(root: Path, payload: dict[str, Any]) -> bool:
+    """Return True if every cached file's mtime_ns and size still match disk."""
+    if payload.get("version") != CACHE_VERSION:
+        return False
+    files = payload.get("files")
+    if not isinstance(files, dict):
+        return False
+    for rel, info in files.items():
+        if not isinstance(info, dict):
+            return False
+        mtime_ns = info.get("mtime_ns")
+        size = info.get("size")
+        if mtime_ns is None or size is None:
+            return False
+        try:
+            st = (root / rel).stat()
+        except OSError:
+            return False
+        if st.st_mtime_ns != mtime_ns or st.st_size != size:
+            return False
+    return True
 
 
 def load_graph_data(graph_path: Path | None = None, project_root: Path | None = None,
                     config_path: Path | None = None) -> dict[str, Any]:
-    """Load graph JSON if present, otherwise scan ``project_root`` in memory."""
+    """Load graph JSON if present and fresh, otherwise scan ``project_root`` in memory."""
     if graph_path is not None:
         if not graph_path.is_file():
             raise FileNotFoundError(f"Graph file not found: {graph_path}")
@@ -21,10 +44,15 @@ def load_graph_data(graph_path: Path | None = None, project_root: Path | None = 
     root = (project_root or Path(".")).resolve()
     default_cache = root / "mindmap-out" / "code_graph.json"
     if default_cache.is_file():
-        return json.loads(default_cache.read_text(encoding="utf-8"))
+        try:
+            payload = json.loads(default_cache.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            payload = None
+        if isinstance(payload, dict) and _is_cache_fresh(root, payload):
+            return payload
 
     cfg = load_config(root, config_path.resolve() if config_path else None)
-    graph = CodeGraph(cfg).scan()
+    graph = CodeGraph(cfg).scan(cache_path=default_cache if default_cache.is_file() else None)
     return {
         "root": graph.root.name,
         "files": graph.files,

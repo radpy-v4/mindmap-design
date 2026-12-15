@@ -79,6 +79,12 @@ class McpServerTests(unittest.TestCase):
                                          "arguments": {"file": "src/shop/services/orders.py"}})
             self.assertFalse(allowed["result"]["isError"], allowed)
 
+    def test_protocol_version_negotiation(self):
+        r1 = rpc("initialize", {"protocolVersion": "2025-03-26"})
+        self.assertEqual(r1["result"]["protocolVersion"], "2025-03-26")
+        r2 = rpc("initialize", {"protocolVersion": "1999-01-01"})
+        self.assertEqual(r2["result"]["protocolVersion"], "2024-11-05")
+
 
 if __name__ == "__main__":
     unittest.main()
