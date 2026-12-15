@@ -472,6 +472,16 @@ class EdgeCaseTests(unittest.TestCase):
             self.assertIn("btnFlowOpenMindmap", idx)
             self.assertIn("btnFlowOpenArch", idx)
 
+    def test_skill_markdown_references_exist(self):
+        skill_dir = ROOT / "skills" / "mindmap-design"
+        skill_md = skill_dir / "SKILL.md"
+        self.assertTrue(skill_md.is_file())
+        text = skill_md.read_text(encoding="utf-8")
+        refs = re.findall(r"\((references/[^)]+\.md)\)", text)
+        self.assertGreaterEqual(len(refs), 3)
+        for rel in refs:
+            self.assertTrue((skill_dir / rel).is_file(), f"Missing skill reference: {rel}")
+
 
 if __name__ == "__main__":
     unittest.main()

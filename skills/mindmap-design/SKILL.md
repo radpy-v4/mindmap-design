@@ -1,106 +1,67 @@
 ---
 name: mindmap-design
-description: Build interactive, offline NotebookLM-style mind maps, architecture maps, module-first docs, and instant code-graph queries for any code base (Python, TypeScript/JavaScript, Go, Java, C#, Rust, ...) or Markdown outline.
+description: Turn any code base or Markdown notes into an offline 3-tab HTML studio (NotebookLM-style mind map, Archify-style layered architecture map, Visustin-style control-flow flowchart), module-first Markdown docs, instant code-graph queries (callers/deps/file), and AI code-review verdicts embedded into HTML. Use when the user asks to map a codebase, visualize architecture or execution flows, find bugs or inspect complex functions, analyze impact before editing, or turn notes/documents into a mind map.
 license: MIT
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # MindMap Design
 
-Offline AI coding assistant companion: turns any code base into grounded, navigable knowledge without a server, cloud, or external dependencies.
+Zero-dependency offline programmer & AI-assistant companion across **3 zoom levels**:
 
-1. **Mind map (`mindmap.html`)** — NotebookLM-style hierarchy with grounded citations (`> quotes`), foldable branches, Ctrl+K search, and one-click **Copy AI Context**.
-2. **Architecture map (`architecture.html`)** — layered module diagram with dependency arrows, detail drawer, **Copy AI Context**, and step-by-step flow scenarios.
-3. **Module-first docs (`docs/`)** — `README.md` (hub + per-module), `files.md`, `graph.md` (symbol callers), and `schema.md` (SQL DDL).
-4. **Instant graph queries (`mindmap query`)** — `callers`, `deps`, and `file` lookups without scanning the whole repo.
-5. **Control-flow flowchart (`mindmap flow`)** — Visustin-style split-view flowchart + synchronized source code + static bug flags (`UNREACHABLE_CODE`, `SWALLOWED_EXCEPTION`, `INCONSISTENT_RETURN`, `INFINITE_LOOP_RISK`, `DEEP_NESTING`, `HIGH_COMPLEXITY`) + one-click **Copy AI Bug-Hunt Prompt**.
+1. **🧠 Mind Map (Macro — NotebookLM):** Concepts, modules, business rules, and grounded `file:line` citations.
+2. **🏗️ Architecture Map (Mezo — Archify):** Layered modules, dependency arrows, and step-by-step walkthrough scenarios.
+3. **🔀 Flow Map (Micro — Visustin + AI Bug-Hunt):** Python AST control-flow graph, synchronized source code, static risk flags, and AI review verdicts.
 
-## Install (once)
+All three views share one offline HTML studio (`index.html`), support 3-way drill-down navigation, one-click SVG export, and AI context copy.
 
-```bash
-pip install mindmap-design          # or, from a checkout:  pip install -e path/to/mindmap-design
-```
+---
 
-No third-party dependencies. Python 3.9+.
+## 1. Mode Router (Pick One Primary Mode)
 
-## 2-Stage AI Assistant Workflow (Recommended)
+| User intent | Mode | Load reference & primary command |
+|---|---|---|
+| *"Find bugs", "review this file/module", "is this a bug?"* | **🐞 Code Review & Bug-Hunt** | Read [`references/review-contract.md`](references/review-contract.md) → `mindmap flow <file> --json` + `mindmap query callers` → `--reviews reviews.json` |
+| *"Map this repo", "onboard me", "generate docs"* | **🗺️ Codebase Exploration** | `mindmap build <dir> -o mindmap-out --docs --cache` (add `--lang tr` for Turkish) |
+| *"Design/curate architecture & walkthrough flows"* | **🏗️ Curated Architecture** | Read [`references/authoring-contract.md`](references/authoring-contract.md) → `mindmap build --cache` → hand-curate `mindmap.md` + `spec.json` → `mindmap merge` |
+| *"Turn these notes / paper / plan into a mind map"* | **🧠 Concept Mind Map** | Read [`references/authoring-contract.md`](references/authoring-contract.md) → `mindmap render outline.md -o map.html` |
 
-### Stage 1: Mechanical ground-truth scan
+**Confirm before building:** When scope or target is ambiguous, state the chosen mode, target path/files, and outputs in 1–2 short lines before running heavy scans. Skip pausing when the user already pinned the exact file/command.
 
-```bash
-mindmap build path/to/project -o mindmap-out --docs --cache
-```
+---
 
-This writes `mindmap.html`, `architecture.html`, `code_graph.json`, and `docs/modules/<no>_<id>/{README,files,graph,schema}.md`. Hand-edited module `README.md` files are preserved on rebuild unless `--refresh-readmes` is passed.
+## 2. Non-Negotiable Invariants
 
-Query exact impact before editing code:
+1. **Ground every claim in tool output or read source:** Never invent symbols, callers, tables, or `file:line` citations. Read `code_graph.json`, `flow --json`, or the actual source lines first.
+2. **Never label a static flag a bug without reading the code:** `SWALLOWED_EXCEPTION` or `INCONSISTENT_RETURN` may be intentional (e.g., optional fallback). Verify the surrounding lines before writing a `bug` verdict.
+3. **Keep maps readable (4/10 density):** Do not dump raw 40-line prose into node labels; put explanations and `file:line` citations in `> quotes` or `reviews.json`.
+4. **Honest delivery:** Follow [`references/delivery-contract.md`](references/delivery-contract.md) before reporting completion.
 
-```bash
-mindmap query callers MyService -g mindmap-out/code_graph.json
-mindmap query deps src/api/routes.py -g mindmap-out/code_graph.json
-mindmap query file src/db/repository.py -g mindmap-out/code_graph.json
-```
+---
 
-### Stage 2: Curated NotebookLM conceptual map & flows (optional)
-
-When the user wants a high-level conceptual mind map (architectural decisions, business rules, data flows) or custom walkthrough scenarios:
-
-1. Read `mindmap-out/docs/README.md`, relevant `modules/*/README.md` + `graph.md`, and `mindmap-out/code_graph.json` so every claim is grounded in real `file:line` references.
-2. Write a curated Markdown outline and render it:
-
-```markdown
-# Central Topic
-
-## Branch
-- Leaf concept #focal
-  > "Grounded explanation or file:line citation shown in the side panel."
-  [Related: Another Branch]
-  - Nested detail
-```
+## 3. Quick CLI & MCP Reference
 
 ```bash
-mindmap render outline.md -o outline.html --title "My Topic"
+# 1. Full project scan (3-tab index.html + standalone HTMLs + 4-file module docs + code_graph.json)
+mindmap build <project> -o mindmap-out --docs --cache [--lang tr] [--reviews reviews.json]
+
+# 2. Instant impact & dependency queries (use before editing any symbol/file)
+mindmap query callers <Symbol> -g mindmap-out/code_graph.json [--limit 40]
+mindmap query deps <file>      -g mindmap-out/code_graph.json
+mindmap query file <file>      -g mindmap-out/code_graph.json
+
+# 3. Visustin-style control-flow analysis
+mindmap flow <file.py> [Class.method] [--json] [-o flow.html] [--lang tr] [--reviews reviews.json]
+
+# 4. Curated outputs
+mindmap render <outline.md> -o mindmap.html [--title "..."] [--lang tr] [--reviews reviews.json]
+mindmap archmap <spec.json> -o architecture.html [--title "..."] [--reviews reviews.json]
+mindmap merge <outline.md> <spec.json> [--flow <file.py>] -o studio.html [--lang tr] [--reviews reviews.json]
 ```
 
-3. For custom walkthrough scenarios, write an architecture spec JSON and render it:
-
-```bash
-mindmap archmap spec.json -o architecture.html
-```
-
-4. **Embed AI Review Verdicts (`--reviews reviews.json`):** When the user asks you to inspect code for bugs, inspect `mindmap flow <file> --json` + actual source lines, write a JSON array of grounded verdicts, and pass `--reviews reviews.json` to `build`, `merge`, `flow`, `render`, or `archmap`:
-
-```json
-[
-  {
-    "target": "OrderService.create_order",
-    "file": "src/shop/services/orders.py",
-    "line": 24,
-    "verdict": "bug | risk | ok | info",
-    "title": "Short finding title",
-    "explanation": "Why this is a bug or intentional design.",
-    "suggestion": "Concrete fix or verification step."
-  }
-]
-```
-
-## Customize module grouping
-
-```bash
-mindmap init path/to/project          # writes mindmap.config.json with detected modules
-# edit titles, descriptions, include/exclude globs, rules, common_rules, then:
-mindmap build path/to/project --docs --cache
-```
-
-Full config reference: `docs/reference.md`.
-
-## Design rules (keep maps readable)
-
-- Labels are 2–6 words; put prose and `file:line` citations in `> quotes`, not in labels.
-- At most 4–5 levels deep. Use `#focal` (or `#critical`) on only 1–3 nodes.
-- Never invent symbols or file paths — ground every citation in `code_graph.json` or actual source files.
+**MCP server:** `python -m mindmap_design.mcp_server` (or `mindmap-mcp`) exposes `mindmap_build`, `mindmap_query`, and `mindmap_flow` with bounded output.
 
 ## Safety
 
-The scanner only reads files as text; it never imports or executes scanned code and never follows symlinks. All text embedded in generated HTML is escaped.
+The scanner reads files as text only; it never imports or executes scanned code and never follows symlinks. All text embedded in generated HTML is escaped.
