@@ -4,7 +4,12 @@
 ### Interactive mind maps & architecture maps of **your** project
 **One command. Self-contained HTML. No server, no cloud, no dependencies.**
 
-[English](README.md) · [Türkçe](README.tr.md)
+[English](README.md) · [Türkçe](README.tr.md) · [Live Demo](https://radpy-v4.github.io/mindmap-design/)
+
+[![PyPI](https://img.shields.io/pypi/v/mindmap-design)](https://pypi.org/project/mindmap-design/)
+[![Python 3.9+](https://img.shields.io/pypi/pyversions/mindmap-design)](https://pypi.org/project/mindmap-design/)
+[![CI](https://github.com/radpy-v4/mindmap-design/actions/workflows/python.yml/badge.svg)](https://github.com/radpy-v4/mindmap-design/actions/workflows/python.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/radpy-v4/mindmap-design/blob/master/LICENSE)
 
 </div>
 
@@ -38,7 +43,7 @@ Supported code: Python (accurate AST), JavaScript / TypeScript (good), Go, Java,
 
 | Mind Map | Architecture Map | Control-Flow Map |
 | :---: | :---: | :---: |
-| ![Mind Map](docs/images/mindmap.png) | ![Architecture Map](docs/images/architecture.png) | ![Flow Map](docs/images/flow.png) |
+| ![Mind Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/mindmap.png) | ![Architecture Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/architecture.png) | ![Flow Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/flow.png) |
 
 ## Quick start
 

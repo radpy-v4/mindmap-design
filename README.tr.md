@@ -4,7 +4,12 @@
 ### **Kendi projenizin** interaktif zihin haritası ve mimari haritası
 **Tek komut. Tek dosyalık HTML. Sunucu yok, bulut yok, bağımlılık yok.**
 
-[English](README.md) · [Türkçe](README.tr.md)
+[English](README.md) · [Türkçe](README.tr.md) · [Canlı Demo](https://radpy-v4.github.io/mindmap-design/)
+
+[![PyPI](https://img.shields.io/pypi/v/mindmap-design)](https://pypi.org/project/mindmap-design/)
+[![Python 3.9+](https://img.shields.io/pypi/pyversions/mindmap-design)](https://pypi.org/project/mindmap-design/)
+[![CI](https://github.com/radpy-v4/mindmap-design/actions/workflows/python.yml/badge.svg)](https://github.com/radpy-v4/mindmap-design/actions/workflows/python.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/radpy-v4/mindmap-design/blob/master/LICENSE)
 
 </div>
 
@@ -38,7 +43,7 @@ Desteklenen diller: Python (kesin, AST), JavaScript / TypeScript (iyi), Go, Java
 
 | Zihin Haritası | Mimari Harita | Kod Akış Diyagramı |
 | :---: | :---: | :---: |
-| ![Zihin Haritası](docs/images/mindmap.png) | ![Mimari Harita](docs/images/architecture.png) | ![Kod Akışı](docs/images/flow.png) |
+| ![Zihin Haritası](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/mindmap.png) | ![Mimari Harita](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/architecture.png) | ![Kod Akışı](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/flow.png) |
 
 ## Hızlı başlangıç
 
