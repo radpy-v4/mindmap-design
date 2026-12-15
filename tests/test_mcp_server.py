@@ -54,6 +54,19 @@ class McpServerTests(unittest.TestCase):
         self.assertIn("chars omitted]", big)
         self.assertLessEqual(len(big), 320)
 
+    def test_batch_and_invalid_non_dict_requests(self):
+        self.assertEqual(handle("bad")["error"]["code"], -32600)
+        self.assertEqual(handle([])["error"]["code"], -32600)
+        batch = handle([
+            {"jsonrpc": "2.0", "id": 1, "method": "ping"},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "initialize"},
+        ])
+        self.assertIsInstance(batch, list)
+        self.assertEqual(len(batch), 2)
+        self.assertEqual(batch[0]["id"], 1)
+        self.assertEqual(batch[1]["id"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

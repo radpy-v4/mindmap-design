@@ -17,10 +17,10 @@ from .outline import build_outline
 from .query import format_callers, format_deps, format_file, load_graph_data
 from .render import (
     build_archmap,
-    build_flowmap,
     build_mindmap,
     build_unified,
     load_reviews,
+    render_flow_html,
 )
 from .scanner import CodeGraph
 
@@ -161,17 +161,20 @@ def cmd_merge(args: argparse.Namespace) -> int:
 
 
 def cmd_flow(args: argparse.Namespace) -> int:
+    data = analyze_python_file(args.file, func_name=args.function, lang=args.lang)
     if args.json:
-        data = analyze_python_file(args.file, func_name=args.function, lang=args.lang)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         return 0
-    data = analyze_python_file(args.file, func_name=args.function, lang=args.lang)
     reviews = load_reviews(getattr(args, "reviews", None))
-    out = build_flowmap(args.file, args.output, func_name=args.function, title=args.title, lang=args.lang, reviews=reviews)
+    html, _ = render_flow_html(data, title=args.title, reviews=reviews)
+    src = Path(args.file)
+    out = Path(args.output) if args.output else src.with_name(f"{src.stem}_flow.html")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(html, encoding="utf-8")
     flags = sum(len(f["findings"]) for f in data["functions"])
     print(f"Flow map ({len(data['functions'])} function(s), {flags} flag(s)) -> {out.resolve()}")
     if getattr(args, "report", None):
-        rep = write_review_report(reviews, args.report, title=args.title or Path(args.file).name, lang=args.lang)
+        rep = write_review_report(reviews, args.report, title=args.title or src.name, lang=args.lang)
         print(f"Audit report -> {rep.resolve()}")
     return 0
 

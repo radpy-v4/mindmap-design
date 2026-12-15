@@ -12,6 +12,7 @@ import json
 import sys
 from typing import Any
 
+from . import __version__
 from .cli import main as cli_main
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -101,8 +102,16 @@ def call_tool(name: str, args: dict[str, Any]) -> str:
     return _run_cli(argv)
 
 
-def handle(msg: dict[str, Any]) -> dict[str, Any] | None:
-    """Handle one JSON-RPC message; return a response (None for notifications)."""
+def handle(msg: Any) -> dict[str, Any] | list[dict[str, Any]] | None:
+    """Handle one JSON-RPC message or batch; return a response (None for notifications)."""
+    if isinstance(msg, list):
+        if not msg:
+            return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request"}}
+        out = [r for r in (handle(item) for item in msg) if r is not None]
+        return out or None
+    if not isinstance(msg, dict):
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request"}}
+
     method, mid = msg.get("method"), msg.get("id")
     if mid is None:  # notification (e.g. notifications/initialized)
         return None
@@ -117,7 +126,7 @@ def handle(msg: dict[str, Any]) -> dict[str, Any] | None:
         return ok({
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "mindmap-design", "version": "2.0.0"},
+            "serverInfo": {"name": "mindmap-design", "version": __version__},
         })
     if method == "ping":
         return ok({})

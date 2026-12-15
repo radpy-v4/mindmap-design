@@ -237,7 +237,7 @@ class EndToEndTests(unittest.TestCase):
             write_docs(g, mods, g.cfg, docs_dir)
             self.assertTrue((docs_dir / "README.md").exists())
             db_mod = next(m for m in mods if any(g.files[f]["tables"] for f in m["files"]))
-            mod_dir = docs_dir / "modules" / f"{db_mod['no']}_{db_mod['id']}"
+            mod_dir = docs_dir / "modules" / db_mod["id"]
             for fname in ("README.md", "files.md", "graph.md", "schema.md"):
                 self.assertTrue((mod_dir / fname).exists(), fname)
             self.assertIn("CREATE TABLE", (mod_dir / "schema.md").read_text(encoding="utf-8"))
@@ -502,6 +502,51 @@ class EdgeCaseTests(unittest.TestCase):
         self.assertGreaterEqual(len(refs), 3)
         for rel in refs:
             self.assertTrue((skill_dir / rel).is_file(), f"Missing skill reference: {rel}")
+
+    def test_wave1_parser_flow_scanner_and_query_regressions(self):
+        # 1. Parser: code fences ignored, multiple H1 preserved, #42 not stripped
+        md = "# First H1\n## Branch A\n```python\n# not a heading\n```\n- Fix bug #42 #critical\n# Second H1\n## Branch B\n"
+        root = MarkdownMindMapParser().parse_markdown(md)
+        self.assertEqual(root.label, "First H1")
+        h1_labels = [c.label for c in root.children]
+        self.assertIn("Branch A", h1_labels)
+        self.assertIn("Second H1", h1_labels)
+        leaf = root.children[0].children[0]
+        self.assertEqual(leaf.label, "Fix bug #42")
+        self.assertTrue(leaf.accent)
+
+        # 2. Flow: nested for/break and inner def/return do not mask while True infinite loop
+        loop_src = """
+def trapped(xs):
+    while True:
+        def inner():
+            return 1
+        for x in xs:
+            break
+"""
+        fdata = analyze_python_source(loop_src, filename="loop.py")
+        codes = {f["code"] for f in fdata["functions"][0]["findings"]}
+        self.assertIn("INFINITE_LOOP_RISK", codes)
+
+        # 3. Scanner & Query: d.get() does not link to Cache.get; .github/x.py & ambiguity note work
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            write(base, {
+                "a.py": "class Cache:\n    def get(self, k):\n        return k\n",
+                "b.py": "def fn(d):\n    return d.get('x')\n",
+                ".github/ci.py": "x = 1\n",
+                "sub/ci.py": "y = 2\n",
+            })
+            g = scan(base)
+            self.assertNotIn(("b.py", "a.py"), g.edges)
+            payload = {
+                "files": {**g.files, ".github/ci.py": {"lang": "python", "lines": 1, "symbols": []}},
+                "edges": [[a, b, n] for (a, b), n in g.edges.items()],
+                "callers": g.callers,
+            }
+            from mindmap_design.query import format_deps
+            self.assertIn("File: .github/ci.py", format_deps(payload, ".github/ci.py"))
+            self.assertIn("matched 2 files", format_deps(payload, "ci.py"))
 
 
 if __name__ == "__main__":

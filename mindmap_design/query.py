@@ -76,24 +76,30 @@ def format_callers(data: dict[str, Any], symbol: str, limit: int = 40) -> str:
     return "\n".join(lines)
 
 
-def _resolve_file(files: dict[str, Any], target: str) -> str | None:
-    norm = target.replace("\\", "/").lstrip("./")
+def _resolve_file_matches(files: dict[str, Any], target: str) -> list[str]:
+    norm = target.replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
     if norm in files:
-        return norm
+        return [norm]
     q = norm.lower()
-    hits = sorted(rel for rel in files if q in rel.lower())
-    return hits[0] if hits else None
+    return sorted(rel for rel in files if q in rel.lower())
 
 
 def format_deps(data: dict[str, Any], target: str) -> str:
     files = data.get("files", {})
-    rel = _resolve_file(files, target)
-    if not rel:
+    matches = _resolve_file_matches(files, target)
+    if not matches:
         return f"No file matching '{target}' found."
+    rel = matches[0]
     edges = data.get("edges", [])
     outgoing = sorted((b, w) for a, b, w in edges if a == rel)
     incoming = sorted((a, w) for a, b, w in edges if b == rel)
-    lines = [f"File: {rel}", f"Depends on ({len(outgoing)}):"]
+    lines = [f"File: {rel}"]
+    if len(matches) > 1:
+        others = ", ".join(matches[1:5])
+        lines.append(f"Note: matched {len(matches)} files; showing first. Others: {others}")
+    lines.append(f"Depends on ({len(outgoing)}):")
     lines.extend(f"  -> {dst} (weight {w})" for dst, w in outgoing) if outgoing else lines.append("  (none)")
     lines.append(f"Used by ({len(incoming)}):")
     lines.extend(f"  <- {src} (weight {w})" for src, w in incoming) if incoming else lines.append("  (none)")
@@ -102,11 +108,15 @@ def format_deps(data: dict[str, Any], target: str) -> str:
 
 def format_file(data: dict[str, Any], target: str) -> str:
     files = data.get("files", {})
-    rel = _resolve_file(files, target)
-    if not rel:
+    matches = _resolve_file_matches(files, target)
+    if not matches:
         return f"No file matching '{target}' found."
+    rel = matches[0]
     info = files[rel]
     lines = [f"File: {rel} ({info.get('lang', '?')}, {info.get('lines', 0)} lines)"]
+    if len(matches) > 1:
+        others = ", ".join(matches[1:5])
+        lines.append(f"Note: matched {len(matches)} files; showing first. Others: {others}")
     if info.get("doc"):
         lines.append(f"Doc: {info['doc']}")
     if info.get("tables"):

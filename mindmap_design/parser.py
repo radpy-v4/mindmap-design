@@ -50,12 +50,16 @@ class MarkdownMindMapParser:
         # Stack entries: (effective_level, node)
         stack: list[tuple[int, MindMapNode]] = []
         current_node: MindMapNode | None = None
+        in_fence = False
 
         for raw_line in lines:
             line = raw_line.rstrip()
             stripped = line.strip()
 
-            if not stripped:
+            if stripped.startswith(("```", "~~~")):
+                in_fence = not in_fence
+                continue
+            if in_fence or not stripped:
                 continue
 
             # Check for relation links such as [Related: X] or [İlişki: X]
@@ -84,9 +88,13 @@ class MarkdownMindMapParser:
                 node = self._create_node(label, h_level - 1)
                 current_node = node
 
-                if root is None or h_level == 1:
+                if root is None:
                     root = node
                     stack = [(h_level, node)]
+                elif h_level == 1:
+                    node.depth = 1
+                    root.children.append(node)
+                    stack = [(1, root), (2, node)]
                 else:
                     while stack and stack[-1][0] >= h_level:
                         stack.pop()
@@ -145,13 +153,9 @@ class MarkdownMindMapParser:
         return root
 
     def _create_node(self, raw_label: str, depth: int) -> MindMapNode:
-        # Extract tags (e.g. #critical, [NDK])
-        tags = []
-        label = raw_label
-
-        for tag_match in re.findall(r'#(\w+)', label):
-            tags.append(tag_match)
-        label = re.sub(r'#\w+', '', label).strip()
+        # Extract tags (e.g. #critical, #focal) without eating numeric refs like #42
+        tags = re.findall(r"(?:^|\s)#([A-Za-z_]\w*)", raw_label)
+        label = re.sub(r"(?:^|\s)#[A-Za-z_]\w*", "", raw_label).strip()
 
         # Check accent keyword or tag
         accent = False

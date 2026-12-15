@@ -60,10 +60,32 @@ def _is_always_true(test: ast.AST) -> bool:
 
 
 def _has_loop_exit(stmts: list[ast.stmt]) -> bool:
-    """True if any direct or nested statement inside ``stmts`` can exit an enclosing loop."""
-    for s in stmts:
-        for sub in ast.walk(s):
-            if isinstance(sub, (ast.Break, ast.Return, ast.Raise)):
+    """True if ``stmts`` can exit the enclosing loop (ignoring nested-loop breaks and inner defs)."""
+    for node in stmts:
+        if isinstance(node, (ast.Break, ast.Return, ast.Raise)):
+            return True
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
+            # Break inside a nested loop only exits that inner loop; return/raise still exits outer.
+            if _has_non_break_exit(node.body) or _has_loop_exit(node.orelse):
+                return True
+            continue
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.stmt) and _has_loop_exit([child]):
+                return True
+    return False
+
+
+def _has_non_break_exit(stmts: list[ast.stmt]) -> bool:
+    """True if ``stmts`` contains a return/raise that exits an enclosing function (ignoring inner defs)."""
+    for node in stmts:
+        if isinstance(node, (ast.Return, ast.Raise)):
+            return True
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.stmt) and _has_non_break_exit([child]):
                 return True
     return False
 

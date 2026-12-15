@@ -157,7 +157,7 @@ class CodeGraph:
         self.known_tables: set[str] = set()
         self.table_schemas: dict[str, str] = {}
         self.truncated_callers: dict[str, int] = {}
-        self.truncated_files: list[str] = []
+        self.truncated_files: set[str] = set()
 
     # ---- scanning
 
@@ -289,8 +289,8 @@ class CodeGraph:
                                     else child.func.attr if isinstance(child.func, ast.Attribute) else "")
                             if name and not name.startswith("__"):
                                 calls.append([name, child.lineno, func or cls or "<module>"])
-                        elif rel not in self.truncated_files:
-                            self.truncated_files.append(rel)
+                        else:
+                            self.truncated_files.add(rel)
                     visit(child, cls, func)
 
         with contextlib.suppress(RecursionError):  # pathological, deeply nested source
@@ -328,11 +328,11 @@ class CodeGraph:
                     if cm.group(1) not in _CALL_STOP:
                         if len(calls) < MAX_CALLS_PER_FILE:
                             calls.append([cm.group(1), lineno, scope])
-                        elif rel not in self.truncated_files:
-                            self.truncated_files.append(rel)
+                        else:
+                            self.truncated_files.add(rel)
                             break
-            elif rel not in self.truncated_files:
-                self.truncated_files.append(rel)
+            else:
+                self.truncated_files.add(rel)
 
     # ---- Go / Java / Kotlin / C# / Rust / PHP / Ruby (best effort)
 
@@ -384,10 +384,10 @@ class CodeGraph:
                         targets.add(t)
             else:
                 targets.update(class_owner[i] for i in info["idents"] if i in class_owner)
-            # symbol use: calling a uniquely defined class/function in another file
+            # symbol use: calling a uniquely defined class/function in another file (ignore methods to avoid d.get() false edges)
             for name in info.get("called", []):
                 defs = self.definitions.get(name, [])
-                if len(defs) == 1:
+                if len(defs) == 1 and defs[0]["kind"] in ("class", "function"):
                     targets.add(defs[0]["file"])
             targets.discard(rel)
             for t in targets:
