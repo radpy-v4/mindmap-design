@@ -9,7 +9,9 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import sys
+from pathlib import Path
 from typing import Any
 
 from . import __version__
@@ -81,19 +83,36 @@ def _run_cli(argv: list[str], max_chars: int = MAX_OUTPUT_CHARS) -> str:
     return text or "ok"
 
 
-def call_tool(name: str, args: dict[str, Any]) -> str:
+def _resolve_confined(value: str, root: Path | None = None) -> str:
+    """Resolve ``value`` inside ``root`` (or ``MINDMAP_MCP_ROOT``) if configured."""
+    env_root = os.environ.get("MINDMAP_MCP_ROOT", "").strip()
+    effective_root = root if root is not None else (Path(env_root) if env_root else None)
+    if effective_root is None:
+        return value
+    base = effective_root.resolve()
+    raw = Path(value)
+    target = (raw if raw.is_absolute() else base / raw).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"path escapes workspace root: {value}")
+    return str(target)
+
+
+def call_tool(name: str, args: dict[str, Any], workspace_root: Path | None = None) -> str:
     if name == "mindmap_build":
-        argv = ["build", str(args.get("project") or "."), "-o", str(args.get("output") or "mindmap-out"),
-                "--docs", "--cache"]
+        project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+        output = _resolve_confined(str(args.get("output") or "mindmap-out"), workspace_root)
+        argv = ["build", project, "-o", output, "--docs", "--cache"]
     elif name == "mindmap_query":
         if args.get("kind") not in ("callers", "deps", "file") or not args.get("target"):
             raise ValueError("'kind' (callers|deps|file) and 'target' are required")
         limit = max(1, min(200, int(args.get("limit") or 40)))
-        argv = ["query", args["kind"], str(args["target"]), "-p", str(args.get("project") or "."), "--limit", str(limit)]
+        project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+        argv = ["query", args["kind"], str(args["target"]), "-p", project, "--limit", str(limit)]
     elif name == "mindmap_flow":
         if not args.get("file"):
             raise ValueError("'file' is required")
-        argv = ["flow", str(args["file"])]
+        file_path = _resolve_confined(str(args["file"]), workspace_root)
+        argv = ["flow", file_path]
         if args.get("function"):
             argv.append(str(args["function"]))
         argv.append("--json")

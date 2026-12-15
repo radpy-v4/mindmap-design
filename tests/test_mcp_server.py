@@ -1,8 +1,10 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -66,6 +68,16 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(len(batch), 2)
         self.assertEqual(batch[0]["id"], 1)
         self.assertEqual(batch[1]["id"], 2)
+
+    def test_workspace_root_confinement(self):
+        with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": str(SAMPLE)}):
+            blocked = rpc("tools/call", {"name": "mindmap_flow", "arguments": {"file": "../outside.py"}})
+            self.assertTrue(blocked["result"]["isError"])
+            self.assertIn("escapes workspace root", blocked["result"]["content"][0]["text"])
+
+            allowed = rpc("tools/call", {"name": "mindmap_flow",
+                                         "arguments": {"file": "src/shop/services/orders.py"}})
+            self.assertFalse(allowed["result"]["isError"], allowed)
 
 
 if __name__ == "__main__":

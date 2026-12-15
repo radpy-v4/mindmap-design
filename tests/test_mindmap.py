@@ -548,6 +548,36 @@ def trapped(xs):
             self.assertIn("File: .github/ci.py", format_deps(payload, ".github/ci.py"))
             self.assertIn("matched 2 files", format_deps(payload, "ci.py"))
 
+    def test_wave2_schema_include_and_hotspot_ranking(self):
+        from mindmap_design.config import Config
+        from mindmap_design.flow import analyze_project_hotspots
+
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            write(base, {
+                "included/schema.sql": "CREATE TABLE orders (id INT);\n",
+                "ignored/other_schema.sql": "CREATE TABLE secret_tbl (id INT);\n",
+                "included/simple.py": "def ok_a():\n    return 1\n\ndef ok_b():\n    return 2\n",
+                "included/risky.py": (
+                    "def risky_fn(items):\n"
+                    "    for x in items:\n"
+                    "        if x > 0:\n"
+                    "            try:\n"
+                    "                while True:\n"
+                    "                    x -= 1\n"
+                    "            except:\n"
+                    "                pass\n"
+                    "    return 0\n"
+                ),
+            })
+            g = CodeGraph(Config(root=base, include=["included"])).scan()
+            self.assertIn("orders", g.table_schemas)
+            self.assertNotIn("secret_tbl", g.table_schemas)
+
+            hot = analyze_project_hotspots(base, ["included/simple.py", "included/risky.py"], max_functions=2)
+            self.assertEqual(len(hot["functions"]), 2)
+            self.assertEqual(hot["functions"][0]["name"], "risky_fn")
+
 
 if __name__ == "__main__":
     unittest.main()

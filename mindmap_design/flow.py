@@ -419,25 +419,60 @@ def analyze_python_file(file_path: str | Path, func_name: str | None = None, lan
     return analyze_python_source(source, filename=path.as_posix(), func_name=func_name, lang=lang)
 
 
+def _quick_score_function(fn: ast.AST) -> int:
+    """Fast heuristic score for Stage 1 hotspot pre-filtering without full CFG construction."""
+    score = 1
+    for node in ast.walk(fn):
+        if isinstance(node, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try)):
+            score += 2
+            if isinstance(node, ast.While) and _is_always_true(node.test):
+                score += 5
+        elif isinstance(node, ast.ExceptHandler):
+            score += 3 if node.type is None or _is_noop_body(node.body) else 1
+        elif isinstance(node, ast.BoolOp):
+            score += max(1, len(node.values) - 1)
+    return score
+
+
 def analyze_project_hotspots(root: Path, rel_files: list[str], max_functions: int = 20, lang: str = "en") -> dict[str, Any]:
     """Scan Python files in a project and return the top ``max_functions`` risk/complexity hotspots."""
-    collected: list[dict[str, Any]] = []
+    # Stage 1: parse once per file and rank functions cheaply before building full CFGs.
+    candidates: list[tuple[int, str, int, str, ast.AST, list[str]]] = []
     for rel in rel_files:
         if not rel.lower().endswith((".py", ".pyw")):
             continue
         p = root / rel
         try:
             source = p.read_text(encoding="utf-8", errors="ignore")
-            data = analyze_python_source(source, filename=rel, lang=lang)
+            tree = ast.parse(source, filename=rel)
         except (OSError, SyntaxError, RecursionError, ValueError):
             continue
-        src_lines = data["source_lines"]
-        for fn in data["functions"]:
-            if fn["name"] == "<module>" and not fn["findings"] and fn["complexity"] <= 1:
-                continue
-            fn["file"] = rel
-            fn["code_slice"] = src_lines[max(0, fn["line"] - 1): fn["end_line"]]
-            collected.append(fn)
+        src_lines = source.splitlines()
+        funcs = _collect_functions(tree)
+        if funcs:
+            for full_name, fn in funcs:
+                candidates.append((_quick_score_function(fn), rel, fn.lineno, full_name, fn, src_lines))
+        elif tree.body:
+            mod_score = _quick_score_function(tree)
+            if mod_score > 1:
+                candidates.append((mod_score, rel, 1, "<module>", tree, src_lines))
+
+    candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
+    limit = max(max_functions + 5, max_functions) if max_functions > 0 else 0
+
+    # Stage 2: build full CFG + findings only for top candidates.
+    collected: list[dict[str, Any]] = []
+    for _score, rel, lineno, full_name, fn, src_lines in candidates[:limit]:
+        end_line = max(1, len(src_lines)) if full_name == "<module>" else (getattr(fn, "end_lineno", lineno) or lineno)
+        try:
+            entry = _CFGBuilder(lang=lang).build_function(fn, full_name, lineno, end_line)
+        except (RecursionError, ValueError):
+            continue
+        if full_name == "<module>" and not entry["findings"] and entry["complexity"] <= 1:
+            continue
+        entry["file"] = rel
+        entry["code_slice"] = src_lines[max(0, entry["line"] - 1): entry["end_line"]]
+        collected.append(entry)
 
     collected.sort(key=lambda f: (-len(f["findings"]), -f["complexity"], -f["max_depth"], f["file"], f["line"]))
     title = "Proje Risk Odakları" if lang == "tr" else "Project Hotspots"

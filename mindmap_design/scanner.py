@@ -191,15 +191,25 @@ class CodeGraph:
         self.table_schemas = {}
         candidates: list[Path] = [self.root / p for p in self.cfg.schema_files]
         if not candidates:  # auto-detect: any *.sql whose name hints at a schema
-            for dirpath, dirnames, filenames in os.walk(self.root, followlinks=False):
-                dirnames[:] = [
-                    d for d in dirnames
-                    if d not in self.cfg.exclude_dirs and not d.startswith(".") and not (Path(dirpath) / d).is_symlink()
-                ]
-                candidates += [
-                    Path(dirpath) / f for f in filenames
-                    if f.lower().endswith(".sql") and "schema" in f.lower() and not (Path(dirpath) / f).is_symlink()
-                ]
+            starts = [self.root / inc for inc in self.cfg.include] if self.cfg.include else [self.root]
+            for start in starts:
+                if start.is_symlink() or not start.exists():
+                    continue
+                if start.is_file():
+                    if start.name.lower().endswith(".sql") and "schema" in start.name.lower():
+                        candidates.append(start)
+                else:
+                    for dirpath, dirnames, filenames in os.walk(start, followlinks=False):
+                        dirnames[:] = [
+                            d for d in dirnames
+                            if d not in self.cfg.exclude_dirs and not d.startswith(".") and not (Path(dirpath) / d).is_symlink()
+                        ]
+                        candidates += [
+                            Path(dirpath) / f for f in filenames
+                            if f.lower().endswith(".sql") and "schema" in f.lower() and not (Path(dirpath) / f).is_symlink()
+                        ]
+                        if len(candidates) > 20:
+                            break
                 if len(candidates) > 20:
                     break
         for path in candidates[:20]:
@@ -254,15 +264,6 @@ class CodeGraph:
         info["doc"] = first_doc_line(ast.get_docstring(tree))
         symbols, calls, imports, routes = info["symbols"], info["calls"], info["imports"], info["routes"]
 
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                imports.extend(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                prefix = "." * node.level + (node.module or "")
-                imports.append(prefix)
-                imports.extend(f"{prefix}.{a.name}" if prefix and not prefix.endswith(".") else f"{prefix}{a.name}"
-                               for a in node.names if a.name != "*")
-
         def visit(node: ast.AST, cls: str, func: str) -> None:
             for child in ast.iter_child_nodes(node):
                 if isinstance(child, ast.ClassDef):
@@ -282,6 +283,13 @@ class CodeGraph:
                         if route:
                             routes.append({"route": route, "line": child.lineno, "handler": full})
                     visit(child, cls, func or full)
+                elif isinstance(child, ast.Import):
+                    imports.extend(alias.name for alias in child.names)
+                elif isinstance(child, ast.ImportFrom):
+                    prefix = "." * child.level + (child.module or "")
+                    imports.append(prefix)
+                    imports.extend(f"{prefix}.{a.name}" if prefix and not prefix.endswith(".") else f"{prefix}{a.name}"
+                                   for a in child.names if a.name != "*")
                 else:
                     if isinstance(child, ast.Call):
                         if len(calls) < MAX_CALLS_PER_FILE:
