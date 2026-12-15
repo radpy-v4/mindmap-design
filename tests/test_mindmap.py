@@ -472,6 +472,27 @@ class EdgeCaseTests(unittest.TestCase):
             self.assertIn("btnFlowOpenMindmap", idx)
             self.assertIn("btnFlowOpenArch", idx)
 
+            rep_path = base / "audit_tr.md"
+            self.assertEqual(cli_main(["report", str(reviews_file), "-o", str(rep_path), "--title", "Sample Shop", "--lang", "tr"]), 0)
+            rep_text = rep_path.read_text(encoding="utf-8")
+            self.assertIn("Öncelikli Hata, Kural İhlali ve Çözüm Planı", rep_text)
+            self.assertIn("F-01", rep_text)
+            self.assertIn("🟡 Orta", rep_text)
+
+            rep_en = base / "audit_en.md"
+            reviews_file.write_text(json.dumps([
+                {"code": "LOCK-01", "target": "fn_a", "file": "a.py", "line": 10, "verdict": "bug",
+                 "title": "Real bug", "explanation": "Why", "suggestion": "Fix",
+                 "before": "x = 1", "after": "x = 2"},
+                {"target": "fn_b", "file": "b.py", "line": 20, "verdict": "ok",
+                 "title": "Intentional", "explanation": "Safe"},
+            ]), encoding="utf-8")
+            self.assertEqual(cli_main(["report", str(reviews_file), "-o", str(rep_en), "--lang", "en"]), 0)
+            en_text = rep_en.read_text(encoding="utf-8")
+            self.assertIn("LOCK-01", en_text)
+            self.assertIn("```python", en_text)
+            self.assertIn("Verified Intentional", en_text)
+
     def test_skill_markdown_references_exist(self):
         skill_dir = ROOT / "skills" / "mindmap-design"
         skill_md = skill_dir / "SKILL.md"

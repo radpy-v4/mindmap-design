@@ -20,8 +20,10 @@ mindmap query callers <Symbol> -p <project_root> --limit 40
 ```
 Note any `[truncated: showing X of Y callers]` warning; never claim a symbol is unused if callers were truncated.
 
-### Step 3: Read the Actual Source Lines
-**Never judge a static flag from the JSON summary alone.** Read the source lines around every flagged line (`line - 15` to `line + 25`) and any high-complexity (`CC >= 10`) branch.
+### Step 3: Read Project Rules & Actual Source Lines
+**Never judge a static flag from the JSON summary alone.**
+- First check the project's own rules in `mindmap.config.json` (`common_rules` / `modules[].rules`) or `AGENTS.md` so project-specific invariants (e.g. transaction boundaries, UI lifecycle, styling rules) are part of the audit.
+- Read the source lines around every flagged line (`line - 15` to `line + 25`) and any high-complexity (`CC >= 10`) branch.
 
 ### Step 4: Classify Each Finding (`bug` | `risk` | `ok` | `info`)
 
@@ -39,27 +41,34 @@ Schema (JSON array of objects):
 ```json
 [
   {
-    "target": "HizmetIciEgitimService._resolve_actor_personel_id",
+    "code": "KILIT-01",
+    "target": "HizmetIciEgitimService.get_sertifika_detay",
     "file": "app/services/personel/egitim/hizmet_ici_egitim_service.py",
-    "line": 80,
-    "verdict": "risk",
-    "title": "Silent exception swallow during actor lookup",
-    "explanation": "Broad except block swallows DB/attribute errors and falls back to None without logging.",
-    "suggestion": "Catch specific LookupError/ValueError and log a warning."
+    "line": 3774,
+    "verdict": "bug",
+    "title": "Short finding title",
+    "explanation": "Why this is a bug or intentional design.",
+    "suggestion": "Concrete fix or verification step.",
+    "before": "optional problematic snippet",
+    "after": "optional recommended fix snippet"
   }
 ]
 ```
 
 Rules for `reviews.json`:
+- `code` (optional): finding ID such as `"F-01"` or `"LOCK-01"`; auto-numbered when omitted.
 - `target`: exact function/class/node name so Mind Map, Architecture Map, and Flow Map can match and display the card.
 - `file`: project-relative `/` path.
 - `line`: 1-based integer line number (or `null` for module-level notes).
 - `verdict`: strictly one of `"bug"`, `"risk"`, `"ok"`, `"info"`.
+- `before` / `after` (optional): short code snippets rendered inside the Markdown audit report.
 - Keep `title` ≤ 80 chars, `explanation` 1–2 crisp sentences, `suggestion` concrete and actionable.
 
-Render the final HTML with `--reviews`:
+Render the interactive HTML and/or Markdown audit report:
 ```bash
-mindmap flow <file.py> -o flow.html --reviews reviews.json [--lang tr]
-# or for the 3-tab studio:
-mindmap build <project> -o mindmap-out --docs --cache --reviews reviews.json [--lang tr]
+mindmap flow <file.py> -o flow.html --reviews reviews.json --report audit_report.md [--lang tr]
+# or standalone Markdown report from reviews.json:
+mindmap report reviews.json -o audit_report.md --title "Module Name" [--lang tr]
+# or 3-tab studio + report:
+mindmap build <project> -o mindmap-out --docs --cache --reviews reviews.json --report audit_report.md [--lang tr]
 ```

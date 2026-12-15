@@ -56,6 +56,7 @@ def load_reviews(reviews: list[dict[str, Any]] | str | Path | None) -> list[dict
         if verdict not in ("bug", "risk", "ok", "info"):
             verdict = "info"
         normalized.append({
+            "code": str(item.get("code", "")),
             "target": str(item.get("target", "")),
             "file": str(item.get("file", "")),
             "line": int(item["line"]) if isinstance(item.get("line"), int) else None,
@@ -63,6 +64,8 @@ def load_reviews(reviews: list[dict[str, Any]] | str | Path | None) -> list[dict
             "title": str(item.get("title", "")),
             "explanation": str(item.get("explanation", "")),
             "suggestion": str(item.get("suggestion", "")),
+            "before": str(item.get("before", "")),
+            "after": str(item.get("after", "")),
         })
     return normalized
 

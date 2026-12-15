@@ -78,6 +78,7 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 | `mindmap build [dizin] -o çıktı [--docs] [--refresh-readmes] [--cache] [--lang tr]` | tara → taslak → `index.html` (birleşik) + `mindmap.html` + `architecture.html` (+ 4 dosyalı doküman, + JSON) |
 | `mindmap merge taslak.md spec.json [--flow dosya.py] -o studio.html` | Zihin Haritası + Mimari Harita (+ isteğe bağlı Kod Akışı) tek birleşik HTML'de |
 | `mindmap flow dosya.py [fn] -o flow.html [--json]` | Visustin tarzı akış diyagramı + statik hata bayrakları + AI hata analizi promptu |
+| `mindmap report reviews.json -o rapor.md` | yapılandırılmış Markdown denetim raporu (özet tablo + bulgular + çözüm kodları) |
 | `mindmap query <callers\|deps\|file> <hedef> [-g code_graph.json]` | sembol çağıranları, dosya bağımlılıkları veya dosya özeti sorgusu |
 | `mindmap init [dizin]` | başlangıç `mindmap.config.json` yazar |
 | `mindmap scan [dizin] -o graph.json` | yalnızca tara |

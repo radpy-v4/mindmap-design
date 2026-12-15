@@ -105,6 +105,7 @@ Files that no module claims land in *Shared & Unassigned*. Full reference (layer
 | `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--lang tr]` | scan → outline → `index.html` (unified) + `mindmap.html` + `architecture.html` (+ 4-file docs, + JSON) |
 | `mindmap merge outline.md spec.json [--flow file.py] -o studio.html` | combine Mind Map + Architecture Map (+ optional Flow Map) into one unified HTML |
 | `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
+| `mindmap report reviews.json -o report.md` | structured Markdown audit report (summary table + findings + code fixes) |
 | `mindmap query <callers\|deps\|file> <target> [-g code_graph.json]` | instant lookup of symbol callers, file dependencies, or file details |
 | `mindmap init [dir]` | write a starter `mindmap.config.json` |
 | `mindmap scan [dir] -o graph.json` | scan only |

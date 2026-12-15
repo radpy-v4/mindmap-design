@@ -212,3 +212,115 @@ def write_docs(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config, out
     hub_path = out_dir / "README.md"
     hub_path.write_text("\n".join(hub) + "\n", encoding="utf-8")
     return [hub_path] + written
+
+
+REPORT_TEXT = {
+    "en": {
+        "title": "{title} — Priority Findings & Fix Plan",
+        "summary": "Summary Table",
+        "col_code": "Code", "col_sev": "Severity", "col_target": "Module / Target", "col_desc": "Summary",
+        "details": "Detailed Findings & Solutions",
+        "sev_lbl": "Severity", "loc_lbl": "Location", "exp_lbl": "Explanation", "fix_lbl": "Concrete Solution",
+        "before_cmt": "Before / Problematic:", "after_cmt": "After / Recommended:",
+        "ok_heading": "Verified Intentional / False Positives",
+        "none": "_No findings recorded._",
+        "bug": "🔴 Critical", "risk": "🟡 Medium", "info": "🟢 Low", "ok": "✅ Intentional",
+    },
+    "tr": {
+        "title": "{title} — Öncelikli Hata, Kural İhlali ve Çözüm Planı",
+        "summary": "Özet Tablo",
+        "col_code": "Kod", "col_sev": "Önem", "col_target": "Modül / Katman", "col_desc": "Kısa Açıklama",
+        "details": "Detaylı Bulgular ve Çözümler",
+        "sev_lbl": "Önem Derecesi", "loc_lbl": "Konum", "exp_lbl": "Hatanın Açıklaması", "fix_lbl": "Somut Çözüm / Düzeltme",
+        "before_cmt": "Hatalı / Eski:", "after_cmt": "Düzeltilmiş / Önerilen:",
+        "ok_heading": "Doğrulanan Bilinçli Tasarımlar / Yanlış Pozitifler",
+        "none": "_Kayıtlı bulgu bulunamadı._",
+        "bug": "🔴 Kritik", "risk": "🟡 Orta", "info": "🟢 Düşük", "ok": "✅ Bilinçli Tasarım",
+    },
+}
+
+_FENCE_LANG = {
+    ".py": "python", ".pyw": "python", ".ts": "typescript", ".tsx": "typescript",
+    ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".sql": "sql",
+    ".go": "go", ".java": "java", ".kt": "kotlin", ".cs": "csharp", ".rs": "rust",
+    ".php": "php", ".rb": "ruby",
+}
+_SEV_ORDER = {"bug": 0, "risk": 1, "info": 2, "ok": 3}
+
+
+def write_review_report(reviews: list[dict[str, Any]], output_path: str | Path,
+                        title: str | None = None, lang: str = "en") -> Path:
+    """Write a structured Markdown audit report from normalized review entries."""
+    t = REPORT_TEXT.get(lang, REPORT_TEXT["en"])
+    hdr_title = str(title or "Code Audit")
+    actionable = sorted([r for r in reviews if r.get("verdict") != "ok"],
+                        key=lambda r: _SEV_ORDER.get(r.get("verdict", "info"), 2))
+    intentional = [r for r in reviews if r.get("verdict") == "ok"]
+
+    lines = [
+        f"# {t['title'].format(title=hdr_title)}",
+        "",
+        f"## {t['summary']}",
+        "",
+        f"| {t['col_code']} | {t['col_sev']} | {t['col_target']} | {t['col_desc']} |",
+        "| :--- | :--- | :--- | :--- |",
+    ]
+    if not actionable and not intentional:
+        lines.extend(["", t["none"], ""])
+    else:
+        coded: list[tuple[str, dict[str, Any]]] = []
+        for idx, r in enumerate(actionable, 1):
+            code = r.get("code") or f"F-{idx:02d}"
+            coded.append((code, r))
+            sev = t.get(r.get("verdict", "info"), t["info"])
+            target = _cell(r.get("target") or r.get("file") or "—")
+            desc = _cell(r.get("title") or r.get("explanation") or "—")
+            lines.append(f"| {code} | {sev} | `{target}` | {desc} |")
+
+        if coded:
+            lines.extend(["", "---", "", f"## {t['details']}", ""])
+            for idx, (code, r) in enumerate(coded, 1):
+                sev = t.get(r.get("verdict", "info"), t["info"])
+                loc_file = r.get("file") or ""
+                loc = f"`{loc_file}:{r['line']}`" if (loc_file and r.get("line")) else (f"`{loc_file}`" if loc_file else "—")
+                if r.get("target"):
+                    loc += f" (`{r['target']}`)"
+                lines.extend([
+                    f"### {idx}. {code} — {r.get('title') or r.get('target') or code}",
+                    f"* **{t['sev_lbl']}:** {sev}",
+                    f"* **{t['loc_lbl']}:** {loc}",
+                ])
+                if r.get("explanation"):
+                    lines.append(f"* **{t['exp_lbl']}:** {r['explanation']}")
+                if r.get("suggestion"):
+                    lines.append(f"* **{t['fix_lbl']}:** {r['suggestion']}")
+                before = (r.get("before") or "").rstrip()
+                after = (r.get("after") or "").rstrip()
+                if before or after:
+                    fence = _FENCE_LANG.get(Path(loc_file).suffix.lower(), "") if loc_file else ""
+                    cmt = "//" if fence in ("typescript", "javascript", "go", "java", "kotlin", "csharp", "rust") else ("--" if fence == "sql" else "#")
+                    lines.append(f"  ```{fence}")
+                    if before:
+                        lines.append(f"  {cmt} {t['before_cmt']}")
+                        lines.extend(f"  {ln}" for ln in before.splitlines())
+                    if after:
+                        if before:
+                            lines.append("")
+                        lines.append(f"  {cmt} {t['after_cmt']}")
+                        lines.extend(f"  {ln}" for ln in after.splitlines())
+                    lines.append("  ```")
+                lines.append("")
+
+        if intentional:
+            lines.extend(["---", "", f"## {t['ok_heading']}", ""])
+            for r in intentional:
+                loc_file = r.get("file") or ""
+                loc = f"`{loc_file}:{r['line']}`" if (loc_file and r.get("line")) else (f"`{loc_file}`" if loc_file else "")
+                who = r.get("target") or loc or "—"
+                lines.append(f"- {t['ok']} **`{who}`** {loc} — {r.get('title') or ''} {r.get('explanation') or ''}".strip())
+            lines.append("")
+
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+    return out

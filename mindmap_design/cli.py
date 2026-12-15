@@ -10,7 +10,7 @@ from pathlib import Path
 from . import __version__
 from .autospec import build_arch_spec
 from .config import CONFIG_NAMES, ConfigError, load_config
-from .docs import write_docs
+from .docs import write_docs, write_review_report
 from .flow import analyze_project_hotspots, analyze_python_file
 from .modules import build_modules, unmatched_patterns
 from .outline import build_outline
@@ -18,7 +18,7 @@ from .query import format_callers, format_deps, format_file, load_graph_data
 from .render import build_archmap, build_flowmap, build_mindmap, build_unified, load_reviews
 from .scanner import CodeGraph
 
-COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow"}
+COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow", "report"}
 
 
 def _utf8_console() -> None:
@@ -84,6 +84,9 @@ def cmd_build(args: argparse.Namespace) -> int:
     if args.cache:
         graph.save(out_dir / "code_graph.json")
         print(f"Code graph          -> {out_dir / 'code_graph.json'}")
+    if getattr(args, "report", None):
+        rep = write_review_report(reviews, args.report, title=cfg.display_name, lang=cfg.lang)
+        print(f"Audit report        -> {rep.resolve()}")
     return 0
 
 
@@ -148,6 +151,9 @@ def cmd_merge(args: argparse.Namespace) -> int:
     out = build_unified(args.input, spec, args.output, title=args.title, lang=args.lang,
                         flow_data=flow_data, reviews=reviews)
     print(f"Unified studio -> {out.resolve()}")
+    if getattr(args, "report", None):
+        rep = write_review_report(reviews, args.report, title=args.title or spec.get("system_name"), lang=args.lang)
+        print(f"Audit report -> {rep.resolve()}")
     return 0
 
 
@@ -161,6 +167,16 @@ def cmd_flow(args: argparse.Namespace) -> int:
     out = build_flowmap(args.file, args.output, func_name=args.function, title=args.title, lang=args.lang, reviews=reviews)
     flags = sum(len(f["findings"]) for f in data["functions"])
     print(f"Flow map ({len(data['functions'])} function(s), {flags} flag(s)) -> {out.resolve()}")
+    if getattr(args, "report", None):
+        rep = write_review_report(reviews, args.report, title=args.title or Path(args.file).name, lang=args.lang)
+        print(f"Audit report -> {rep.resolve()}")
+    return 0
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    reviews = load_reviews(args.reviews)
+    out = write_review_report(reviews, args.output, title=args.title, lang=args.lang)
+    print(f"Audit report -> {out.resolve()}")
     return 0
 
 
@@ -197,6 +213,7 @@ def make_parser() -> argparse.ArgumentParser:
     b.add_argument("--refresh-readmes", action="store_true", help="overwrite existing module README.md files when using --docs")
     b.add_argument("--cache", action="store_true", help="also write the raw code graph as JSON")
     b.add_argument("--reviews", help="optional JSON file of AI review verdicts to embed in HTML")
+    b.add_argument("--report", help="also write a Markdown audit report from --reviews")
     b.set_defaults(func=cmd_build)
 
     i = sub.add_parser("init", help="write a starter mindmap.config.json with auto-detected modules")
@@ -232,6 +249,7 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument("-t", "--title")
     m.add_argument("--lang", default="en")
     m.add_argument("--reviews", help="optional JSON file of AI review verdicts")
+    m.add_argument("--report", help="also write a Markdown audit report from --reviews")
     m.set_defaults(func=cmd_merge)
 
     f = sub.add_parser("flow", help="Python file -> Visustin-style control-flow flowchart + static bug flags")
@@ -242,7 +260,15 @@ def make_parser() -> argparse.ArgumentParser:
     f.add_argument("-t", "--title")
     f.add_argument("--lang", default="en")
     f.add_argument("--reviews", help="optional JSON file of AI review verdicts")
+    f.add_argument("--report", help="also write a Markdown audit report from --reviews")
     f.set_defaults(func=cmd_flow)
+
+    rp = sub.add_parser("report", help="reviews.json -> structured Markdown audit report")
+    rp.add_argument("reviews", help="JSON file of AI review verdicts")
+    rp.add_argument("-o", "--output", required=True, help="output Markdown report path")
+    rp.add_argument("-t", "--title", help="report title")
+    rp.add_argument("--lang", default="en")
+    rp.set_defaults(func=cmd_report)
 
     q = sub.add_parser("query", help="query callers, dependencies, or file info from a code graph")
     q.add_argument("kind", choices=["callers", "deps", "file"])
