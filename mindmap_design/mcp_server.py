@@ -85,11 +85,14 @@ def _run_cli(argv: list[str], max_chars: int = MAX_OUTPUT_CHARS) -> str:
 
 
 def _resolve_confined(value: str, root: Path | None = None) -> str:
-    """Resolve ``value`` inside ``root`` (or ``MINDMAP_MCP_ROOT``) if configured."""
-    env_root = os.environ.get("MINDMAP_MCP_ROOT", "").strip()
-    effective_root = root if root is not None else (Path(env_root) if env_root else None)
-    if effective_root is None:
-        return value
+    """Resolve ``value`` inside ``root``, ``MINDMAP_MCP_ROOT``, or CWD (set ``*`` to disable)."""
+    if root is not None:
+        effective_root = root
+    else:
+        env_root = os.environ.get("MINDMAP_MCP_ROOT", "").strip()
+        if env_root == "*":
+            return value
+        effective_root = Path(env_root) if env_root else Path.cwd()
     base = effective_root.resolve()
     raw = Path(value)
     target = (raw if raw.is_absolute() else base / raw).resolve()

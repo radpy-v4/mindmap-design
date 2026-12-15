@@ -6,16 +6,19 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .config import load_config
-from .scanner import CACHE_VERSION, CodeGraph
+from .config import Config, load_config
+from .scanner import CACHE_VERSION, CodeGraph, iter_source_files
 
 
-def _is_cache_fresh(root: Path, payload: dict[str, Any]) -> bool:
-    """Return True if every cached file's mtime_ns and size still match disk."""
+def _is_cache_fresh(root: Path, cfg: Config, payload: dict[str, Any]) -> bool:
+    """Return True if the file set and every cached file's mtime_ns and size match disk."""
     if payload.get("version") != CACHE_VERSION:
         return False
     files = payload.get("files")
     if not isinstance(files, dict):
+        return False
+    current_rels = {p.relative_to(root).as_posix() for p in iter_source_files(cfg)}
+    if set(files.keys()) != current_rels:
         return False
     for rel, info in files.items():
         if not isinstance(info, dict):
@@ -42,16 +45,16 @@ def load_graph_data(graph_path: Path | None = None, project_root: Path | None = 
         return json.loads(graph_path.read_text(encoding="utf-8"))
 
     root = (project_root or Path(".")).resolve()
+    cfg = load_config(root, config_path.resolve() if config_path else None)
     default_cache = root / "mindmap-out" / "code_graph.json"
     if default_cache.is_file():
         try:
             payload = json.loads(default_cache.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             payload = None
-        if isinstance(payload, dict) and _is_cache_fresh(root, payload):
+        if isinstance(payload, dict) and _is_cache_fresh(root, cfg, payload):
             return payload
 
-    cfg = load_config(root, config_path.resolve() if config_path else None)
     graph = CodeGraph(cfg).scan(cache_path=default_cache if default_cache.is_file() else None)
     return {
         "root": graph.root.name,

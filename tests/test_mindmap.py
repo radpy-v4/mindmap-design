@@ -640,6 +640,92 @@ def trapped(xs):
             self.assertIn("ZebraService", g.files["caller.go"]["idents"])
             self.assertIn(("caller.go", "zebra.go"), g.edges)
 
+    def test_wave3_regressions_loop_exit_hotspots_cache_and_js_oneliner(self):
+        from unittest import mock
+
+        from mindmap_design.config import Config
+        from mindmap_design.flow import analyze_project_hotspots
+        from mindmap_design.query import load_graph_data
+
+        # 1. INFINITE_LOOP_RISK must NOT fire when break/return is in except or match_case
+        except_break = (
+            "def f():\n"
+            "    while True:\n"
+            "        try:\n"
+            "            work()\n"
+            "        except ValueError:\n"
+            "            break\n"
+        )
+        except_return = (
+            "def g():\n"
+            "    while True:\n"
+            "        try:\n"
+            "            work()\n"
+            "        except ValueError:\n"
+            "            return 1\n"
+        )
+        for src in (except_break, except_return):
+            codes = {f["code"] for f in analyze_python_source(src)["functions"][0]["findings"]}
+            self.assertNotIn("INFINITE_LOOP_RISK", codes)
+
+        if sys.version_info >= (3, 10):
+            match_break = (
+                "def h(x):\n"
+                "    while True:\n"
+                "        match x:\n"
+                "            case 1:\n"
+                "                break\n"
+            )
+            codes = {f["code"] for f in analyze_python_source(match_break)["functions"][0]["findings"]}
+            self.assertNotIn("INFINITE_LOOP_RISK", codes)
+
+        # 2. Small function with UNREACHABLE_CODE must still surface in hotspots despite 30 complex clean functions
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            branches = "\n".join(f"    if x == {i}:\n        y += {i}" for i in range(5))
+            complex_clean = "\n".join(
+                f"def clean_{n}(x):\n    y = 0\n{branches}\n    return y\n" for n in range(30)
+            )
+            write(base, {
+                "many_clean.py": complex_clean,
+                "dead_code.py": "def tiny_dead():\n    return 1\n    x = 2\n",
+            })
+            hot = analyze_project_hotspots(base, ["many_clean.py", "dead_code.py"], max_functions=10)
+            self.assertEqual(hot["functions"][0]["name"], "tiny_dead")
+            self.assertEqual(hot["functions"][0]["findings"][0]["code"], "UNREACHABLE_CODE")
+
+        # 3. load_graph_data detects newly added files; truncated_files survives cache hit
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            write(base, {"a.py": "def a():\n    f1()\n    f2()\n    f3()\n"})
+            cache_file = base / "mindmap-out" / "code_graph.json"
+            with mock.patch("mindmap_design.scanner.MAX_CALLS_PER_FILE", 2):
+                g1 = CodeGraph(Config(root=base)).scan()
+                self.assertIn("a.py", g1.truncated_files)
+                g1.save(cache_file)
+
+                g2 = CodeGraph(Config(root=base)).scan(cache_path=cache_file)
+                self.assertEqual(g2.cache_hits, 1)
+                self.assertIn("a.py", g2.truncated_files)
+
+            (base / "new_file.py").write_text("def brand_new():\n    return 1\n", encoding="utf-8")
+            loaded = load_graph_data(project_root=base)
+            self.assertIn("new_file.py", loaded["files"])
+
+        # 4. Single-line TS method call on declaration line is recorded with line & parent.method caller
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            write(base, {
+                "svc.ts": (
+                    "class OrderClient {\n"
+                    "  add(item: any) { return helper(item); }\n"
+                    "}\n"
+                    "function helper(x: any) { return x; }\n"
+                ),
+            })
+            g = scan(base)
+            self.assertEqual(g.callers["helper"], [{"file": "svc.ts", "line": 2, "caller": "OrderClient.add"}])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -27,6 +27,12 @@ All paths must be relative and stay inside the project.
 - `mindmap build [dir] --docs [--refresh-readmes] [--cache]`: generates per-module `README.md`, `files.md`, `graph.md`, and `schema.md`. Existing `README.md` files are preserved unless `--refresh-readmes` is passed.
 - `mindmap query <callers|deps|file> <target> [-g code_graph.json] [-p project]`: instant lookup of symbol callers, file dependencies, or file summary.
 
+## MCP server
+
+- Entry point: `python -m mindmap_design.mcp_server` (or `mindmap-mcp`).
+- Workspace root confinement: `project`, `output`, and `file` arguments are confined to the current working directory by default, or to `MINDMAP_MCP_ROOT` if set. Set `MINDMAP_MCP_ROOT=*` to disable confinement.
+- Protocol version negotiation: supports `2024-11-05`, `2025-03-26`, and `2025-06-18` (falls back to `2024-11-05`).
+
 ## Architecture spec (`mindmap archmap spec.json`)
 
 ```json

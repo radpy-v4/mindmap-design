@@ -31,7 +31,7 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(rpc("nope")["error"]["code"], -32601)
 
     def test_build_then_query(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
             r = rpc("tools/call", {"name": "mindmap_build",
                                    "arguments": {"project": str(SAMPLE), "output": tmp}})
             self.assertFalse(r["result"]["isError"], r)
@@ -70,6 +70,12 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(batch[1]["id"], 2)
 
     def test_workspace_root_confinement(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("MINDMAP_MCP_ROOT", None)
+            default_blocked = rpc("tools/call", {"name": "mindmap_flow", "arguments": {"file": "../outside.py"}})
+            self.assertTrue(default_blocked["result"]["isError"])
+            self.assertIn("escapes workspace root", default_blocked["result"]["content"][0]["text"])
+
         with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": str(SAMPLE)}):
             blocked = rpc("tools/call", {"name": "mindmap_flow", "arguments": {"file": "../outside.py"}})
             self.assertTrue(blocked["result"]["isError"])

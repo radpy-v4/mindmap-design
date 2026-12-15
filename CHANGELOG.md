@@ -5,9 +5,15 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Incremental `--cache` & Query Freshness:** `mindmap build --cache` reuses unchanged file parse results by `mtime_ns` and `size` while preserving truncation metadata; `mindmap query` automatically detects stale, added, or removed files in `mindmap-out/code_graph.json`.
+- **MCP Workspace Root Confinement & Protocol Negotiation:** `mindmap-mcp` confines `project`, `output`, and `file` paths to CWD (or `MINDMAP_MCP_ROOT`; `*` to opt out) and negotiates MCP protocol versions (`2024-11-05`, `2025-03-26`, `2025-06-18`).
+- **JS/TS Method & Comment-Aware Parsing:** Extracts class methods with parent/brace scope tracking and ignores calls inside comments and string literals.
 - **Standalone SVG Export (`⬇ SVG`):** One-click `.svg` download in Mind Map, Architecture Map, and Flow Map with resolved theme colors.
 - **`mindmap-mcp` Script Entry Point & PyPI Publish Workflow:** Added `mindmap-mcp` console script, PyPI metadata in `pyproject.toml`, `.github/workflows/publish.yml`, and `uvx` / `pipx` usage examples.
 - **CI Lint & Edge-Case Tests:** Added `ruff` lint job to CI and unit tests for Unicode (Turkish/emoji/CJK), invalid UTF-8 bytes, corrupt config JSON, syntax errors in `mindmap flow`, and empty Markdown outlines.
+
+### Fixed
+- **`INFINITE_LOOP_RISK` & Hotspot Ranking:** `_has_loop_exit` and `_has_non_break_exit` now inspect `ExceptHandler` and `match_case` bodies; `analyze_project_hotspots` streams files with bounded memory without dropping `UNREACHABLE_CODE` or other findings.
 
 ## [2.0.0] - 2026-12-15
 

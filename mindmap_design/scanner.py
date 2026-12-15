@@ -178,6 +178,7 @@ class CodeGraph:
         self._table_lookup = {t.lower() for t in self.known_tables}
         cached_files: dict[str, Any] = {}
         cached_calls: dict[str, Any] = {}
+        cached_truncated: set[str] = set()
         if cache_path is not None and cache_path.is_file():
             try:
                 payload = json.loads(cache_path.read_text(encoding="utf-8"))
@@ -186,8 +187,9 @@ class CodeGraph:
                         and set(payload.get("tables") or []) == self.known_tables):
                     cached_files = payload.get("files") or {}
                     cached_calls = payload.get("file_calls") or {}
+                    cached_truncated = set((payload.get("truncated") or {}).get("files") or [])
             except (OSError, ValueError, TypeError):
-                cached_files, cached_calls = {}, {}
+                cached_files, cached_calls, cached_truncated = {}, {}, set()
 
         for path in iter_source_files(self.cfg):
             rel = path.relative_to(self.root).as_posix()
@@ -203,6 +205,8 @@ class CodeGraph:
                     and prev.get("lang") == lang
                     and rel in cached_calls):
                 info = {**prev, "calls": list(cached_calls[rel])}
+                if rel in cached_truncated:
+                    self.truncated_files.add(rel)
                 self.cache_hits += 1
             else:
                 try:
@@ -372,6 +376,18 @@ class CodeGraph:
                 class_stack.pop()
             scope = func_scope[0] if func_scope else (class_stack[-1][0] if class_stack else "<module>")
 
+        def scan_calls(snippet: str, lineno: int, current_scope: str) -> None:
+            if len(calls) >= MAX_CALLS_PER_FILE:
+                self.truncated_files.add(rel)
+                return
+            for cm in _CALL.finditer(snippet):
+                if cm.group(1) not in _CALL_STOP:
+                    if len(calls) < MAX_CALLS_PER_FILE:
+                        calls.append([cm.group(1), lineno, current_scope])
+                    else:
+                        self.truncated_files.add(rel)
+                        break
+
         for idx, code in enumerate(stripped_lines):
             lineno = idx + 1
             if not code.strip() or code.lstrip().startswith("import "):
@@ -392,6 +408,10 @@ class CodeGraph:
                 symbols.append({"name": fn, "kind": "function", "line": lineno, "parent": "",
                                 "doc": leading_comment(lines, idx)})
                 func_scope = (fn, brace_depth)
+                if "{" in no_str:
+                    scan_calls(no_str.split("{", 1)[1], lineno, fn)
+                elif "=>" in no_str:
+                    scan_calls(no_str.split("=>", 1)[1], lineno, fn)
                 advance_braces(no_str)
                 continue
             if class_stack and brace_depth == class_stack[-1][1] + 1:
@@ -402,21 +422,14 @@ class CodeGraph:
                     symbols.append({"name": meth, "kind": "method", "line": lineno, "parent": cls,
                                     "doc": leading_comment(lines, idx)})
                     func_scope = (f"{cls}.{meth}", brace_depth)
+                    if "{" in no_str:
+                        scan_calls(no_str.split("{", 1)[1], lineno, f"{cls}.{meth}")
                     advance_braces(no_str)
                     continue
             m = _JS_ROUTE.search(code)
             if m:
                 routes.append({"route": f"{m.group(1).upper()} {m.group(2)}", "line": lineno, "handler": scope})
-            if len(calls) < MAX_CALLS_PER_FILE:
-                for cm in _CALL.finditer(no_str):
-                    if cm.group(1) not in _CALL_STOP:
-                        if len(calls) < MAX_CALLS_PER_FILE:
-                            calls.append([cm.group(1), lineno, scope])
-                        else:
-                            self.truncated_files.add(rel)
-                            break
-            else:
-                self.truncated_files.add(rel)
+            scan_calls(no_str, lineno, scope)
             advance_braces(no_str)
 
     # ---- Go / Java / Kotlin / C# / Rust / PHP / Ruby (best effort)

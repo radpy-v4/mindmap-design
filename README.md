@@ -137,6 +137,7 @@ Files that no module claims land in *Shared & Unassigned*. Full reference (layer
 * The scanner **only reads files as text**; it never imports or runs your code and never follows symlinks.
 * Generated HTML is fully offline (no CDN, no web fonts, no network calls) and escapes every title, docstring and file name.
 * `mindmap.config.json` paths must be relative to the project; unknown keys are rejected.
+* The MCP server confines `project`, `output`, and `file` paths to the current working directory (or `MINDMAP_MCP_ROOT`; set `MINDMAP_MCP_ROOT=*` to disable).
 * Output contains file paths and docstrings of your project - review before publishing.
 
 ## Development
