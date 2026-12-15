@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.DS_Store
+Thumbs.db
+dist/
+build/
+*.egg-info/
+.idea/
+.vscode/
+.tmp_*
+*.tmp
+# default output of `mindmap build`
+mindmap-out/
+code_graph.json
+# private sample project data - never publish
+examples/radpys/
+# large generated caches (not needed to publish)
+.code_graph_cache.json
+.schema_cache.json

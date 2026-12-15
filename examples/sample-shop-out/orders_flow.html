@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>orders.py — FlowMap</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #090d16;
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f43f5e;
+      --purple: #a855f7;
+      --grid: rgba(255, 255, 255, 0.04);
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+    }
+    html.light {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --green: #059669;
+      --amber: #d97706;
+      --red: #e11d48;
+      --purple: #7e22ce;
+      --grid: rgba(0, 0, 0, 0.04);
+    }
+    body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+    }
+    .topbar {
+      height: 52px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      white-space: nowrap;
+    }
+    .title {
+      font-size: 13.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    select.fn-select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      max-width: 340px;
+      cursor: pointer;
+    }
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-ai {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(244, 63, 94, 0.4);
+      color: var(--red);
+    }
+    .btn-ai:hover { background: var(--red); color: #fff; }
+
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+    .flow-pane {
+      flex: 1.2;
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+      background-image: radial-gradient(circle, var(--grid) 1px, transparent 1px);
+      background-size: 22px 22px;
+      border-right: 1px solid var(--border);
+    }
+    .flow-pane:active { cursor: grabbing; }
+    .flow-pane svg { width: 100%; height: 100%; display: block; }
+
+    .metrics-bar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      gap: 8px;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .metric-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .metric-pill strong { color: var(--text); }
+
+    .code-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      min-width: 320px;
+      max-width: 52%;
+    }
+    .findings-strip {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      background: var(--bg);
+      max-height: 170px;
+      overflow-y: auto;
+    }
+    .findings-header {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+    .findings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .finding-item {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .finding-item:hover { border-color: var(--accent); }
+    .finding-item.sev-error { border-left: 3px solid var(--red); }
+    .finding-item.sev-warn { border-left: 3px solid var(--amber); }
+    .finding-line {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .no-findings {
+      font-size: 12px;
+      color: var(--green);
+      font-weight: 500;
+    }
+
+    .code-scroll {
+      flex: 1;
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      padding: 8px 0;
+    }
+    .code-line {
+      display: flex;
+      padding: 0 12px;
+      cursor: pointer;
+      border-left: 3px solid transparent;
+    }
+    .code-line:hover { background: rgba(56, 189, 248, 0.06); }
+    .code-line.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-left-color: var(--accent);
+    }
+    .code-line.has-finding {
+      background: rgba(244, 63, 94, 0.1);
+    }
+    .ln {
+      width: 44px;
+      flex-shrink: 0;
+      color: var(--muted);
+      text-align: right;
+      padding-right: 12px;
+      user-select: none;
+    }
+    .src {
+      white-space: pre;
+      color: var(--text);
+    }
+
+    .cfg-node { cursor: pointer; }
+    .cfg-node:hover .cfg-shape { filter: brightness(1.18); }
+    .cfg-node.selected .cfg-shape {
+      stroke: var(--accent) !important;
+      stroke-width: 2.5px !important;
+    }
+    .cfg-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      fill: var(--text);
+      pointer-events: none;
+    }
+    .cfg-edge {
+      fill: none;
+      stroke: #475569;
+      stroke-width: 1.6px;
+    }
+    .cfg-edge.true { stroke: var(--green); }
+    .cfg-edge.false { stroke: var(--amber); }
+    .cfg-edge.loop_back { stroke: var(--accent); stroke-dasharray: 5 3; }
+    .cfg-edge.except { stroke: var(--red); stroke-dasharray: 4 3; }
+    .cfg-edge-lbl {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      fill: var(--muted);
+      pointer-events: none;
+    }
+    @media (max-width: 860px) {
+      .workspace { flex-direction: column; }
+      .code-pane { max-width: 100%; height: 45%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="badge">FLOW-MAP</span>
+      <div class="title">orders.py</div>
+    </div>
+    <div class="controls">
+      <select id="fnSelect" class="fn-select"></select>
+      <button class="btn" id="btnZoomIn">+</button>
+      <button class="btn" id="btnZoomReset">100%</button>
+      <button class="btn" id="btnZoomOut">-</button>
+      <button class="btn" id="btnTheme">🌓</button>
+      <button class="btn btn-ai" id="btnCopyBugPrompt" data-i18n="copy_bug">🐞 Copy AI Bug-Hunt</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="flow-pane" id="flowPane">
+      <div class="metrics-bar">
+        <div class="metric-pill"><span data-i18n="cc">CC</span>: <strong id="metricCC">1</strong></div>
+        <div class="metric-pill"><span data-i18n="depth">Depth</span>: <strong id="metricDepth">0</strong></div>
+        <div class="metric-pill"><span data-i18n="risks">Risks</span>: <strong id="metricRisks">0</strong></div>
+      </div>
+      <svg id="flowSvg">
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#64748b"></polygon>
+          </marker>
+          <marker id="arrow-true" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#34d399"></polygon>
+          </marker>
+          <marker id="arrow-false" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#fbbf24"></polygon>
+          </marker>
+          <marker id="arrow-loop" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#38bdf8"></polygon>
+          </marker>
+          <marker id="arrow-except" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#f43f5e"></polygon>
+          </marker>
+        </defs>
+        <g id="flowViewport"></g>
+      </svg>
+    </section>
+
+    <aside class="code-pane">
+      <div class="findings-strip">
+        <div class="findings-header" data-i18n="findings_h">Static Risk & Bug Flags</div>
+        <div class="findings-list" id="findingsList"></div>
+      </div>
+      <div class="code-scroll" id="codeContainer"></div>
+    </aside>
+  </main>
+
+  <script>
+    const FLOW_DATA = {"file": "examples/sample-shop/src/shop/services/orders.py", "lang": "tr", "source_lines": ["\"\"\"Order workflow: price, charge, persist.\"\"\"", "", "from shop.db.repository import OrderRepository", "from shop.domain.models import Order, OrderItem", "from shop.domain.pricing import calculate_total", "from shop.services.payments import PaymentGateway", "", "", "class OrderService:", "    \"\"\"Coordinates pricing, payment and persistence for an order.\"\"\"", "", "    def __init__(self, repo: OrderRepository):", "        self.repo = repo", "        self.payments = PaymentGateway()", "", "    def place_order(self, customer_id: str, raw_items: list) -\u003e Order:", "        \"\"\"Validate items, compute the total, take payment and store the order.\"\"\"", "        items = [OrderItem(**i) for i in raw_items]", "        order = Order(customer_id=customer_id, items=items)", "        order.total = calculate_total(items)", "        self.payments.charge(customer_id, order.total)", "        self.repo.save(order)", "        return order", "", "    def get_order(self, order_id: str) -\u003e Order:", "        \"\"\"Load an order by id.\"\"\"", "        return self.repo.find(order_id)"], "functions": [{"name": "OrderService.__init__", "line": 12, "end_line": 14, "complexity": 1, "max_depth": 0, "nodes": [{"id": "n1", "kind": "start", "label": "BAŞLA: OrderService.__init__", "line": 12, "end_line": 12}, {"id": "n2", "kind": "process", "label": "self.repo = repo\nself.payments = PaymentGateway()", "line": 13, "end_line": 14}, {"id": "n3", "kind": "end", "label": "BİTİŞ", "line": 14, "end_line": 14}], "edges": [{"from": "n1", "to": "n2", "kind": "normal", "label": ""}, {"from": "n2", "to": "n3", "kind": "normal", "label": ""}], "findings": []}, {"name": "OrderService.place_order", "line": 16, "end_line": 23, "complexity": 1, "max_depth": 0, "nodes": [{"id": "n1", "kind": "start", "label": "BAŞLA: OrderService.place_order", "line": 16, "end_line": 16}, {"id": "n2", "kind": "process", "label": "items = [OrderItem(**i) for i in raw_items]\norder = Order(customer_id=customer_id, items=items)\norder.total = calculate_total(items)", "line": 18, "end_line": 20}, {"id": "n3", "kind": "process", "label": "self.payments.charge(customer_id, order.total)\nself.repo.save(order)", "line": 21, "end_line": 22}, {"id": "n4", "kind": "return", "label": "return order", "line": 23, "end_line": 23}, {"id": "n5", "kind": "end", "label": "BİTİŞ", "line": 23, "end_line": 23}], "edges": [{"from": "n1", "to": "n2", "kind": "normal", "label": ""}, {"from": "n2", "to": "n3", "kind": "normal", "label": ""}, {"from": "n3", "to": "n4", "kind": "normal", "label": ""}], "findings": []}, {"name": "OrderService.get_order", "line": 25, "end_line": 27, "complexity": 1, "max_depth": 0, "nodes": [{"id": "n1", "kind": "start", "label": "BAŞLA: OrderService.get_order", "line": 25, "end_line": 25}, {"id": "n2", "kind": "return", "label": "return self.repo.find(order_id)", "line": 27, "end_line": 27}, {"id": "n3", "kind": "end", "label": "BİTİŞ", "line": 27, "end_line": 27}], "edges": [{"from": "n1", "to": "n2", "kind": "normal", "label": ""}], "findings": []}]};
+    const I18N = {
+      en: {
+        cc: "Complexity", depth: "Max Depth", risks: "Flags",
+        findings_h: "Static Risk & Bug Flags", no_findings: "✓ No static risk flags detected in this function.",
+        copy_bug: "🐞 Copy AI Bug-Hunt Prompt", copied: "✓ Copied!",
+      },
+      tr: {
+        cc: "Karmaşıklık", depth: "Maks. Derinlik", risks: "Uyarı",
+        findings_h: "Statik Risk & Hata Bayrakları", no_findings: "✓ Bu fonksiyonda statik risk bayrağı bulunamadı.",
+        copy_bug: "🐞 AI Hata Analizi Kopyala", copied: "✓ Kopyalandı!",
+      }
+    };
+    const L = I18N["tr"] || I18N.en;
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n];
+    });
+
+    const fnSelect = document.getElementById("fnSelect");
+    const flowPane = document.getElementById("flowPane");
+    const viewport = document.getElementById("flowViewport");
+    const findingsList = document.getElementById("findingsList");
+    const codeContainer = document.getElementById("codeContainer");
+    const btnCopyBugPrompt = document.getElementById("btnCopyBugPrompt");
+
+    let zoom = 1, panX = 40, panY = 56, isDragging = false, startX = 0, startY = 0;
+    let activeFn = FLOW_DATA.functions[0];
+    let nodePositions = {};
+
+    function updateTransform() {
+      viewport.setAttribute("transform", `translate(${panX}, ${panY}) scale(${zoom})`);
+    }
+
+    document.getElementById("btnTheme").addEventListener("click", () => {
+      document.documentElement.classList.toggle("light");
+    });
+    document.getElementById("btnZoomIn").addEventListener("click", () => { zoom = Math.min(2.5, zoom * 1.15); updateTransform(); });
+    document.getElementById("btnZoomOut").addEventListener("click", () => { zoom = Math.max(0.3, zoom * 0.85); updateTransform(); });
+    document.getElementById("btnZoomReset").addEventListener("click", () => { zoom = 1; panX = 40; panY = 56; updateTransform(); });
+
+    flowPane.addEventListener("mousedown", (e) => {
+      if (e.target.closest(".cfg-node")) return;
+      isDragging = true;
+      startX = e.clientX - panX;
+      startY = e.clientY - panY;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!isDragging) return;
+      panX = e.clientX - startX;
+      panY = e.clientY - startY;
+      updateTransform();
+    });
+    window.addEventListener("mouseup", () => { isDragging = false; });
+    flowPane.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      const nz = Math.min(2.5, Math.max(0.3, zoom * factor));
+      const rect = flowPane.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      panX = mx - (mx - panX) * (nz / zoom);
+      panY = my - (my - panY) * (nz / zoom);
+      zoom = nz;
+      updateTransform();
+    }, { passive: false });
+
+    // Populate function selector
+    FLOW_DATA.functions.forEach((fn, idx) => {
+      const opt = document.createElement("option");
+      opt.value = String(idx);
+      const warnTag = fn.findings.length ? ` [⚠ ${fn.findings.length}]` : "";
+      opt.textContent = `${fn.name} (L${fn.line}, CC:${fn.complexity})${warnTag}`;
+      fnSelect.appendChild(opt);
+    });
+    fnSelect.addEventListener("change", () => {
+      selectFunction(FLOW_DATA.functions[Number(fnSelect.value)]);
+    });
+
+    function layoutCFG(fn) {
+      const ranks = {};
+      const adj = {};
+      fn.nodes.forEach(n => { adj[n.id] = []; ranks[n.id] = 0; });
+      fn.edges.forEach(e => {
+        if (e.kind !== "loop_back" && adj[e.from]) adj[e.from].push(e.to);
+      });
+      // Longest-path layering on DAG (ignore loop_back)
+      const q = [fn.nodes[0].id];
+      const visits = {};
+      while (q.length) {
+        const cur = q.shift();
+        for (const nxt of (adj[cur] || [])) {
+          if (ranks[nxt] < ranks[cur] + 1 && (visits[nxt] || 0) < fn.nodes.length) {
+            ranks[nxt] = ranks[cur] + 1;
+            visits[nxt] = (visits[nxt] || 0) + 1;
+            q.push(nxt);
+          }
+        }
+      }
+      const byRank = {};
+      fn.nodes.forEach(n => {
+        const r = ranks[n.id] || 0;
+        (byRank[r] = byRank[r] || []).push(n);
+      });
+      const pos = {};
+      Object.keys(byRank).map(Number).sort((a, b) => a - b).forEach(r => {
+        const row = byRank[r];
+        const colW = 240, rowH = 92;
+        const totalW = (row.length - 1) * colW;
+        row.forEach((n, idx) => {
+          const lines = (n.label || "").split("\n");
+          const maxLen = Math.max(...lines.map(s => s.length), 10);
+          const w = Math.min(220, Math.max(126, maxLen * 7.1 + 26));
+          const h = Math.max(38, lines.length * 15 + 18);
+          pos[n.id] = { x: 220 - totalW / 2 + idx * colW - w / 2, y: r * rowH, w, h };
+        });
+      });
+      return pos;
+    }
+
+    function nodeColors(kind) {
+      if (kind === "start" || kind === "end") return { fill: "rgba(56,189,248,0.16)", stroke: "#38bdf8" };
+      if (kind === "decision") return { fill: "rgba(168,85,247,0.16)", stroke: "#a855f7" };
+      if (kind === "loop") return { fill: "rgba(251,191,36,0.15)", stroke: "#fbbf24" };
+      if (kind === "try" || kind === "except") return { fill: "rgba(244,63,94,0.12)", stroke: "#f43f5e" };
+      if (kind === "return") return { fill: "rgba(52,211,153,0.16)", stroke: "#34d399" };
+      if (kind === "raise" || kind === "dead") return { fill: "rgba(244,63,94,0.22)", stroke: "#f43f5e" };
+      return { fill: "var(--surface)", stroke: "var(--border)" };
+    }
+
+    function highlightCodeLines(startLine, endLine) {
+      document.querySelectorAll(".code-line.active").forEach(el => el.classList.remove("active"));
+      let firstEl = null;
+      for (let ln = startLine; ln <= endLine; ln++) {
+        const row = document.getElementById(`L${ln}`);
+        if (row) {
+          row.classList.add("active");
+          if (!firstEl) firstEl = row;
+        }
+      }
+      if (firstEl) firstEl.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+
+    function selectNode(nodeId) {
+      document.querySelectorAll(".cfg-node.selected").forEach(el => el.classList.remove("selected"));
+      const el = document.getElementById(`cfg_${nodeId}`);
+      if (el) el.classList.add("selected");
+      const node = activeFn.nodes.find(n => n.id === nodeId);
+      if (node) highlightCodeLines(node.line, node.end_line || node.line);
+    }
+
+    function renderFlow(fn) {
+      viewport.innerHTML = "";
+      nodePositions = layoutCFG(fn);
+
+      // Edges
+      fn.edges.forEach(e => {
+        const a = nodePositions[e.from], b = nodePositions[e.to];
+        if (!a || !b) return;
+        const x1 = a.x + a.w / 2, y1 = a.y + a.h;
+        const x2 = b.x + b.w / 2, y2 = b.y;
+        let d;
+        if (e.kind === "loop_back") {
+          const offset = Math.max(a.x + a.w, b.x + b.w) + 46;
+          d = `M ${a.x + a.w} ${a.y + a.h / 2} C ${offset} ${a.y + a.h / 2}, ${offset} ${b.y + b.h / 2}, ${b.x + b.w} ${b.y + b.h / 2}`;
+        } else {
+          const midY = y1 + (y2 - y1) * 0.5;
+          d = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+        }
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", d);
+        path.setAttribute("class", `cfg-edge ${e.kind}`);
+        const marker = e.kind === "true" ? "url(#arrow-true)"
+                     : e.kind === "false" ? "url(#arrow-false)"
+                     : e.kind === "loop_back" ? "url(#arrow-loop)"
+                     : e.kind === "except" ? "url(#arrow-except)"
+                     : "url(#arrow)";
+        path.setAttribute("marker-end", marker);
+        viewport.appendChild(path);
+
+        if (e.label) {
+          const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          lbl.setAttribute("class", "cfg-edge-lbl");
+          lbl.setAttribute("x", e.kind === "loop_back" ? Math.max(a.x + a.w, b.x + b.w) + 12 : (x1 + x2) / 2 + 6);
+          lbl.setAttribute("y", e.kind === "loop_back" ? (a.y + b.y) / 2 : (y1 + y2) / 2);
+          lbl.textContent = e.label;
+          viewport.appendChild(lbl);
+        }
+      });
+
+      // Nodes
+      fn.nodes.forEach(n => {
+        const p = nodePositions[n.id];
+        const c = nodeColors(n.kind);
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.setAttribute("class", "cfg-node");
+        g.setAttribute("id", `cfg_${n.id}`);
+        g.setAttribute("transform", `translate(${p.x}, ${p.y})`);
+
+        let shape;
+        if (n.kind === "decision") {
+          shape = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+          const ch = 12;
+          shape.setAttribute("points", `${ch},0 ${p.w - ch},0 ${p.w},${p.h / 2} ${p.w - ch},${p.h} ${ch},${p.h} 0,${p.h / 2}`);
+        } else {
+          shape = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          shape.setAttribute("width", p.w);
+          shape.setAttribute("height", p.h);
+          shape.setAttribute("rx", n.kind === "start" || n.kind === "end" ? p.h / 2 : 7);
+        }
+        shape.setAttribute("class", "cfg-shape");
+        shape.setAttribute("fill", c.fill);
+        shape.setAttribute("stroke", c.stroke);
+        shape.setAttribute("stroke-width", "1.5");
+        if (n.kind === "dead") shape.setAttribute("stroke-dasharray", "5 3");
+        g.appendChild(shape);
+
+        const lines = (n.label || "").split("\n");
+        lines.forEach((lineText, idx) => {
+          const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          t.setAttribute("class", "cfg-label");
+          t.setAttribute("x", p.w / 2);
+          t.setAttribute("y", 18 + idx * 14);
+          t.setAttribute("text-anchor", "middle");
+          t.textContent = lineText;
+          g.appendChild(t);
+        });
+
+        g.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectNode(n.id);
+        });
+        viewport.appendChild(g);
+      });
+    }
+
+    function renderCode(fn) {
+      codeContainer.innerHTML = "";
+      const findingLines = new Set(fn.findings.map(f => f.line));
+      const start = Math.max(1, fn.line);
+      const end = Math.min(FLOW_DATA.source_lines.length, fn.end_line || FLOW_DATA.source_lines.length);
+      for (let ln = start; ln <= end; ln++) {
+        const row = document.createElement("div");
+        row.className = "code-line" + (findingLines.has(ln) ? " has-finding" : "");
+        row.id = `L${ln}`;
+        const num = document.createElement("span");
+        num.className = "ln";
+        num.textContent = String(ln);
+        const src = document.createElement("span");
+        src.className = "src";
+        src.textContent = FLOW_DATA.source_lines[ln - 1] || "";
+        row.appendChild(num);
+        row.appendChild(src);
+        row.addEventListener("click", () => {
+          const hit = fn.nodes.find(n => ln >= n.line && ln <= (n.end_line || n.line) && n.kind !== "start" && n.kind !== "end")
+                   || fn.nodes.find(n => ln >= n.line && ln <= (n.end_line || n.line));
+          if (hit) selectNode(hit.id);
+        });
+        codeContainer.appendChild(row);
+      }
+    }
+
+    function renderFindings(fn) {
+      findingsList.innerHTML = "";
+      if (!fn.findings.length) {
+        const ok = document.createElement("div");
+        ok.className = "no-findings";
+        ok.textContent = L.no_findings;
+        findingsList.appendChild(ok);
+        return;
+      }
+      fn.findings.forEach(f => {
+        const item = document.createElement("div");
+        item.className = `finding-item sev-${f.severity}`;
+        const lineSpan = document.createElement("span");
+        lineSpan.className = "finding-line";
+        lineSpan.textContent = `L${f.line} [${f.code}]`;
+        const msgSpan = document.createElement("span");
+        msgSpan.textContent = f.message;
+        item.appendChild(lineSpan);
+        item.appendChild(msgSpan);
+        item.addEventListener("click", () => {
+          if (f.node_id) selectNode(f.node_id);
+          highlightCodeLines(f.line, f.line);
+        });
+        findingsList.appendChild(item);
+      });
+    }
+
+    function selectFunction(fn) {
+      activeFn = fn;
+      document.getElementById("metricCC").textContent = String(fn.complexity);
+      document.getElementById("metricDepth").textContent = String(fn.max_depth);
+      document.getElementById("metricRisks").textContent = String(fn.findings.length);
+      renderFlow(fn);
+      renderFindings(fn);
+      renderCode(fn);
+      zoom = 1; panX = 40; panY = 56;
+      updateTransform();
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function buildBugHuntPrompt(fn) {
+      const srcSlice = FLOW_DATA.source_lines.slice(Math.max(0, fn.line - 1), fn.end_line).join("\n");
+      const lines = [
+        `Analyze this function for logic bugs, edge cases, and error-handling flaws:`,
+        `File: ${FLOW_DATA.file} (L${fn.line}-L${fn.end_line})`,
+        `Function: ${fn.name} | Cyclomatic Complexity: ${fn.complexity} | Max Depth: ${fn.max_depth}`,
+      ];
+      if (fn.findings.length) {
+        lines.push("Static Risk Flags:");
+        fn.findings.forEach(f => lines.push(`- L${f.line} [${f.code}]: ${f.message}`));
+      }
+      lines.push("Source Code:", "```python", srcSlice, "```");
+      return lines.join("\n");
+    }
+
+    btnCopyBugPrompt.addEventListener("click", () => {
+      if (!activeFn) return;
+      const text = buildBugHuntPrompt(activeFn);
+      const done = () => {
+        btnCopyBugPrompt.textContent = L.copied;
+        setTimeout(() => { btnCopyBugPrompt.textContent = L.copy_bug; }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => { fallbackCopy(text); done(); });
+      } else {
+        fallbackCopy(text);
+        done();
+      }
+    });
+
+    selectFunction(activeFn);
+  </script>
+</body>
+</html>

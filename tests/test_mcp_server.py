@@ -1,0 +1,59 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from mindmap_design.mcp_server import _run_cli, handle
+
+SAMPLE = ROOT / "examples" / "sample-shop"
+
+
+def rpc(method, params=None, mid=1):
+    return handle({"jsonrpc": "2.0", "id": mid, "method": method, "params": params or {}})
+
+
+class McpServerTests(unittest.TestCase):
+    def test_initialize_and_list(self):
+        self.assertEqual(rpc("initialize")["result"]["serverInfo"]["name"], "mindmap-design")
+        names = {t["name"] for t in rpc("tools/list")["result"]["tools"]}
+        self.assertEqual(names, {"mindmap_build", "mindmap_query", "mindmap_flow"})
+
+    def test_notification_has_no_response(self):
+        self.assertIsNone(handle({"jsonrpc": "2.0", "method": "notifications/initialized"}))
+
+    def test_unknown_method(self):
+        self.assertEqual(rpc("nope")["error"]["code"], -32601)
+
+    def test_build_then_query(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = rpc("tools/call", {"name": "mindmap_build",
+                                   "arguments": {"project": str(SAMPLE), "output": tmp}})
+            self.assertFalse(r["result"]["isError"], r)
+            self.assertTrue((Path(tmp) / "code_graph.json").is_file())
+        r = rpc("tools/call", {"name": "mindmap_query",
+                               "arguments": {"kind": "file", "target": "routes.py", "project": str(SAMPLE)}})
+        self.assertFalse(r["result"]["isError"], r)
+        self.assertIn("routes.py", r["result"]["content"][0]["text"])
+        json.dumps(r)  # response must be serialisable
+
+    def test_bad_arguments_are_in_band_errors(self):
+        r = rpc("tools/call", {"name": "mindmap_query", "arguments": {}})
+        self.assertTrue(r["result"]["isError"])
+
+    def test_query_limit_and_output_cap(self):
+        r = rpc("tools/call", {"name": "mindmap_query",
+                               "arguments": {"kind": "callers", "target": "Order", "project": str(SAMPLE), "limit": 1}})
+        self.assertFalse(r["result"]["isError"], r)
+        self.assertIn("[truncated: showing 1 of", r["result"]["content"][0]["text"])
+
+        big = _run_cli(["flow", str(SAMPLE / "src" / "shop" / "services" / "orders.py"), "--json"], max_chars=250)
+        self.assertIn("chars omitted]", big)
+        self.assertLessEqual(len(big), 320)
+
+
+if __name__ == "__main__":
+    unittest.main()

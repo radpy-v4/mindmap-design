@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sample Shop — MindMap Design</title>
+  <style>
+    /* CSS RESET & EDITORIAL TOKENS */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #090d16;
+      --card-bg: rgba(15, 23, 42, 0.85);
+      --border: rgba(148, 163, 184, 0.15);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-coral: #f43f5e;
+      --branch-1: #38bdf8;
+      --branch-2: #818cf8;
+      --branch-3: #34d399;
+      --branch-4: #fbbf24;
+      --branch-5: #f472b6;
+      --grid: rgba(255, 255, 255, 0.04);
+      --panel-bg: #0f172a;
+    }
+
+    html.light {
+      --bg: #f8fafc;
+      --card-bg: rgba(255, 255, 255, 0.9);
+      --border: rgba(15, 23, 42, 0.1);
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --accent-coral: #e11d48;
+      --branch-1: #0284c7;
+      --branch-2: #6366f1;
+      --branch-3: #059669;
+      --branch-4: #d97706;
+      --branch-5: #db2777;
+      --grid: rgba(0, 0, 0, 0.04);
+      --panel-bg: #ffffff;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      user-select: none;
+    }
+
+    /* GRID BACKGROUND */
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      cursor: grab;
+      background-image: radial-gradient(circle, var(--grid) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* HEADER & TOOLBAR */
+    .top-bar {
+      position: fixed;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 100;
+    }
+    .brand-box {
+      pointer-events: auto;
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .tools-box {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      padding: 6px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    }
+    .btn {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover {
+      background: var(--border);
+    }
+
+    /* SEARCH MODAL */
+    .search-input {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 12px;
+      padding: 4px 8px;
+      outline: none;
+      width: 140px;
+      transition: width 0.2s ease;
+    }
+    .search-input:focus {
+      width: 220px;
+    }
+
+    /* SIDE PANEL (NOTEBOOKLM GROUNDED CITATIONS) */
+    .side-panel {
+      position: fixed;
+      top: 0;
+      right: -420px;
+      width: 400px;
+      height: 100vh;
+      background: var(--panel-bg);
+      border-left: 1px solid var(--border);
+      box-shadow: -10px 0 30px rgba(0,0,0,0.25);
+      z-index: 200;
+      transition: right 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      user-select: text;
+    }
+    .side-panel.open {
+      right: 0;
+    }
+    .side-close {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 18px;
+    }
+    .panel-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      margin-bottom: 12px;
+      align-self: flex-start;
+    }
+    .panel-title {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.3;
+      margin-bottom: 16px;
+      color: var(--text);
+    }
+    .citation-box {
+      background: rgba(244, 63, 94, 0.08);
+      border-left: 3px solid var(--accent-coral);
+      padding: 12px 14px;
+      border-radius: 0 8px 8px 0;
+      margin-bottom: 16px;
+      font-size: 13px;
+      line-height: 1.5;
+      font-style: italic;
+      color: var(--text);
+    }
+    .details-box {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    /* RELATIONS BOX IN NOTEBOOKLM PANEL */
+    .relations-box {
+      margin-bottom: 16px;
+      padding: 12px;
+      background: rgba(56, 189, 248, 0.06);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 8px;
+    }
+    .relations-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .relations-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .relation-pill {
+      font-size: 11px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-block;
+    }
+    .relation-pill:hover {
+      background: var(--accent);
+      color: #000;
+      transform: translateY(-1px);
+    }
+
+    /* NODE STYLES */
+    .node {
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+    .node:hover {
+      filter: brightness(1.15);
+    }
+    .node text {
+      font-size: 13px;
+      font-family: inherit;
+      fill: var(--text);
+      font-weight: 500;
+    }
+    .node circle {
+      stroke-width: 2px;
+      transition: all 0.2s ease;
+    }
+    .node.accent circle {
+      fill: var(--accent-coral) !important;
+      stroke: var(--accent-coral) !important;
+    }
+    .node-pill {
+      rx: 6;
+      ry: 6;
+      stroke-width: 1.5px;
+      transition: all 0.15s ease;
+    }
+
+    /* LINKS / BRANCHES */
+    .link {
+      fill: none;
+      stroke-width: 1.8px;
+      opacity: 0.65;
+      transition: stroke-width 0.2s ease, opacity 0.2s ease;
+    }
+    .link:hover {
+      stroke-width: 2.5px;
+      opacity: 1;
+    }
+
+    /* BOTTOM CONTROLS */
+    .bottom-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      display: flex;
+      gap: 8px;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HEADER -->
+  <header class="top-bar">
+    <div class="brand-box">
+      <div class="brand-title">Sample Shop</div>
+      <div class="brand-sub">Grounded Mind Map · MindMap Design</div>
+    </div>
+
+    <div class="tools-box">
+      <input type="text" id="searchInput" class="search-input" placeholder="🔍 Search... (Ctrl+K)">
+      <button class="btn" id="btnExpandAll" title="Expand all" data-i18n="expand" data-i18n-title="expand_t">Expand (+)</button>
+      <button class="btn" id="btnCollapseAll" title="Collapse all" data-i18n="collapse" data-i18n-title="collapse_t">Collapse (-)</button>
+      <button class="btn" id="btnLayout" title="Layout direction" data-i18n-title="layout_t">↕️ Vertical</button>
+      <button class="btn" id="btnResetZoom" title="Re-center" data-i18n-title="reset_t">Reset</button>
+      <button class="btn" id="btnTheme" title="Toggle theme" data-i18n-title="theme_t">🌓</button>
+    </div>
+  </header>
+
+  <!-- CANVAS -->
+  <main id="canvas-container">
+    <svg id="tree-svg">
+      <g id="viewport"></g>
+    </svg>
+  </main>
+
+  <!-- SIDE PANEL FOR NOTEBOOKLM STYLE CITATIONS -->
+  <aside class="side-panel" id="sidePanel">
+    <button class="side-close" id="sideClose">✕</button>
+    <span class="panel-badge" id="panelDepth">LEVEL 1</span>
+    <h2 class="panel-title" id="panelTitle"></h2>
+    <div class="relations-box" id="panelRelationsBox" style="display:none;">
+      <div class="relations-title" data-i18n="relations">🔗 Related nodes:</div>
+      <div class="relations-list" id="panelRelationsList"></div>
+    </div>
+    <div class="citation-box" id="panelCitation" style="display:none;"></div>
+    <div class="details-box" id="panelDetails"></div>
+  </aside>
+
+  <!-- TREE DATA & ENGINE -->
+  <script>
+    const RAW_DATA = {"id": "node_1", "label": "Sample Shop", "depth": 0, "children": [{"id": "node_2", "label": "Shop", "depth": 1, "children": [{"id": "node_3", "label": "main.py", "depth": 2, "children": [{"id": "node_4", "label": "main()", "depth": 3, "children": [], "details": null, "citation": "Start the HTTP server.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "src/shop/main.py · 17 lines", "citation": "Application entry point: wires the API to the services.", "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_5", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/__init__.py · 2 lines", "citation": "Sample shop: a tiny order-processing backend used by the MindMap Design demo.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "2 files · 1 symbols · src/shop/", "citation": null, "tags": [], "relations": ["Services", "DB", "API"], "accent": false, "collapsed": false}, {"id": "node_6", "label": "API", "depth": 1, "children": [{"id": "node_7", "label": "routes.py", "depth": 2, "children": [{"id": "node_8", "label": "POST /orders", "depth": 3, "children": [], "details": null, "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_9", "label": "GET /orders/\u003corder_id\u003e", "depth": 3, "children": [], "details": null, "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_10", "label": "App", "depth": 3, "children": [{"id": "node_11", "label": "post()", "depth": 4, "children": [], "details": null, "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_12", "label": "get()", "depth": 4, "children": [], "details": null, "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_13", "label": "run()", "depth": 4, "children": [], "details": null, "citation": "Serve forever.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": null, "citation": "Minimal stand-in for a web framework application.", "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_14", "label": "create_app()", "depth": 3, "children": [], "details": null, "citation": "Build the web application and register routes.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "src/shop/api/routes.py · 36 lines", "citation": "HTTP routes for orders and checkout.", "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_15", "label": "schemas.py", "depth": 2, "children": [{"id": "node_16", "label": "OrderRequest", "depth": 3, "children": [], "details": null, "citation": "Body of POST /orders.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "src/shop/api/schemas.py · 12 lines", "citation": "Request validation models for the HTTP layer.", "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_17", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/api/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "3 files · 6 symbols · src/shop/api/", "citation": null, "tags": [], "relations": ["Services"], "accent": false, "collapsed": false}, {"id": "node_18", "label": "DB", "depth": 1, "children": [{"id": "node_19", "label": "repository.py", "depth": 2, "children": [{"id": "node_20", "label": "OrderRepository", "depth": 3, "children": [{"id": "node_21", "label": "save()", "depth": 4, "children": [], "details": null, "citation": "Insert the order and its lines.", "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_22", "label": "find()", "depth": 4, "children": [], "details": null, "citation": "Fetch one order.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": null, "citation": "Stores and loads orders.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "src/shop/db/repository.py · 26 lines · Tables used: order_items, orders", "citation": "SQLite persistence for orders.", "tags": ["focal"], "relations": [], "accent": true, "collapsed": false}, {"id": "node_23", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/db/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "2 files · 4 symbols · src/shop/db/", "citation": null, "tags": [], "relations": ["Domain"], "accent": false, "collapsed": false}, {"id": "node_24", "label": "Domain", "depth": 1, "children": [{"id": "node_25", "label": "models.py", "depth": 2, "children": [{"id": "node_26", "label": "OrderItem", "depth": 3, "children": [], "details": null, "citation": "One line of an order.", "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_27", "label": "Order", "depth": 3, "children": [], "details": null, "citation": "A customer order.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "src/shop/domain/models.py · 22 lines", "citation": "Core business entities.", "tags": ["focal"], "relations": [], "accent": true, "collapsed": false}, {"id": "node_28", "label": "pricing.py", "depth": 2, "children": [{"id": "node_29", "label": "calculate_total()", "depth": 3, "children": [], "details": null, "citation": "Sum the order lines, applying the bulk discount.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "src/shop/domain/pricing.py · 17 lines", "citation": "Pure pricing rules (no I/O).", "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_30", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/domain/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "3 files · 3 symbols · src/shop/domain/", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_31", "label": "Services", "depth": 1, "children": [{"id": "node_32", "label": "orders.py", "depth": 2, "children": [{"id": "node_33", "label": "OrderService", "depth": 3, "children": [{"id": "node_34", "label": "place_order()", "depth": 4, "children": [], "details": null, "citation": "Validate items, compute the total, take payment and store the order.", "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_35", "label": "get_order()", "depth": 4, "children": [], "details": null, "citation": "Load an order by id.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": null, "citation": "Coordinates pricing, payment and persistence for an order.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "src/shop/services/orders.py · 28 lines", "citation": "Order workflow: price, charge, persist.", "tags": ["focal"], "relations": [], "accent": true, "collapsed": false}, {"id": "node_36", "label": "payments.py", "depth": 2, "children": [{"id": "node_37", "label": "PaymentGateway", "depth": 3, "children": [{"id": "node_38", "label": "charge()", "depth": 4, "children": [], "details": null, "citation": "Charge a customer; raises on failure.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": null, "citation": "Talks to the (fake) payment provider.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "src/shop/services/payments.py · 12 lines", "citation": "Payment provider integration.", "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_39", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/services/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "3 files · 6 symbols · src/shop/services/", "citation": null, "tags": [], "relations": ["Domain", "DB"], "accent": false, "collapsed": false}, {"id": "node_40", "label": "Tests", "depth": 1, "children": [{"id": "node_41", "label": "test_pricing.py", "depth": 2, "children": [{"id": "node_42", "label": "test_bulk_discount()", "depth": 3, "children": [], "details": null, "citation": "Ten or more units get 10% off.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "tests/test_pricing.py · 10 lines", "citation": "Pricing rule tests.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "1 file · 1 symbols · tests/", "citation": null, "tags": [], "relations": ["Domain"], "accent": false, "collapsed": false}, {"id": "node_43", "label": "Web", "depth": 1, "children": [{"id": "node_44", "label": "components/Cart.tsx", "depth": 2, "children": [{"id": "node_45", "label": "Cart()", "depth": 3, "children": [], "details": null, "citation": "function · line 4", "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_46", "label": "checkout()", "depth": 3, "children": [], "details": null, "citation": "function · line 5", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "web/src/components/Cart.tsx · 8 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_47", "label": "api.ts", "depth": 2, "children": [{"id": "node_48", "label": "createOrder()", "depth": 3, "children": [], "details": null, "citation": "Thin client for the shop HTTP API.", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "web/src/api.ts · 6 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}, {"id": "node_49", "label": "App.tsx", "depth": 2, "children": [{"id": "node_50", "label": "App()", "depth": 3, "children": [], "details": null, "citation": "function · line 4", "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "web/src/App.tsx · 7 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "3 files · 4 symbols · web/src/", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false}], "details": "17 files · 25 symbols · 7 modules", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false};
+    const I18N = {
+      en: { expand: "Expand (+)", collapse: "Collapse (-)", expand_t: "Expand all", collapse_t: "Collapse all",
+            layout_t: "Layout direction (horizontal / vertical)", reset_t: "Re-center", theme_t: "Toggle theme",
+            vertical: "↕️ Vertical", horizontal: "↔️ Horizontal", relations: "🔗 Related nodes:",
+            level: "DEPTH: LEVEL", source: "SOURCE / CITATION:", jump: "Click to jump to", nodetails: "No extra details for this node." },
+      tr: { expand: "Aç (+)", collapse: "Kapat (-)", expand_t: "Tüm düğümleri aç", collapse_t: "Tüm düğümleri kapat",
+            layout_t: "Düzen yönü (yatay / dikey)", reset_t: "Merkeze dön", theme_t: "Tema değiştir",
+            vertical: "↕️ Dikey", horizontal: "↔️ Yatay", relations: "🔗 Çapraz ilişkili düğümler:",
+            level: "DERİNLİK: SEVİYE", source: "KAYNAK / ALINTI:", jump: "Tıkla ve git:", nodetails: "Bu düğüm için ek ayrıntı yok." }
+    };
+    const L = I18N["en"] || I18N.en;
+    document.querySelectorAll("[data-i18n]").forEach(el => { if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n]; });
+    document.querySelectorAll("[data-i18n-title]").forEach(el => { if (L[el.dataset.i18nTitle]) el.title = L[el.dataset.i18nTitle]; });
+
+    // THEME SWITCHER
+    const btnTheme = document.getElementById('btnTheme');
+    btnTheme.addEventListener('click', () => {
+      document.documentElement.classList.toggle('light');
+    });
+
+    // PALETTE PER ROOT BRANCH
+    const PALETTE = [
+      'var(--branch-1)', 'var(--branch-2)', 'var(--branch-3)', 
+      'var(--branch-4)', 'var(--branch-5)'
+    ];
+
+    let currentScale = 1;
+    let translateX = 120;
+    let translateY = window.innerHeight / 2;
+    let isDragging = false;
+    let startX, startY;
+    let layoutDirection = 'LR'; // 'LR' (Horizontal) or 'TB' (Vertical)
+
+    const svg = document.getElementById('tree-svg');
+    const viewport = document.getElementById('viewport');
+    const container = document.getElementById('canvas-container');
+    const btnLayout = document.getElementById('btnLayout');
+
+    btnLayout.addEventListener('click', () => {
+      layoutDirection = layoutDirection === 'LR' ? 'TB' : 'LR';
+      btnLayout.textContent = layoutDirection === 'LR' ? L.vertical : L.horizontal;
+      currentScale = 1;
+      render();
+    });
+
+    // DEFAULT INITIAL STATE: COLLAPSE LEVEL 1+ CHILDREN (Users expand step-by-step)
+    function initCollapsedState(node) {
+      if (node.depth >= 1 && node.children && node.children.length > 0) {
+        node._collapsed = true;
+      }
+      if (node.children) {
+        node.children.forEach(initCollapsedState);
+      }
+    }
+    initCollapsedState(RAW_DATA);
+
+    function updateTransform() {
+      viewport.setAttribute('transform', `translate(${translateX}, ${translateY}) scale(${currentScale})`);
+    }
+
+    // PAN & ZOOM
+    container.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.node') || e.target.closest('.relation-pill')) return;
+      isDragging = true;
+      startX = e.clientX - translateX;
+      startY = e.clientY - translateY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      translateX = e.clientX - startX;
+      translateY = e.clientY - startY;
+      updateTransform();
+    });
+
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const zoomFactor = 1.1;
+      const mouseX = e.clientX;
+      const mouseY = e.clientY;
+
+      const newScale = e.deltaY < 0 ? currentScale * zoomFactor : currentScale / zoomFactor;
+      if (newScale < 0.2 || newScale > 4) return;
+
+      translateX = mouseX - (mouseX - translateX) * (newScale / currentScale);
+      translateY = mouseY - (mouseY - translateY) * (newScale / currentScale);
+      currentScale = newScale;
+      updateTransform();
+    }, { passive: false });
+
+    // TEXT MEASUREMENT HELPER
+    const measureCanvas = document.createElement('canvas');
+    const measureCtx = measureCanvas.getContext('2d');
+
+    function measureTextWidth(text, font) {
+      measureCtx.font = font || "14px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      return measureCtx.measureText(text).width;
+    }
+
+    // HIERARCHY LAYOUT ENGINE (Bottom-Up Subtree Bounds & Reingold-Tilford Positioning)
+    function layoutTree(root) {
+      function assignBranches(node, branchIdx) {
+        node.branchColor = node.depth === 0 ? 'var(--accent)' : PALETTE[branchIdx % PALETTE.length];
+        
+        const font = node.depth === 0 
+          ? "bold 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          : "500 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        
+        const badgeText = (node.children && node.children.length > 0 && node._collapsed) ? ` +${node.children.length}` : '';
+        const rawWidth = measureTextWidth(node.label + badgeText, font);
+        
+        if (node.depth === 0) {
+          node.boxWidth = Math.ceil(rawWidth + 40);
+          node.boxHeight = 40;
+        } else {
+          node.boxWidth = Math.ceil(rawWidth + 28);
+          node.boxHeight = 32;
+        }
+
+        if (node.children) {
+          node.children.forEach((child, idx) => {
+            const nextIdx = node.depth === 0 ? idx : branchIdx;
+            assignBranches(child, nextIdx);
+          });
+        }
+      }
+      assignBranches(root, 0);
+
+      // 1. CALCULATE SUBTREE SIZES (Bottom-Up to prevent overlaps)
+      function calcSubtreeBounds(node) {
+        if (!node.children || node.children.length === 0 || node._collapsed) {
+          if (layoutDirection === 'LR') {
+            node.subtreeSize = node.boxHeight + 24; // vertical space per node
+          } else {
+            node.subtreeSize = node.boxWidth + 24; // horizontal space per node
+          }
+        } else {
+          let sum = 0;
+          node.children.forEach(child => {
+            calcSubtreeBounds(child);
+            sum += child.subtreeSize;
+          });
+          const selfSize = layoutDirection === 'LR' ? (node.boxHeight + 24) : (node.boxWidth + 24);
+          node.subtreeSize = Math.max(selfSize, sum);
+        }
+      }
+      calcSubtreeBounds(root);
+
+      // 2. POSITION NODES (Top-Down)
+      if (layoutDirection === 'LR') {
+        // HORIZONTAL (Left-to-Right)
+        const branchGapX = 65;
+
+        function positionLR(node, startX, startY) {
+          node.x = startX;
+          if (!node.children || node.children.length === 0 || node._collapsed) {
+            node.y = startY + (node.subtreeSize - 24 - node.boxHeight) / 2;
+          } else {
+            let currY = startY;
+            node.children.forEach(child => {
+              positionLR(child, startX + node.boxWidth + branchGapX, currY);
+              currY += child.subtreeSize;
+            });
+            const first = node.children[0];
+            const last = node.children[node.children.length - 1];
+            node.y = (first.y + last.y) / 2;
+          }
+        }
+        positionLR(root, 60, 40);
+        translateX = 80;
+        translateY = Math.max(80, (window.innerHeight - root.subtreeSize) / 2);
+      } else {
+        // VERTICAL (Top-to-Bottom)
+        const branchGapY = 65;
+
+        function positionTB(node, startX, startY) {
+          node.y = startY;
+          if (!node.children || node.children.length === 0 || node._collapsed) {
+            node.x = startX + (node.subtreeSize - 24 - node.boxWidth) / 2;
+          } else {
+            let currX = startX;
+            node.children.forEach(child => {
+              positionTB(child, currX, startY + node.boxHeight + branchGapY);
+              currX += child.subtreeSize;
+            });
+            const first = node.children[0];
+            const last = node.children[node.children.length - 1];
+            const mid = (first.x + first.boxWidth / 2 + last.x + last.boxWidth / 2) / 2;
+            node.x = mid - node.boxWidth / 2;
+          }
+        }
+        positionTB(root, 60, 60);
+        translateX = Math.max(60, (window.innerWidth - root.subtreeSize) / 2);
+        translateY = 80;
+      }
+
+      updateTransform();
+    }
+
+    // DRAW ENGINE
+    function render() {
+      viewport.innerHTML = '';
+      layoutTree(RAW_DATA);
+
+      function drawNodeAndLinks(node) {
+        if (node.children && node.children.length > 0 && !node._collapsed) {
+          if (layoutDirection === 'LR') {
+            // Horizontal Connectors (Parent Right Center -> Child Left Center)
+            const startX = node.x + node.boxWidth;
+            const startY = node.y + node.boxHeight / 2;
+
+            node.children.forEach(child => {
+              const targetX = child.x;
+              const targetY = child.y + child.boxHeight / 2;
+              const deltaX = (targetX - startX) * 0.55;
+
+              const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+              const d = `M ${startX} ${startY} C ${startX + deltaX} ${startY}, ${targetX - deltaX} ${targetY}, ${targetX} ${targetY}`;
+              path.setAttribute('d', d);
+              path.setAttribute('class', 'link');
+              path.setAttribute('stroke', child.branchColor);
+              viewport.appendChild(path);
+
+              drawNodeAndLinks(child);
+            });
+          } else {
+            // Vertical Connectors (Parent Bottom Center -> Child Top Center)
+            const startX = node.x + node.boxWidth / 2;
+            const startY = node.y + node.boxHeight;
+
+            node.children.forEach(child => {
+              const targetX = child.x + child.boxWidth / 2;
+              const targetY = child.y;
+              const deltaY = (targetY - startY) * 0.55;
+
+              const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+              const d = `M ${startX} ${startY} C ${startX} ${startY + deltaY}, ${targetX} ${targetY - deltaY}, ${targetX} ${targetY}`;
+              path.setAttribute('d', d);
+              path.setAttribute('class', 'link');
+              path.setAttribute('stroke', child.branchColor);
+              viewport.appendChild(path);
+
+              drawNodeAndLinks(child);
+            });
+          }
+        }
+
+        // Draw node container
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', `node ${node.accent ? 'accent' : ''}`);
+        g.setAttribute('transform', `translate(${node.x}, ${node.y})`);
+
+        // Node card background
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('width', node.boxWidth);
+        rect.setAttribute('height', node.boxHeight);
+        rect.setAttribute('rx', node.depth === 0 ? '10' : '7');
+        rect.setAttribute('ry', node.depth === 0 ? '10' : '7');
+
+        if (node.depth === 0) {
+          rect.setAttribute('fill', 'var(--card-bg)');
+          rect.setAttribute('stroke', 'var(--accent)');
+          rect.setAttribute('stroke-width', '2');
+        } else {
+          rect.setAttribute('fill', 'var(--card-bg)');
+          rect.setAttribute('stroke', node.accent ? 'var(--accent-coral)' : (node._collapsed ? 'var(--accent-coral)' : 'var(--border)'));
+          rect.setAttribute('stroke-width', node.accent || node._collapsed ? '1.8' : '1');
+        }
+        g.appendChild(rect);
+
+        // Indicator dot
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('cx', node.depth === 0 ? '14' : '10');
+        dot.setAttribute('cy', node.boxHeight / 2);
+        dot.setAttribute('r', node.depth === 0 ? '5' : '4');
+        dot.setAttribute('fill', node._collapsed ? '#f43f5e' : (node.depth === 0 ? 'var(--accent)' : node.branchColor));
+        g.appendChild(dot);
+
+        // Label
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', node.depth === 0 ? '26' : '20');
+        text.setAttribute('y', node.boxHeight / 2 + 4);
+        text.setAttribute('font-size', node.depth === 0 ? '14px' : '12.5px');
+        text.setAttribute('font-weight', node.depth === 0 ? '700' : '500');
+        text.setAttribute('fill', node.accent ? 'var(--accent-coral)' : 'var(--text)');
+        text.textContent = node.label;
+        g.appendChild(text);
+
+        // Collapsed badge
+        if (node.children && node.children.length > 0 && node._collapsed) {
+          const badge = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          badge.setAttribute('x', node.boxWidth - 10);
+          badge.setAttribute('y', node.boxHeight / 2 + 4);
+          badge.setAttribute('font-size', '10px');
+          badge.setAttribute('font-weight', '700');
+          badge.setAttribute('fill', '#f43f5e');
+          badge.setAttribute('text-anchor', 'end');
+          badge.textContent = `+${node.children.length}`;
+          g.appendChild(badge);
+        }
+
+        // Click Event
+        g.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (node.children && node.children.length > 0) {
+            node._collapsed = !node._collapsed;
+            render();
+          }
+          openPanel(node);
+        });
+
+        viewport.appendChild(g);
+      }
+
+      drawNodeAndLinks(RAW_DATA);
+    }
+
+    // SIDE PANEL (NotebookLM Citations, Details & Cross-relations)
+    const sidePanel = document.getElementById('sidePanel');
+    const sideClose = document.getElementById('sideClose');
+    const panelTitle = document.getElementById('panelTitle');
+    const panelCitation = document.getElementById('panelCitation');
+    const panelDetails = document.getElementById('panelDetails');
+    const panelDepth = document.getElementById('panelDepth');
+    const panelRelationsBox = document.getElementById('panelRelationsBox');
+    const panelRelationsList = document.getElementById('panelRelationsList');
+
+    function openPanel(node) {
+      panelTitle.textContent = node.label;
+      panelDepth.textContent = `${L.level} ${node.depth + 1}`;
+
+      // Cross-relations
+      if (node.relations && node.relations.length > 0) {
+        panelRelationsBox.style.display = 'block';
+        panelRelationsList.innerHTML = '';
+        node.relations.forEach(rel => {
+          const pill = document.createElement('span');
+          pill.className = 'relation-pill';
+          pill.textContent = rel;
+          pill.title = `${L.jump} "${rel}"`;
+          pill.addEventListener('click', () => {
+            jumpToNodeByQuery(rel);
+          });
+          panelRelationsList.appendChild(pill);
+        });
+      } else {
+        panelRelationsBox.style.display = 'none';
+      }
+
+      if (node.citation) {
+        panelCitation.style.display = 'block';
+        // Build with DOM nodes (never innerHTML): citations may come from scanned source code.
+        panelCitation.textContent = '';
+        const head = document.createElement('strong');
+        head.textContent = L.source;
+        panelCitation.appendChild(head);
+        node.citation.split('\n').forEach(line => {
+          panelCitation.appendChild(document.createElement('br'));
+          panelCitation.appendChild(document.createTextNode(line));
+        });
+      } else {
+        panelCitation.style.display = 'none';
+      }
+
+      if (node.details) {
+        panelDetails.textContent = node.details;
+      } else {
+        panelDetails.textContent = L.nodetails;
+      }
+
+      sidePanel.classList.add('open');
+    }
+
+    // JUMP TO NODE (Auto-expand ancestors and center viewport)
+    function jumpToNodeByQuery(query) {
+      const q = query.toLowerCase().trim();
+
+      function findAndExpand(node, path) {
+        if (node.label.toLowerCase().includes(q)) {
+          // Uncollapse all ancestors
+          path.forEach(p => { p._collapsed = false; });
+          node._collapsed = false;
+          render();
+
+          // Focus viewport
+          if (layoutDirection === 'LR') {
+            translateX = window.innerWidth / 3 - node.x * currentScale;
+            translateY = window.innerHeight / 2 - node.y * currentScale;
+          } else {
+            translateX = window.innerWidth / 2 - (node.x + node.boxWidth / 2) * currentScale;
+            translateY = window.innerHeight / 3 - node.y * currentScale;
+          }
+          updateTransform();
+          openPanel(node);
+          return true;
+        }
+
+        if (node.children) {
+          for (let child of node.children) {
+            if (findAndExpand(child, [...path, node])) return true;
+          }
+        }
+        return false;
+      }
+
+      findAndExpand(RAW_DATA, []);
+    }
+
+    sideClose.addEventListener('click', () => {
+      sidePanel.classList.remove('open');
+    });
+
+    // SEARCH (CTRL+K)
+    const searchInput = document.getElementById('searchInput');
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInput.focus();
+      }
+    });
+
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase().trim();
+      if (!q) return;
+
+      function searchNode(node) {
+        if (node.label.toLowerCase().includes(q)) {
+          // Focus
+          translateX = window.innerWidth / 3 - node.x * currentScale;
+          translateY = window.innerHeight / 2 - node.y * currentScale;
+          updateTransform();
+          openPanel(node);
+          return true;
+        }
+        if (node.children) {
+          for (let child of node.children) {
+            if (searchNode(child)) return true;
+          }
+        }
+        return false;
+      }
+      searchNode(RAW_DATA);
+    });
+
+    // EXPAND & COLLAPSE ALL
+    document.getElementById('btnExpandAll').addEventListener('click', () => {
+      function expand(node) {
+        node._collapsed = false;
+        if (node.children) node.children.forEach(expand);
+      }
+      expand(RAW_DATA);
+      render();
+    });
+
+    document.getElementById('btnCollapseAll').addEventListener('click', () => {
+      function collapse(node) {
+        if (node.depth > 0) node._collapsed = true;
+        if (node.children) node.children.forEach(collapse);
+      }
+      collapse(RAW_DATA);
+      render();
+    });
+
+    document.getElementById('btnResetZoom').addEventListener('click', () => {
+      currentScale = 1;
+      translateX = 120;
+      layoutTree(RAW_DATA);
+    });
+
+    // INITIAL RENDER
+    render();
+  </script>
+</body>
+</html>

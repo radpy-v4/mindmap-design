@@ -1,0 +1,406 @@
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from mindmap_design.autospec import build_arch_spec
+from mindmap_design.cli import main as cli_main
+from mindmap_design.config import Config, ConfigError, load_config
+from mindmap_design.docs import write_docs
+from mindmap_design.flow import analyze_project_hotspots, analyze_python_source
+from mindmap_design.modules import build_modules, unmatched_patterns
+from mindmap_design.outline import build_outline, clean
+from mindmap_design.parser import MarkdownMindMapParser
+from mindmap_design.render import build_archmap, build_mindmap, build_unified, validate_spec
+from mindmap_design.scanner import CodeGraph
+
+SAMPLE = ROOT / "examples" / "sample-shop"
+
+
+def write(base: Path, files: dict) -> None:
+    for rel, text in files.items():
+        p = base / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+
+
+def scan(path: Path, **cfg) -> CodeGraph:
+    config = load_config(path)
+    for k, v in cfg.items():
+        setattr(config, k, v)
+    return CodeGraph(config).scan()
+
+
+class ParserTests(unittest.TestCase):
+    def test_markdown_hierarchy_and_citation(self):
+        root = MarkdownMindMapParser().parse_markdown(
+            "# Central Topic\n\n## Branch\n- First leaf\n  > A grounded citation\n  - Nested leaf\n")
+        self.assertEqual(root.label, "Central Topic")
+        leaf = root.children[0].children[0]
+        self.assertEqual(leaf.citation, "A grounded citation")
+        self.assertEqual(leaf.children[0].label, "Nested leaf")
+
+    def test_accent_tag_is_removed_from_label(self):
+        root = MarkdownMindMapParser().parse_markdown("# Central\n\n## Important #critical\n")
+        self.assertEqual(root.children[0].label, "Important")
+        self.assertTrue(root.children[0].accent)
+
+    def test_english_and_turkish_relations(self):
+        root = MarkdownMindMapParser().parse_markdown("# R\n## A\n[Related: B]\n[İlişki: C]\n## B\n")
+        self.assertEqual(root.children[0].relations, ["B", "C"])
+
+
+class ScannerTests(unittest.TestCase):
+    def test_python_symbols_imports_and_routes(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            write(base, {
+                "pkg/__init__.py": "",
+                "pkg/models.py": '"""Models."""\nclass User:\n    """A user."""\n    def save(self):\n        pass\n',
+                "pkg/api.py": ("from pkg.models import User\n\n@app.get('/users')\ndef users():\n"
+                               "    '''List users.'''\n    return User()\n"),
+            })
+            g = scan(base)
+            api = g.files["pkg/api.py"]
+            self.assertEqual(api["routes"][0]["route"], "GET /users")
+            self.assertIn(("pkg/api.py", "pkg/models.py"), g.edges)
+            kinds = {(s["name"], s["kind"]) for s in g.files["pkg/models.py"]["symbols"]}
+            self.assertEqual(kinds, {("User", "class"), ("save", "method")})
+
+    def test_relative_and_js_imports_resolve(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            write(base, {
+                "a/x.py": "from . import y\n", "a/y.py": "VALUE = 1\n",
+                "web/index.ts": "import { f } from './lib/util';\nexport const g = () => f();\n",
+                "web/lib/util.ts": "export function f() { return 1; }\n",
+            })
+            g = scan(base)
+            self.assertIn(("a/x.py", "a/y.py"), g.edges)
+            self.assertIn(("web/index.ts", "web/lib/util.ts"), g.edges)
+
+    def test_sql_tables_detected_from_schema(self):
+        g = scan(SAMPLE)
+        self.assertEqual(g.files["src/shop/db/repository.py"]["tables"], ["order_items", "orders"])
+
+    def test_excluded_dirs_and_syntax_errors_are_skipped(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            write(base, {"node_modules/x.js": "function a(){}", "ok.py": "def ok(): pass\n", "bad.py": "def (:\n"})
+            g = scan(base)
+            self.assertIn("ok.py", g.files)
+            self.assertNotIn("node_modules/x.js", g.files)
+            self.assertEqual(g.files["bad.py"]["symbols"], [])
+
+
+class ModuleTests(unittest.TestCase):
+    def test_auto_grouping_descends_into_wrapper_directories(self):
+        g = scan(SAMPLE)
+        titles = {m["title"] for m in build_modules(g, g.cfg)}
+        self.assertTrue({"API", "Services", "Domain", "DB", "Web", "Tests"} <= titles, titles)
+
+    def test_configured_modules_and_unclaimed_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            write(base, {"a/one.py": "x=1\n", "a/skip.py": "z=3\n", "b/two.py": "y=2\n",
+                         "mindmap.config.json": json.dumps({
+                             "modules": [{"title": "Alpha", "include": ["a/*"], "exclude": ["a/skip.py"]},
+                                         {"title": "Empty", "include": ["missing/*"]}]
+                         })})
+            g = scan(base)
+            mods = build_modules(g, g.cfg)
+            self.assertEqual([m["title"] for m in mods], ["Alpha", "Shared & Unassigned"])
+            self.assertEqual(mods[0]["files"], ["a/one.py"])
+            self.assertEqual(sorted(mods[1]["files"]), ["a/skip.py", "b/two.py"])
+            warnings = unmatched_patterns(g, g.cfg)
+            self.assertEqual(len(warnings), 1)
+            self.assertIn("missing/*", warnings[0])
+
+
+class ConfigTests(unittest.TestCase):
+    def _load(self, data):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "mindmap.config.json").write_text(json.dumps(data), encoding="utf-8")
+            return load_config(Path(d))
+
+    def test_unknown_key_is_rejected(self):
+        with self.assertRaises(ConfigError):
+            self._load({"nmae": "typo"})
+
+    def test_paths_cannot_escape_project(self):
+        with self.assertRaises(ConfigError):
+            self._load({"include": ["../secrets"]})
+        with self.assertRaises(ConfigError):
+            self._load({"schema_files": ["/etc/passwd"]})
+        with self.assertRaises(ConfigError):
+            self._load({"schema_files": ["\\etc\\passwd"]})
+
+    def test_common_rules_and_layer_backslash_normalization(self):
+        cfg = self._load({
+            "common_rules": ["Never query SQL in UI", "  "],
+            "layers": [{"name": "API", "match": ["src\\api\\*"]}],
+        })
+        self.assertEqual(cfg.common_rules, ["Never query SQL in UI"])
+        self.assertEqual(cfg.layers[0]["match"], ["src/api/*"])
+
+    def test_module_needs_title_and_include(self):
+        with self.assertRaises(ConfigError):
+            self._load({"modules": [{"title": "x"}]})
+
+
+class OutlineTests(unittest.TestCase):
+    def test_clean_neutralises_markdown_syntax(self):
+        self.assertNotIn("#", clean("tag #critical here"))
+        self.assertNotIn("[", clean("[Related: x]"))
+        self.assertNotIn("\n", clean("a\nb"))
+
+    def test_outline_round_trips_through_parser(self):
+        g = scan(SAMPLE)
+        cfg = g.cfg
+        cfg.name = "Sample"
+        text = build_outline(g, build_modules(g, cfg), cfg)
+        root = MarkdownMindMapParser().parse_markdown(text)
+        self.assertEqual(root.label, "Sample")
+        self.assertGreaterEqual(len(root.children), 6)
+        self.assertTrue(any(n.citation for m in root.children for n in m.children))
+
+
+class RenderTests(unittest.TestCase):
+    EVIL = "</script><script>window.__pwned=1</script>"
+
+    def test_mindmap_escapes_title_and_data(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "m.md"
+            src.write_text(f"# Root\n## Branch\n- Leaf\n  > {self.EVIL}\n", encoding="utf-8")
+            html = build_mindmap(src, Path(d) / "m.html", title=f"T {self.EVIL}").read_text(encoding="utf-8")
+            self.assertNotIn(self.EVIL, html)
+            self.assertNotIn("<script>window.__pwned", html)
+
+    def test_archmap_escapes_everything_and_repairs_spec(self):
+        spec = {"system_name": self.EVIL, "zones": [], "nodes": [
+            {"id": "a", "title": self.EVIL, "zone_id": "missing", "file": "f"}],
+            "edges": [{"from": "a", "to": "ghost"}]}
+        with tempfile.TemporaryDirectory() as d:
+            html = build_archmap(spec, Path(d) / "a.html").read_text(encoding="utf-8")
+        self.assertNotIn(self.EVIL, html)
+        fixed = validate_spec(spec)
+        self.assertEqual(fixed["nodes"][0]["zone_id"], "unassigned")
+        self.assertEqual(fixed["edges"], [])
+
+    def test_template_placeholders_are_all_filled(self):
+        g = scan(SAMPLE)
+        spec = build_arch_spec(g, build_modules(g, g.cfg), g.cfg)
+        with tempfile.TemporaryDirectory() as d:
+            html = build_archmap(spec, Path(d) / "a.html").read_text(encoding="utf-8")
+        self.assertIsNone(re.search(r"__(TITLE|LANG|SYSTEM_NAME|VERSION|ARCH_DATA_JSON)__", html))
+        self.assertNotIn("googleapis", html)  # fully offline
+
+
+class EndToEndTests(unittest.TestCase):
+    def test_cli_build_on_sample_project(self):
+        with tempfile.TemporaryDirectory() as d:
+            code = cli_main(["build", str(SAMPLE), "-o", d, "--docs", "--cache"])
+            self.assertEqual(code, 0)
+            for name in ("mindmap.md", "mindmap.html", "architecture.html", "index.html", "code_graph.json", "docs/README.md"):
+                self.assertTrue((Path(d) / name).exists(), name)
+
+    def test_shorthand_and_empty_project(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as empty:
+            self.assertEqual(cli_main([str(SAMPLE), "-o", d]), 0)
+            self.assertEqual(cli_main(["build", empty, "-o", d]), 1)
+
+    def test_turkish_ui_language(self):
+        with tempfile.TemporaryDirectory() as d:
+            cli_main(["build", str(SAMPLE), "-o", d, "--lang", "tr"])
+            self.assertIn('lang="tr"', (Path(d) / "architecture.html").read_text(encoding="utf-8"))
+            self.assertIn("modül", (Path(d) / "mindmap.md").read_text(encoding="utf-8"))
+
+    def test_html_contains_ai_context_buttons(self):
+        with tempfile.TemporaryDirectory() as d:
+            cli_main(["build", str(SAMPLE), "-o", d])
+            mm = (Path(d) / "mindmap.html").read_text(encoding="utf-8")
+            am = (Path(d) / "architecture.html").read_text(encoding="utf-8")
+            self.assertIn('id="btnCopyContext"', mm)
+            self.assertIn('id="btnCopyArchContext"', am)
+
+    def test_four_file_docs_preserve_readme_unless_refreshed(self):
+        g = scan(SAMPLE)
+        g.cfg.common_rules = ["Keep layers decoupled"]
+        mods = build_modules(g, g.cfg)
+        with tempfile.TemporaryDirectory() as d:
+            docs_dir = Path(d) / "docs"
+            written = write_docs(g, mods, g.cfg, docs_dir)
+            self.assertTrue((docs_dir / "README.md").exists())
+            db_mod = next(m for m in mods if any(g.files[f]["tables"] for f in m["files"]))
+            mod_dir = docs_dir / "modules" / f"{db_mod['no']}_{db_mod['id']}"
+            for fname in ("README.md", "files.md", "graph.md", "schema.md"):
+                self.assertTrue((mod_dir / fname).exists(), fname)
+            self.assertIn("CREATE TABLE", (mod_dir / "schema.md").read_text(encoding="utf-8"))
+            self.assertIn("Keep layers decoupled", (mod_dir / "README.md").read_text(encoding="utf-8"))
+
+            (mod_dir / "README.md").write_text("CUSTOM HAND EDITED\n", encoding="utf-8")
+            write_docs(g, mods, g.cfg, docs_dir, refresh_readmes=False)
+            self.assertEqual((mod_dir / "README.md").read_text(encoding="utf-8"), "CUSTOM HAND EDITED\n")
+            write_docs(g, mods, g.cfg, docs_dir, refresh_readmes=True)
+            self.assertNotEqual((mod_dir / "README.md").read_text(encoding="utf-8"), "CUSTOM HAND EDITED\n")
+
+    def test_docs_turkish_output(self):
+        g = scan(SAMPLE, lang="tr")
+        mods = build_modules(g, g.cfg)
+        with tempfile.TemporaryDirectory() as d:
+            docs_dir = Path(d) / "docs"
+            write_docs(g, mods, g.cfg, docs_dir)
+            self.assertIn("Mimari Dokümantasyon Merkezi", (docs_dir / "README.md").read_text(encoding="utf-8"))
+
+    def test_query_cli_callers_deps_and_file(self):
+        import io
+        from contextlib import redirect_stdout
+        with tempfile.TemporaryDirectory() as d:
+            cli_main(["build", str(SAMPLE), "-o", d, "--cache"])
+            graph_file = str(Path(d) / "code_graph.json")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = cli_main(["query", "deps", "repository.py", "-g", graph_file])
+            self.assertEqual(code, 0)
+            self.assertIn("File: src/shop/db/repository.py", buf.getvalue())
+
+            buf2 = io.StringIO()
+            with redirect_stdout(buf2):
+                code2 = cli_main(["query", "file", "repository.py", "-p", str(SAMPLE)])
+            self.assertEqual(code2, 0)
+            self.assertIn("Tables:", buf2.getvalue())
+
+            buf3 = io.StringIO()
+            with redirect_stdout(buf3):
+                code3 = cli_main(["query", "callers", "Order", "-g", graph_file, "--limit", "1"])
+            self.assertEqual(code3, 0)
+            self.assertIn("[truncated: showing 1 of", buf3.getvalue())
+
+    def test_merge_cli_and_unified_escaping(self):
+        evil = "</script><script>window.__pwned=1</script>"
+        with tempfile.TemporaryDirectory() as d:
+            md_path = Path(d) / "o.md"
+            spec_path = Path(d) / "s.json"
+            out_path = Path(d) / "unified.html"
+            md_path.write_text(f"# Root\n## Branch\n- Leaf\n  > {evil}\n", encoding="utf-8")
+            spec_path.write_text(json.dumps({
+                "system_name": f"Sys {evil}", "lang": "tr",
+                "zones": [{"id": "z1", "name": "Z", "subtitle": "", "color": "#38BDF8"}],
+                "nodes": [{"id": "n1", "zone_id": "z1", "title": "Node", "file": "a.py"}],
+                "edges": [],
+            }), encoding="utf-8")
+            code = cli_main(["merge", str(md_path), str(spec_path), "-o", str(out_path), "--lang", "tr", "-t", f"T {evil}"])
+            self.assertEqual(code, 0)
+            html = out_path.read_text(encoding="utf-8")
+            self.assertIn('lang="tr"', html)
+            self.assertIn('id="frameMindmap"', html)
+            self.assertIn('id="frameArchmap"', html)
+            self.assertIn('id="frameFlow"', html)
+            self.assertNotIn(evil, html)
+            self.assertIsNone(re.search(r"__(TITLE|LANG|MINDMAP_HTML_JSON|ARCHMAP_HTML_JSON|FLOW_HTML_JSON)__", html))
+
+
+class FlowTests(unittest.TestCase):
+    def test_cfg_and_all_static_findings(self):
+        src = '''
+def risky(x):
+    if x > 0:
+        return 1
+        y = 2
+    elif x < 0:
+        try:
+            z = 1 / x
+        except ZeroDivisionError:
+            pass
+    while True:
+        x += 1
+
+def deep_and_complex(a, b, c, d, e):
+    if a:
+        if b:
+            if c:
+                if d:
+                    return 1
+    if e and a or b:
+        pass
+    for i in range(3):
+        if i == 1:
+            continue
+        if i == 2:
+            break
+    if a:
+        return 2
+    if b:
+        return 3
+    if c:
+        return 4
+    if d:
+        return 5
+    if e:
+        return 6
+    return 0
+'''
+        data = analyze_python_source(src, filename="sample.py", lang="tr")
+        by_name = {f["name"]: f for f in data["functions"]}
+        risky_codes = {f["code"] for f in by_name["risky"]["findings"]}
+        self.assertTrue({"UNREACHABLE_CODE", "SWALLOWED_EXCEPTION", "INCONSISTENT_RETURN", "INFINITE_LOOP_RISK"} <= risky_codes, risky_codes)
+
+        deep_codes = {f["code"] for f in by_name["deep_and_complex"]["findings"]}
+        self.assertTrue({"DEEP_NESTING", "HIGH_COMPLEXITY"} <= deep_codes, deep_codes)
+        kinds = {n["kind"] for n in by_name["risky"]["nodes"]}
+        self.assertTrue({"start", "end", "decision", "loop", "try", "except", "dead", "return"} <= kinds, kinds)
+
+    def test_flow_cli_html_and_json(self):
+        import io
+        from contextlib import redirect_stdout
+        checkout = SAMPLE / "src" / "shop" / "services" / "orders.py"
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = cli_main(["flow", str(checkout), "--json"])
+        self.assertEqual(code, 0)
+        payload = json.loads(buf.getvalue())
+        self.assertGreaterEqual(len(payload["functions"]), 1)
+
+        with tempfile.TemporaryDirectory() as d:
+            out_html = Path(d) / "flow.html"
+            code2 = cli_main(["flow", str(checkout), "-o", str(out_html), "--lang", "tr"])
+            self.assertEqual(code2, 0)
+            html = out_html.read_text(encoding="utf-8")
+            self.assertIn('lang="tr"', html)
+            self.assertIn('id="btnCopyBugPrompt"', html)
+            self.assertIsNone(re.search(r"__(TITLE|LANG|FLOW_DATA_JSON)__", html))
+            self.assertNotIn("googleapis", html)
+
+    def test_project_hotspots_and_merge_with_flow(self):
+        g = scan(SAMPLE)
+        hot = analyze_project_hotspots(SAMPLE, list(g.files.keys()), max_functions=5, lang="tr")
+        self.assertTrue(hot["multi_file"])
+        self.assertGreaterEqual(len(hot["functions"]), 1)
+        self.assertTrue(all("file" in f and "code_slice" in f for f in hot["functions"]))
+
+        orders = SAMPLE / "src" / "shop" / "services" / "orders.py"
+        with tempfile.TemporaryDirectory() as d:
+            md_path = Path(d) / "o.md"
+            spec_path = Path(d) / "s.json"
+            out_path = Path(d) / "studio.html"
+            md_path.write_text("# Root\n## Branch\n- Leaf\n", encoding="utf-8")
+            spec_path.write_text(json.dumps({
+                "system_name": "Sys", "lang": "tr",
+                "zones": [{"id": "z1", "name": "Z", "subtitle": "", "color": "#38BDF8"}],
+                "nodes": [{"id": "n1", "zone_id": "z1", "title": "Orders", "file": "src/shop/services/orders.py"}],
+                "edges": [],
+            }), encoding="utf-8")
+            code = cli_main(["merge", str(md_path), str(spec_path), "--flow", str(orders), "-o", str(out_path), "--lang", "tr"])
+            self.assertEqual(code, 0)
+            html = out_path.read_text(encoding="utf-8")
+            self.assertIn("FLOW-MAP", html)
+            self.assertIn("btnStudioTheme", html)
+
+
+if __name__ == "__main__":
+    unittest.main()

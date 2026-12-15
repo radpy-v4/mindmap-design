@@ -1,0 +1,133 @@
+<div align="center">
+
+# 🧠 MindMap Design
+### Interactive mind maps & architecture maps of **your** project
+**One command. Self-contained HTML. No server, no cloud, no dependencies.**
+
+[English](README.md) · [Türkçe](README.tr.md)
+
+</div>
+
+---
+
+## What it does
+
+Point it at any code base and get two offline HTML files:
+
+| Output | What you see |
+| :-- | :-- |
+| `mindmap.html` | `project → modules → files → classes / functions`, foldable, searchable (Ctrl+K), docstrings shown as grounded citations in a side panel |
+| `architecture.html` | modules placed in layers (presentation / application / domain / data / tooling) with dependency arrows, click-for-details drawer and a guided *dependency tour* |
+
+It also renders **any Markdown outline** (research notes, whitepapers, plans) as a mind map.
+
+Supported code: Python (accurate AST), JavaScript / TypeScript (good), Go, Java, Kotlin, C#, Rust, PHP, Ruby (best effort). SQL `CREATE TABLE` files are used to show which modules touch which tables.
+
+## Quick start
+
+```bash
+git clone https://github.com/radpy-v4/mindmap-design.git && cd mindmap-design
+python mindmap.py build /path/to/your/project -o mindmap-out --docs
+```
+
+Open `mindmap-out/mindmap.html` and `mindmap-out/architecture.html`. Requires Python 3.9+ and nothing else.
+
+Or install the `mindmap` command:
+
+```bash
+pip install .            # inside the repository
+mindmap build .          # `mindmap <dir>` is shorthand for `mindmap build <dir>`
+```
+
+Try the bundled demo: `python mindmap.py build examples/sample-shop -o /tmp/shop`.
+
+## Use it from an IDE / AI coding agent
+
+Works in any IDE terminal (VS Code, JetBrains, Cursor, Antigravity …) - no plugin needed:
+
+```bash
+pip install .                                   # or: pip install -e .   (inside the clone)
+mindmap build . -o mindmap-out --docs --cache   # run in your project root
+```
+
+* Open `mindmap-out/index.html` in the IDE's browser preview.
+* AI agents: [`AGENTS.md`](AGENTS.md) explains the repo and the commands; copy [`skills/mindmap-design/`](skills/mindmap-design/SKILL.md) into your agent's skills folder (e.g. `.agents/skills/` or `~/.gemini/config/skills/`) so it can run the 2-stage workflow itself.
+* **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`. Example config:
+  ```json
+  { "mcpServers": { "mindmap-design": { "command": "python", "args": ["-m", "mindmap_design.mcp_server"] } } }
+  ```
+* Ground an agent before it edits code: `mindmap query callers <Symbol> -g mindmap-out/code_graph.json`.
+* Add `mindmap-out/` to your project's `.gitignore`.
+
+## Make it fit your project
+
+Automatic grouping works from your folder structure (wrapper folders like `src/` are skipped). To take control:
+
+```bash
+mindmap init /path/to/project      # writes mindmap.config.json with the detected modules
+# edit titles, descriptions, globs …
+mindmap build /path/to/project
+```
+
+```json
+{
+  "name": "My Shop",
+  "lang": "en",
+  "modules": [
+    { "title": "Checkout", "desc": "Cart, payment, order placement", "include": ["src/checkout/*", "web/src/cart/*"] },
+    { "title": "Catalog",  "include": ["src/catalog/*"] }
+  ]
+}
+```
+
+Files that no module claims land in *Shared & Unassigned*. Full reference (layers, excludes, hand-written outline and architecture spec): [`docs/reference.md`](docs/reference.md).
+
+## Commands
+
+| Command | Purpose |
+| :-- | :-- |
+| `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--lang tr]` | scan → outline → `index.html` (unified) + `mindmap.html` + `architecture.html` (+ 4-file docs, + JSON) |
+| `mindmap merge outline.md spec.json [--flow file.py] -o studio.html` | combine Mind Map + Architecture Map (+ optional Flow Map) into one unified HTML |
+| `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
+| `mindmap query <callers\|deps\|file> <target> [-g code_graph.json]` | instant lookup of symbol callers, file dependencies, or file details |
+| `mindmap init [dir]` | write a starter `mindmap.config.json` |
+| `mindmap scan [dir] -o graph.json` | scan only |
+| `mindmap render outline.md -o map.html` | Markdown outline → mind map |
+| `mindmap archmap spec.json -o map.html` | hand-written architecture spec → architecture map |
+
+## Markdown outline syntax
+
+```markdown
+# Central Topic
+## Branch
+- Leaf concept #focal
+  > "Quote or explanation shown in the side panel."
+  [Related: Another Branch]
+  - Nested detail
+```
+
+`> quote` = grounded citation · `#focal` / `#critical` = accent colour · `[Related: X]` = clickable cross-link · plain indented text = details.
+
+## Examples
+
+| Path | Contents |
+| :-- | :-- |
+| `examples/sample-shop/` | small Python + TypeScript + SQL project used by the tests; generated output in `examples/sample-shop-out/` |
+| `examples/ai_systems_architecture.*` | hand-written Markdown mind map |
+
+## Safety & privacy
+
+* The scanner **only reads files as text**; it never imports or runs your code and never follows symlinks.
+* Generated HTML is fully offline (no CDN, no web fonts, no network calls) and escapes every title, docstring and file name.
+* `mindmap.config.json` paths must be relative to the project; unknown keys are rejected.
+* Output contains file paths and docstrings of your project - review before publishing.
+
+## Development
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## License
+
+MIT - see [LICENSE](LICENSE).

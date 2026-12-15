@@ -1,0 +1,257 @@
+"""Command line interface: ``mindmap build|init|scan|render|archmap``."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from .autospec import build_arch_spec
+from .config import CONFIG_NAMES, ConfigError, find_config, load_config
+from .docs import write_docs
+from .flow import analyze_project_hotspots, analyze_python_file
+from .modules import build_modules, unmatched_patterns
+from .outline import build_outline
+from .query import format_callers, format_deps, format_file, load_graph_data
+from .render import build_archmap, build_flowmap, build_mindmap, build_unified
+from .scanner import CodeGraph
+
+COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow"}
+
+
+def _utf8_console() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+def _project(args: argparse.Namespace):
+    root = Path(args.project).resolve()
+    if not root.is_dir():
+        raise SystemExit(f"error: '{args.project}' is not a directory")
+    cfg = load_config(root, Path(args.config).resolve() if getattr(args, "config", None) else None)
+    if getattr(args, "name", None):
+        cfg.name = args.name
+    if getattr(args, "lang", None):
+        cfg.lang = args.lang
+    return root, cfg
+
+
+def cmd_build(args: argparse.Namespace) -> int:
+    root, cfg = _project(args)
+    out_dir = Path(args.output).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    graph = CodeGraph(cfg).scan()
+    if not graph.files:
+        print(f"error: no source files found in {root} (extensions: {', '.join(sorted(cfg.extensions))})", file=sys.stderr)
+        return 1
+    for warning in unmatched_patterns(graph, cfg):
+        print(f"warning: {warning}", file=sys.stderr)
+    modules = build_modules(graph, cfg)
+    print(f"Scanned {len(graph.files)} files, {sum(len(f['symbols']) for f in graph.files.values())} symbols, "
+          f"{len(modules)} modules, {len(graph.edges)} file dependencies")
+
+    # 1. Markdown outline -> mind map (a hand-written outline can replace the generated one)
+    if cfg.outline_markdown:
+        outline_path = root / cfg.outline_markdown
+        print(f"Using hand-written outline: {outline_path}")
+    else:
+        outline_path = out_dir / "mindmap.md"
+        outline_path.write_text(build_outline(graph, modules, cfg), encoding="utf-8")
+    mindmap = build_mindmap(outline_path, out_dir / "mindmap.html", title=cfg.display_name, lang=cfg.lang)
+    print(f"Mind map            -> {mindmap}")
+
+    # 2. Architecture map (auto-generated, or a hand-written spec)
+    if cfg.architecture_spec:
+        spec = json.loads((root / cfg.architecture_spec).read_text(encoding="utf-8"))
+        print(f"Using hand-written architecture spec: {root / cfg.architecture_spec}")
+    else:
+        spec = build_arch_spec(graph, modules, cfg)
+    archmap = build_archmap(spec, out_dir / "architecture.html", title=f"{cfg.display_name} — Architecture")
+    print(f"Architecture map    -> {archmap}")
+    flow_data = analyze_project_hotspots(root, list(graph.files.keys()), lang=cfg.lang)
+    unified = build_unified(outline_path, spec, out_dir / "index.html", title=cfg.display_name, lang=cfg.lang, flow_data=flow_data)
+    print(f"Unified studio      -> {unified}")
+
+    if args.docs:
+        written = write_docs(graph, modules, cfg, out_dir / "docs", refresh_readmes=args.refresh_readmes)
+        print(f"Markdown docs       -> {out_dir / 'docs'} ({len(written)} files)")
+    if args.cache:
+        graph.save(out_dir / "code_graph.json")
+        print(f"Code graph          -> {out_dir / 'code_graph.json'}")
+    return 0
+
+
+def _init_entry(mod: dict, modules: list) -> dict:
+    """Config entry for an auto-detected module; exact files when other modules live below it."""
+    prefix = mod.get("dir", "")
+    has_children = bool(prefix) and any(o is not mod and o.get("dir", "").startswith(prefix + "/") for o in modules)
+    if prefix and not has_children:
+        include = [f"{prefix}/*"]
+    else:
+        include = list(mod["files"])
+    return {"title": mod["title"], "desc": mod.get("desc", ""), "include": include}
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    root, cfg = _project(args)
+    target = root / CONFIG_NAMES[0]
+    if target.exists() and not args.force:
+        print(f"error: {target} already exists (use --force to overwrite)", file=sys.stderr)
+        return 1
+    graph = CodeGraph(cfg).scan()
+    modules = build_modules(graph, cfg)
+    config = {
+        "name": cfg.display_name,
+        "lang": cfg.lang,
+        "description": "",
+        "exclude_dirs": [],
+        "modules": [_init_entry(m, modules) for m in modules if m["id"] != "misc"],
+    }
+    target.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Wrote {target} with {len(config['modules'])} auto-detected modules - edit titles/descriptions/globs, then run `mindmap build`.")
+    return 0
+
+
+def cmd_scan(args: argparse.Namespace) -> int:
+    root, cfg = _project(args)
+    graph = CodeGraph(cfg).scan()
+    graph.save(Path(args.output))
+    print(f"Scanned {len(graph.files)} files -> {Path(args.output).resolve()}")
+    return 0
+
+
+def cmd_render(args: argparse.Namespace) -> int:
+    out = build_mindmap(args.input, args.output, title=args.title, lang=args.lang)
+    print(f"Mind map -> {out.resolve()}")
+    return 0
+
+
+def cmd_archmap(args: argparse.Namespace) -> int:
+    spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
+    out = build_archmap(spec, args.output, title=args.title)
+    print(f"Architecture map -> {out.resolve()}")
+    return 0
+
+
+def cmd_merge(args: argparse.Namespace) -> int:
+    spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
+    flow_data = analyze_python_file(args.flow, lang=args.lang) if args.flow else None
+    out = build_unified(args.input, spec, args.output, title=args.title, lang=args.lang, flow_data=flow_data)
+    print(f"Unified studio -> {out.resolve()}")
+    return 0
+
+
+def cmd_flow(args: argparse.Namespace) -> int:
+    if args.json:
+        data = analyze_python_file(args.file, func_name=args.function, lang=args.lang)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        return 0
+    data = analyze_python_file(args.file, func_name=args.function, lang=args.lang)
+    out = build_flowmap(args.file, args.output, func_name=args.function, title=args.title, lang=args.lang)
+    flags = sum(len(f["findings"]) for f in data["functions"])
+    print(f"Flow map ({len(data['functions'])} function(s), {flags} flag(s)) -> {out.resolve()}")
+    return 0
+
+
+def cmd_query(args: argparse.Namespace) -> int:
+    data = load_graph_data(
+        Path(args.graph).resolve() if args.graph else None,
+        Path(args.project).resolve() if args.project else None,
+        Path(args.config).resolve() if args.config else None,
+    )
+    if args.kind == "callers":
+        print(format_callers(data, args.target, limit=args.limit))
+    elif args.kind == "deps":
+        print(format_deps(data, args.target))
+    else:
+        print(format_file(data, args.target))
+    return 0
+
+
+def make_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="mindmap", description="Interactive mind maps of any code base or Markdown outline.")
+    p.add_argument("--version", action="version", version=f"mindmap-design {__version__}")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    def project_opts(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("project", nargs="?", default=".", help="project directory (default: current directory)")
+        sp.add_argument("-c", "--config", help="path to a mindmap.config.json (default: auto-detect in the project)")
+        sp.add_argument("-n", "--name", help="project name shown in the maps")
+        sp.add_argument("--lang", help="UI language of the generated maps: en or tr")
+
+    b = sub.add_parser("build", help="scan a project and build the mind map + architecture map")
+    project_opts(b)
+    b.add_argument("-o", "--output", default="mindmap-out", help="output directory (default: ./mindmap-out)")
+    b.add_argument("--docs", action="store_true", help="also write Markdown docs per module")
+    b.add_argument("--refresh-readmes", action="store_true", help="overwrite existing module README.md files when using --docs")
+    b.add_argument("--cache", action="store_true", help="also write the raw code graph as JSON")
+    b.set_defaults(func=cmd_build)
+
+    i = sub.add_parser("init", help="write a starter mindmap.config.json with auto-detected modules")
+    project_opts(i)
+    i.add_argument("--force", action="store_true")
+    i.set_defaults(func=cmd_init)
+
+    s = sub.add_parser("scan", help="scan only and write the code graph JSON")
+    project_opts(s)
+    s.add_argument("-o", "--output", default="code_graph.json")
+    s.set_defaults(func=cmd_scan)
+
+    r = sub.add_parser("render", help="Markdown outline -> interactive mind map HTML")
+    r.add_argument("input")
+    r.add_argument("-o", "--output")
+    r.add_argument("-t", "--title")
+    r.add_argument("--lang", default="en")
+    r.set_defaults(func=cmd_render)
+
+    a = sub.add_parser("archmap", help="architecture spec JSON -> interactive architecture map HTML")
+    a.add_argument("spec")
+    a.add_argument("-o", "--output", required=True)
+    a.add_argument("-t", "--title")
+    a.set_defaults(func=cmd_archmap)
+
+    m = sub.add_parser("merge", help="combine Markdown outline + architecture spec (+ optional flow) into one unified HTML")
+    m.add_argument("input", help="Markdown outline file")
+    m.add_argument("spec", help="architecture spec JSON file")
+    m.add_argument("--flow", help="optional Python source file to include as the 3rd Flow Map tab")
+    m.add_argument("-o", "--output", required=True)
+    m.add_argument("-t", "--title")
+    m.add_argument("--lang", default="en")
+    m.set_defaults(func=cmd_merge)
+
+    f = sub.add_parser("flow", help="Python file -> Visustin-style control-flow flowchart + static bug flags")
+    f.add_argument("file", help="Python source file")
+    f.add_argument("function", nargs="?", help="optional function or Class.method name")
+    f.add_argument("-o", "--output", help="output HTML file (default: <file>_flow.html)")
+    f.add_argument("--json", action="store_true", help="print CFG + findings as JSON instead of HTML")
+    f.add_argument("-t", "--title")
+    f.add_argument("--lang", default="en")
+    f.set_defaults(func=cmd_flow)
+
+    q = sub.add_parser("query", help="query callers, dependencies, or file info from a code graph")
+    q.add_argument("kind", choices=["callers", "deps", "file"])
+    q.add_argument("target", help="symbol name or file path")
+    q.add_argument("-g", "--graph", help="path to code_graph.json (default: <project>/mindmap-out/code_graph.json or live scan)")
+    q.add_argument("-p", "--project", default=".", help="project directory for live scan (default: .)")
+    q.add_argument("-c", "--config", help="path to mindmap.config.json")
+    q.add_argument("--limit", type=int, default=40, help="max caller entries to show (default: 40)")
+    q.set_defaults(func=cmd_query)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    _utf8_console()
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # Shorthand: `mindmap path/to/project` == `mindmap build path/to/project`
+    if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
+        argv.insert(0, "build")
+    try:
+        args = make_parser().parse_args(argv)
+        return args.func(args)
+    except (ConfigError, FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>__TITLE__ — MindMap Design</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #090d16;
+      --bar: #0f172a;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pill-bg: #1e293b;
+    }
+    html.light {
+      --bg: #f8fafc;
+      --bar: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --pill-bg: #e2e8f0;
+    }
+    body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    .studio-bar {
+      height: 46px;
+      flex-shrink: 0;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      z-index: 10;
+    }
+    .studio-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .view-tabs {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 4px;
+    }
+    .view-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .view-tab:hover { color: var(--text); }
+    .view-tab.active {
+      background: var(--accent);
+      color: #090d16;
+    }
+    .studio-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .studio-theme-btn {
+      background: var(--pill-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .studio-hint {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .studio-hint kbd {
+      background: var(--pill-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 10px;
+      color: var(--text);
+    }
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+    }
+    .stage iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: var(--bg);
+    }
+    .stage iframe.is-active {
+      visibility: visible;
+      pointer-events: auto;
+      z-index: 2;
+    }
+    .stage iframe.is-hidden {
+      visibility: hidden;
+      pointer-events: none;
+      z-index: 1;
+    }
+    @media (max-width: 780px) {
+      .studio-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="studio-bar">
+    <div class="studio-title">__TITLE__</div>
+    <div class="view-tabs" role="tablist">
+      <button class="view-tab active" id="tabMindmap" role="tab" aria-selected="true" data-i18n="mindmap">🧠 Mind Map</button>
+      <button class="view-tab" id="tabArchmap" role="tab" aria-selected="false" data-i18n="archmap">🏗️ Architecture Map</button>
+      <button class="view-tab" id="tabFlow" role="tab" aria-selected="false" data-i18n="flowmap">🔀 Flow Map</button>
+    </div>
+    <div class="studio-right">
+      <button class="studio-theme-btn" id="btnStudioTheme" data-i18n-title="theme_t" title="Toggle theme">🌓</button>
+      <div class="studio-hint"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <span data-i18n="switch_hint">switch view</span></div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <iframe id="frameMindmap" class="is-active" title="Mind Map"></iframe>
+    <iframe id="frameArchmap" class="is-hidden" title="Architecture Map"></iframe>
+    <iframe id="frameFlow" class="is-hidden" title="Flow Map"></iframe>
+  </main>
+
+  <script>
+    const I18N = {
+      en: { mindmap: "🧠 Mind Map", archmap: "🏗️ Architecture Map", flowmap: "🔀 Flow Map", switch_hint: "switch view", theme_t: "Toggle theme" },
+      tr: { mindmap: "🧠 Zihin Haritası", archmap: "🏗️ Mimari Harita", flowmap: "🔀 Kod Akışı", switch_hint: "görünüm", theme_t: "Tema değiştir" }
+    };
+    const L = I18N["__LANG__"] || I18N.en;
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n];
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach(el => {
+      if (L[el.dataset.i18nTitle]) el.title = L[el.dataset.i18nTitle];
+    });
+
+    const MINDMAP_HTML = __MINDMAP_HTML_JSON__;
+    const ARCHMAP_HTML = __ARCHMAP_HTML_JSON__;
+    const FLOW_HTML = __FLOW_HTML_JSON__;
+
+    const frameMindmap = document.getElementById("frameMindmap");
+    const frameArchmap = document.getElementById("frameArchmap");
+    const frameFlow = document.getElementById("frameFlow");
+    const tabMindmap = document.getElementById("tabMindmap");
+    const tabArchmap = document.getElementById("tabArchmap");
+    const tabFlow = document.getElementById("tabFlow");
+
+    frameMindmap.srcdoc = MINDMAP_HTML;
+    frameArchmap.srcdoc = ARCHMAP_HTML;
+    if (FLOW_HTML) {
+      frameFlow.srcdoc = FLOW_HTML;
+    } else {
+      tabFlow.style.display = "none";
+      frameFlow.style.display = "none";
+    }
+
+    function showView(which) {
+      if (which === "flow" && !FLOW_HTML) return;
+      const views = [
+        ["mindmap", frameMindmap, tabMindmap],
+        ["archmap", frameArchmap, tabArchmap],
+        ["flow", frameFlow, tabFlow],
+      ];
+      views.forEach(([key, frame, tab]) => {
+        const active = key === which;
+        frame.className = active ? "is-active" : "is-hidden";
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+    }
+
+    tabMindmap.addEventListener("click", () => showView("mindmap"));
+    tabArchmap.addEventListener("click", () => showView("archmap"));
+    tabFlow.addEventListener("click", () => showView("flow"));
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.key === "1") showView("mindmap");
+      if (e.key === "2") showView("archmap");
+      if (e.key === "3" && FLOW_HTML) showView("flow");
+    });
+
+    let currentTheme = "dark";
+    document.getElementById("btnStudioTheme").addEventListener("click", () => {
+      currentTheme = currentTheme === "dark" ? "light" : "dark";
+      document.documentElement.classList.toggle("light", currentTheme === "light");
+      [frameMindmap, frameArchmap, frameFlow].forEach(fr => {
+        if (fr.contentWindow) fr.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
+      });
+    });
+
+    window.addEventListener("message", (e) => {
+      const msg = e.data;
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "studio:drill" && msg.target === "flow" && FLOW_HTML) {
+        showView("flow");
+        if (frameFlow.contentWindow && msg.query) {
+          frameFlow.contentWindow.postMessage({ type: "studio:open-flow", query: msg.query }, "*");
+        }
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>__TITLE__</title>
+  
+  
+  <style>
+    /* ==========================================================================
+       MindMap Design - Architecture Map design system
+       Density: 4/10 | Zero Muddy Shadows | 1px Crisp Borders | Editorial Layout
+       ========================================================================== */
+    :root {
+      --bg: #090D16;
+      --bg-surface: #0F172A;
+      --bg-surface-elevated: #1E293B;
+      --border: #334155;
+      --border-subtle: #1E293B;
+      --text: #F8FAFC;
+      --text-muted: #94A3B8;
+      --text-dim: #64748B;
+      
+      --accent-blue: #38BDF8;
+      --accent-purple: #A855F7;
+      --accent-green: #34D399;
+      --accent-amber: #FBBF24;
+      --accent-pink: #F472B6;
+      
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Fira Code', Consolas, Menlo, monospace;
+      
+      --sidebar-width: 420px;
+      --header-height: 64px;
+      --scenario-bar-height: 56px;
+    }
+    
+    [data-theme="light"] {
+      --bg: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-surface-elevated: #F1F5F9;
+      --border: #CBD5E1;
+      --border-subtle: #E2E8F0;
+      --text: #0F172A;
+      --text-muted: #475569;
+      --text-dim: #94A3B8;
+      
+      --accent-blue: #0284C7;
+      --accent-purple: #7E22CE;
+      --accent-green: #059669;
+      --accent-amber: #D97706;
+      --accent-pink: #DB2777;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+
+    /* --- TOP HEADER --- */
+    .app-header {
+      height: var(--header-height);
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 40;
+      position: relative;
+    }
+
+    .header-branding {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .app-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.2px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .app-version {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      background: var(--bg-surface-elevated);
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px 7px 32px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: var(--text);
+      width: 240px;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+    .search-input:focus {
+      border-color: var(--accent-blue);
+      width: 280px;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      width: 14px;
+      height: 14px;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-elevated);
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .btn:hover {
+      background: var(--border);
+      border-color: var(--text-muted);
+    }
+    .btn-primary {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+    .btn-primary:hover {
+      background: var(--accent-blue);
+      color: #000;
+    }
+
+    /* --- SCENARIO BAR (Guided Story Walkthroughs) --- */
+    .scenario-bar {
+      height: var(--scenario-bar-height);
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 30;
+      position: relative;
+    }
+
+    .scenario-selector {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scenario-tab {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+    .scenario-tab:hover {
+      color: var(--text);
+      background: var(--bg-surface-elevated);
+    }
+    .scenario-tab.active {
+      background: var(--bg-surface-elevated);
+      border-color: var(--border);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .scenario-indicator {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .stepper-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--bg);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    /* --- MAIN VIEWPORT CANVAS --- */
+    .canvas-container {
+      position: absolute;
+      top: calc(var(--header-height) + var(--scenario-bar-height));
+      left: 0;
+      right: 0;
+      bottom: 0;
+      overflow: hidden;
+      cursor: grab;
+      background-image: 
+        radial-gradient(circle at 1px 1px, var(--border-subtle) 1px, transparent 0);
+      background-size: 24px 24px;
+    }
+    .canvas-container.panning {
+      cursor: grabbing;
+    }
+
+    #mapSvg {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+    }
+
+    /* --- SVG ARCHITECTURAL ZONES --- */
+    .zone-rect {
+      fill: var(--zone-bg);
+      stroke: var(--zone-border);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 4;
+      rx: 12px;
+      transition: all 0.3s ease;
+    }
+
+    .zone-header-text {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      fill: var(--zone-color);
+    }
+
+    .zone-subtitle-text {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 400;
+      fill: var(--text-dim);
+    }
+
+    /* --- SVG NODES (Boxes) --- */
+    .node-group {
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .node-group:hover .node-card {
+      stroke-width: 2px;
+      stroke: var(--text-muted);
+      filter: brightness(1.1);
+    }
+    .node-group.selected .node-card {
+      stroke-width: 2.5px;
+      stroke: var(--accent-blue);
+      fill: var(--bg-surface-elevated);
+    }
+    .node-group.active-scenario .node-card {
+      stroke: var(--scenario-color, var(--accent-blue));
+      stroke-width: 2px;
+      filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.25));
+    }
+    .node-group.dimmed {
+      opacity: 0.25;
+      filter: grayscale(0.8);
+    }
+
+    .node-card {
+      fill: var(--bg-surface);
+      stroke: var(--border);
+      stroke-width: 1.5;
+      rx: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .node-title {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      fill: var(--text);
+    }
+
+    .node-meta {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      fill: var(--text-dim);
+    }
+
+    .node-tag {
+      font-family: var(--font-sans);
+      font-size: 9.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    /* --- CONNECTORS (Edges & Sockets) --- */
+    .edge-line {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: all 0.25s ease;
+    }
+    .edge-line.active-flow {
+      stroke: var(--scenario-color, var(--accent-blue));
+      stroke-width: 2.5;
+      stroke-dasharray: 6 4;
+      animation: dashFlow 1s linear infinite;
+    }
+    .edge-line.dimmed {
+      opacity: 0.15;
+    }
+
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -20;
+      }
+    }
+
+    .edge-particle {
+      fill: var(--scenario-color, var(--accent-blue));
+      filter: drop-shadow(0 0 4px var(--scenario-color, var(--accent-blue)));
+    }
+
+    /* --- SLIDE-OVER CODE & CITATIONS DRAWER (NotebookLM Style) --- */
+    .drawer-overlay {
+      position: absolute;
+      top: calc(var(--header-height) + var(--scenario-bar-height));
+      right: 0;
+      bottom: 0;
+      width: var(--sidebar-width);
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: -10px 0 30px rgba(0, 0, 0, 0.4);
+    }
+    .drawer-overlay.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      background: var(--bg);
+    }
+
+    .drawer-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .drawer-type {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-blue);
+      margin-top: 4px;
+    }
+
+    .drawer-close {
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+    }
+    .drawer-close:hover {
+      color: var(--text);
+      background: var(--bg-surface-elevated);
+    }
+
+    .drawer-content {
+      padding: 20px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .drawer-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .file-citation-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .file-citation-card:hover {
+      border-color: var(--accent-blue);
+    }
+    .drawer-ai-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-blue);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .drawer-ai-btn:hover {
+      background: var(--accent-blue);
+      color: #090D16;
+    }
+
+    .code-method-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .code-method-item {
+      background: var(--bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      border-left: 3px solid var(--accent-purple);
+    }
+
+    .rule-bullet-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rule-bullet-item {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      padding-left: 14px;
+      position: relative;
+    }
+    .rule-bullet-item::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--accent-amber);
+      font-weight: bold;
+    }
+
+    .connected-nodes-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .connected-pill {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      padding: 4px 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .connected-pill:hover {
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+      background: var(--bg-surface-elevated);
+    }
+
+    /* --- SCENARIO STEP INFO OVERLAY (Bottom Floating) --- */
+    .scenario-floating-card {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      max-width: 480px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--scenario-color, var(--accent-blue));
+      border-radius: 8px;
+      padding: 16px 20px;
+      z-index: 45;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      display: none;
+    }
+    .scenario-floating-card.active {
+      display: block;
+      animation: fadeInUp 0.2s ease;
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .floating-step-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .floating-step-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* --- CANVAS CONTROLS (Bottom Right) --- */
+    .canvas-hud-controls {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+      z-index: 40;
+    }
+
+    .hud-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .hud-btn:hover {
+      background: var(--bg-surface-elevated);
+      color: var(--text);
+    }
+  </style>
+</head>
+<body data-theme="dark">
+
+  <!-- TOP HEADER -->
+  <header class="app-header">
+    <div class="header-branding">
+      <div class="brand-badge">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M3 12h4m10 0h4M12 3v4m0 10v4"></path>
+        </svg>
+        <span data-i18n="brand">ARCH-MAP</span>
+      </div>
+      <div class="app-title">
+        __SYSTEM_NAME__
+        <span class="app-version">__VERSION__</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="searchInput" class="search-input" data-i18n-placeholder="search" placeholder="Search (Ctrl+K)...">
+      </div>
+
+      <button id="btnThemeToggle" class="btn" data-i18n-title="theme" title="Toggle theme">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="1" x2="12" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line>
+          <line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+      </button>
+
+      <button id="btnResetView" class="btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+        <span data-i18n="reset">Reset view</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- SCENARIO WALKTHROUGH BAR -->
+  <div class="scenario-bar">
+    <div class="scenario-selector" id="scenarioList">
+      <!-- Injected dynamically via JS -->
+    </div>
+
+    <div class="stepper-controls" id="stepperControls" style="display: none;">
+      <span class="step-badge" id="stepCounter">1 / 1</span>
+      <button id="btnPrevStep" class="btn" data-i18n="prev">Previous</button>
+      <button id="btnNextStep" class="btn btn-primary" data-i18n="next">Next step</button>
+      <button id="btnPlayScenario" class="btn">▶ Play</button>
+      <button id="btnCloseScenario" class="btn" data-i18n="close">✕ Close</button>
+    </div>
+  </div>
+
+  <!-- VIEWPORT SVG CANVAS -->
+  <div class="canvas-container" id="canvasContainer">
+    <svg id="mapSvg">
+      <defs>
+        <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="var(--border)" />
+        </marker>
+        <marker id="arrowhead-active" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="var(--scenario-color, #38BDF8)" />
+        </marker>
+      </defs>
+      <g id="viewportGroup">
+        <g id="zonesLayer"></g>
+        <g id="edgesLayer"></g>
+        <g id="nodesLayer"></g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- FLOATING SCENARIO CARD -->
+  <div class="scenario-floating-card" id="scenarioFloatingCard">
+    <div class="floating-step-title" id="floatingStepTitle"></div>
+    <div class="floating-step-desc" id="floatingStepDesc"></div>
+  </div>
+
+  <!-- SLIDE-OVER CODE DRAWER (NotebookLM Style) -->
+  <aside class="drawer-overlay" id="codeDrawer">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-title" id="drawerTitle"></div>
+        <div class="drawer-type" id="drawerType"></div>
+      </div>
+      <button class="drawer-close" id="btnCloseDrawer">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-content">
+      <button class="drawer-ai-btn" id="btnCopyArchContext" data-i18n="copy_ai">📋 Copy AI Context</button>
+      <button class="drawer-ai-btn" id="btnArchOpenFlow" data-i18n="open_flow" style="display:none;">🔀 Inspect in Flow Map</button>
+
+      <div class="drawer-section">
+        <div class="section-label" data-i18n="lbl_source">Kaynak Kod Konumu (Source Truth)</div>
+        <div class="file-citation-card" id="drawerFileCard" data-i18n-title="copy_path_hint" title="Click to copy path">
+          <span id="drawerFilePath"></span>
+          <span id="drawerLoc" style="color: var(--text-dim);"></span>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label" data-i18n="lbl_summary">Mimari Sorumluluk</div>
+        <p id="drawerSummary" style="font-size: 13px; color: var(--text-muted); line-height: 1.5;"></p>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label" data-i18n="lbl_methods">Kritik Fonksiyon ve Sinyaller</div>
+        <ul class="code-method-list" id="drawerMethods"></ul>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label" data-i18n="lbl_rules">İş Kuralları ve Güvenlik Standartları</div>
+        <ul class="rule-bullet-list" id="drawerRules"></ul>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label" data-i18n="lbl_links">Bağlantılı Mimari Bileşenler</div>
+        <div class="connected-nodes-pills" id="drawerConnectedPills"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CANVAS HUD CONTROLS -->
+  <div class="canvas-hud-controls">
+    <button class="hud-btn" id="btnZoomIn">+</button>
+    <button class="hud-btn" id="btnZoomReset">100%</button>
+    <button class="hud-btn" id="btnZoomOut">-</button>
+  </div>
+
+  <!-- EMBEDDED ARCHITECTURE DATA -->
+  <script>
+    const ARCH_DATA = __ARCH_DATA_JSON__;
+  </script>
+
+  <!-- INTERACTIVE APPLICATION SCRIPT -->
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      // --- STATE ---
+      let zoom = 1.0;
+      let panX = 40;
+      let panY = 40;
+      let isDragging = false;
+      let startX, startY;
+      let selectedNodeId = null;
+      let activeScenario = null;
+      let currentStepIndex = 0;
+      let playInterval = null;
+
+      // ---- i18n -----------------------------------------------------------
+      const I18N = {
+        en: { brand: "ARCH-MAP", search: "Search nodes, files, rules (Ctrl+K)...", theme: "Toggle dark / light theme",
+              reset: "Reset view", prev: "Previous", next: "Next step", play: "▶ Play", pause: "⏸ Pause", close: "✕ Close",
+              step: "Step", line: "Line", copy_ai: "📋 Copy AI Context", open_flow: "🔀 Inspect in Flow Map", copied: "✓ Copied!", copy_path_hint: "Click to copy file path",
+              lbl_source: "Source location (ground truth)", lbl_summary: "Responsibility", lbl_methods: "Key functions & signals",
+              lbl_rules: "Rules & conventions", lbl_links: "Connected components" },
+        tr: { brand: "MİMARİ HARİTA", search: "Düğüm, dosya veya kural ara (Ctrl+K)...", theme: "Koyu/Açık tema değiştir",
+              reset: "Merkeze hizala", prev: "Önceki", next: "Sonraki adım", play: "▶ Oynat", pause: "⏸ Duraklat", close: "✕ Kapat",
+              step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
+              lbl_source: "Kaynak kod konumu (gerçek kaynak)", lbl_summary: "Mimari sorumluluk", lbl_methods: "Kritik fonksiyon ve sinyaller",
+              lbl_rules: "İş kuralları ve standartlar", lbl_links: "Bağlantılı bileşenler" }
+      };
+      const L = Object.assign({}, I18N[ARCH_DATA.lang] || I18N.en, ARCH_DATA.labels || {});
+      document.querySelectorAll("[data-i18n]").forEach(el => { if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n]; });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = L[el.dataset.i18nPlaceholder]; });
+      document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = L[el.dataset.i18nTitle]; });
+      document.getElementById("btnPlayScenario").textContent = L.play;
+
+      // ---- Auto layout ----------------------------------------------------
+      // Zones are stacked top-to-bottom; nodes flow left-to-right inside a zone.
+      // A node may pin itself with numeric "x"/"y" in the spec.
+      const NODE_W = 230, NODE_H = 80, GAP_X = 36, GAP_Y = 28, ZONE_PAD_X = 40, ZONE_HEAD = 64, ZONE_PAD_B = 28, ZONE_GAP = 36;
+      const COLS = Math.max(1, (ARCH_DATA.layout && ARCH_DATA.layout.columns) || 7);
+      const nodePositions = {};
+      const zoneBounds = [];
+      const zoneColor = {};
+      (function computeLayout() {
+        const maxCols = Math.min(COLS, Math.max(1, ...ARCH_DATA.zones.map(z => ARCH_DATA.nodes.filter(n => n.zone_id === z.id).length)));
+        const zoneWidth = ZONE_PAD_X * 2 + maxCols * NODE_W + (maxCols - 1) * GAP_X;
+        let y = 40;
+        ARCH_DATA.zones.forEach(z => {
+          zoneColor[z.id] = z.color || "#38BDF8";
+          const members = ARCH_DATA.nodes.filter(n => n.zone_id === z.id);
+          const rows = Math.max(1, Math.ceil(members.length / maxCols));
+          const height = ZONE_HEAD + rows * NODE_H + (rows - 1) * GAP_Y + ZONE_PAD_B;
+          members.forEach((n, i) => {
+            const col = i % maxCols, row = Math.floor(i / maxCols);
+            const autoX = 40 + ZONE_PAD_X + col * (NODE_W + GAP_X);
+            const autoY = y + ZONE_HEAD + row * (NODE_H + GAP_Y);
+            nodePositions[n.id] = {
+              x: Number.isFinite(n.x) ? n.x : autoX,
+              y: Number.isFinite(n.y) ? n.y : autoY,
+              width: NODE_W, height: NODE_H
+            };
+          });
+          zoneBounds.push({ id: z.id, x: 40, y: y, width: zoneWidth, height: height,
+                            color: z.color || "#38BDF8", title: z.name || z.id, sub: z.subtitle || "" });
+          y += height + ZONE_GAP;
+        });
+      })();
+
+      // DOM Elements
+      const container = document.getElementById("canvasContainer");
+      const viewportGroup = document.getElementById("viewportGroup");
+      const zonesLayer = document.getElementById("zonesLayer");
+      const edgesLayer = document.getElementById("edgesLayer");
+      const nodesLayer = document.getElementById("nodesLayer");
+      const drawer = document.getElementById("codeDrawer");
+      const scenarioList = document.getElementById("scenarioList");
+      const stepperControls = document.getElementById("stepperControls");
+      const stepCounter = document.getElementById("stepCounter");
+      const scenarioFloatingCard = document.getElementById("scenarioFloatingCard");
+      const floatingStepTitle = document.getElementById("floatingStepTitle");
+      const floatingStepDesc = document.getElementById("floatingStepDesc");
+
+      // --- RENDER ZONES ---
+      zoneBounds.forEach(z => {
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("class", "zone-rect");
+        rect.setAttribute("x", z.x);
+        rect.setAttribute("y", z.y);
+        rect.setAttribute("width", z.width);
+        rect.setAttribute("height", z.height);
+        rect.style.setProperty("--zone-bg", `rgba(${hexToRgb(z.color)}, 0.03)`);
+        rect.style.setProperty("--zone-border", `rgba(${hexToRgb(z.color)}, 0.35)`);
+
+        const titleText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        titleText.setAttribute("class", "zone-header-text");
+        titleText.setAttribute("x", z.x + 20);
+        titleText.setAttribute("y", z.y + 30);
+        titleText.style.setProperty("--zone-color", z.color);
+        titleText.textContent = z.title;
+
+        const subText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        subText.setAttribute("class", "zone-subtitle-text");
+        subText.setAttribute("x", z.x + 20);
+        subText.setAttribute("y", z.y + 46);
+        subText.textContent = z.sub;
+
+        g.appendChild(rect);
+        g.appendChild(titleText);
+        g.appendChild(subText);
+        zonesLayer.appendChild(g);
+      });
+
+      // --- RENDER EDGES ---
+      (ARCH_DATA.edges = ARCH_DATA.edges || []).forEach((edge, index) => {
+        const fromPos = nodePositions[edge.from];
+        const toPos = nodePositions[edge.to];
+        if (!fromPos || !toPos) return;
+
+        // Smart edge routing
+        const x1 = fromPos.x + fromPos.width / 2;
+        const y1 = fromPos.y + fromPos.height;
+        const x2 = toPos.x + toPos.width / 2;
+        const y2 = toPos.y;
+
+        // Path generator
+        let pathD = "";
+        if (Math.abs(fromPos.y - toPos.y) < 40) {
+          // Same row horizontal connection
+          const startX = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
+          const endX = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
+          const midY = fromPos.y + fromPos.height / 2;
+          pathD = `M ${startX} ${midY} L ${endX} ${midY}`;
+        } else if (y1 < y2) {
+          // Top down with gentle S-curve
+          const midY = y1 + (y2 - y1) / 2;
+          pathD = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+        } else {
+          // Bottom up reverse curve
+          const midY = y2 + (y1 - y2) / 2;
+          pathD = `M ${x1} ${fromPos.y} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${toPos.y + toPos.height}`;
+        }
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("class", "edge-line");
+        path.setAttribute("d", pathD);
+        path.setAttribute("id", `edge_${edge.from}_${edge.to}`);
+        path.setAttribute("data-from", edge.from);
+        path.setAttribute("data-to", edge.to);
+        path.setAttribute("marker-end", "url(#arrowhead)");
+
+        edgesLayer.appendChild(path);
+      });
+
+      // --- RENDER NODES ---
+      ARCH_DATA.nodes.forEach(node => {
+        const pos = nodePositions[node.id];
+        if (!pos) return;
+
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.setAttribute("class", "node-group");
+        g.setAttribute("id", `node_${node.id}`);
+        g.setAttribute("transform", `translate(${pos.x}, ${pos.y})`);
+
+        // Node card rectangle
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("class", "node-card");
+        rect.setAttribute("width", pos.width);
+        rect.setAttribute("height", pos.height);
+
+        // Node tag (Type)
+        const tag = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        tag.setAttribute("class", "node-tag");
+        tag.setAttribute("x", 14);
+        tag.setAttribute("y", 22);
+        tag.setAttribute("fill", node.color || zoneColor[node.zone_id] || "#94A3B8");
+        tag.textContent = node.type;
+
+        // Node Title
+        const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        title.setAttribute("class", "node-title");
+        title.setAttribute("x", 14);
+        title.setAttribute("y", 44);
+        title.textContent = node.title;
+
+        // Node File
+        const meta = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        meta.setAttribute("class", "node-meta");
+        meta.setAttribute("x", 14);
+        meta.setAttribute("y", 64);
+        meta.textContent = (node.file || "").split("/").slice(-2).join("/");
+
+        g.appendChild(rect);
+        g.appendChild(tag);
+        g.appendChild(title);
+        g.appendChild(meta);
+
+        // Click handler to open code drawer
+        g.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectNode(node.id);
+        });
+
+        nodesLayer.appendChild(g);
+      });
+
+      // --- SCENARIO BUTTONS IN HEADER ---
+      (ARCH_DATA.scenarios || []).forEach((sc, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "scenario-tab";
+        const dot = document.createElement("span");
+        dot.className = "scenario-indicator";
+        dot.style.background = sc.color || "#38BDF8";
+        btn.appendChild(dot);
+        btn.appendChild(document.createTextNode(" " + (sc.badge || sc.name)));
+        btn.title = sc.description;
+        btn.addEventListener("click", () => activateScenario(sc.id));
+        scenarioList.appendChild(btn);
+      });
+
+      // --- NODE SELECTION & CODE DRAWER ---
+      function selectNode(nodeId) {
+        selectedNodeId = nodeId;
+        const node = ARCH_DATA.nodes.find(n => n.id === nodeId);
+        if (!node) return;
+
+        // UI highlights
+        document.querySelectorAll(".node-group").forEach(el => {
+          el.classList.toggle("selected", el.id === `node_${nodeId}`);
+        });
+
+        // Populate Drawer
+        const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
+        if (btnArchOpenFlow) {
+          btnArchOpenFlow.style.display = (window.parent !== window && node.file) ? "block" : "none";
+        }
+        document.getElementById("drawerTitle").textContent = node.title;
+        document.getElementById("drawerType").textContent = node.type;
+        document.getElementById("drawerFilePath").textContent = node.file || "";
+        document.getElementById("drawerLoc").textContent = node.loc || "";
+        document.getElementById("drawerSummary").textContent = node.summary || "";
+
+        // Populate Methods
+        const methodsList = document.getElementById("drawerMethods");
+        methodsList.innerHTML = "";
+        (node.methods || []).forEach(m => {
+          const li = document.createElement("li");
+          li.className = "code-method-item";
+          li.textContent = m;
+          methodsList.appendChild(li);
+        });
+
+        // Populate Rules
+        const rulesList = document.getElementById("drawerRules");
+        rulesList.innerHTML = "";
+        (node.rules || []).forEach(r => {
+          const li = document.createElement("li");
+          li.className = "rule-bullet-item";
+          li.textContent = r;
+          rulesList.appendChild(li);
+        });
+
+        // Populate Connected Pills
+        const pillsContainer = document.getElementById("drawerConnectedPills");
+        pillsContainer.innerHTML = "";
+        const connectedEdges = ARCH_DATA.edges.filter(e => e.from === nodeId || e.to === nodeId);
+        connectedEdges.forEach(e => {
+          const targetId = e.from === nodeId ? e.to : e.from;
+          const targetNode = ARCH_DATA.nodes.find(n => n.id === targetId);
+          if (targetNode) {
+            const pill = document.createElement("span");
+            pill.className = "connected-pill";
+            pill.textContent = (e.from === nodeId ? "➔ " : "⬅ ") + targetNode.title;
+            pill.addEventListener("click", () => {
+              selectNode(targetId);
+              centerOnNode(targetId);
+            });
+            pillsContainer.appendChild(pill);
+          }
+        });
+
+        drawer.classList.add("open");
+      }
+
+      // --- SCENARIO STEP ENGINE ---
+      function activateScenario(scId) {
+        activeScenario = (ARCH_DATA.scenarios || []).find(s => s.id === scId);
+        if (!activeScenario) return;
+
+        currentStepIndex = 0;
+        stepperControls.style.display = "flex";
+        scenarioFloatingCard.classList.add("active");
+        scenarioFloatingCard.style.setProperty("--scenario-color", activeScenario.color);
+
+        // Highlight scenario button
+        document.querySelectorAll(".scenario-tab").forEach(tab => {
+          tab.classList.toggle("active", tab.textContent.includes(activeScenario.badge || activeScenario.name));
+        });
+
+        renderCurrentStep();
+      }
+
+      function renderCurrentStep() {
+        if (!activeScenario) return;
+        const step = activeScenario.steps[currentStepIndex];
+        if (!step) return;
+
+        stepCounter.textContent = `${L.step} ${currentStepIndex + 1} / ${activeScenario.steps.length}`;
+        floatingStepTitle.textContent = "";
+        const num = document.createElement("span");
+        num.style.color = activeScenario.color || "#38BDF8";
+        num.textContent = "#" + step.step;
+        floatingStepTitle.appendChild(num);
+        floatingStepTitle.appendChild(document.createTextNode(" " + step.title));
+        floatingStepDesc.textContent = step.text;
+
+        // Reset highlights
+        document.querySelectorAll(".node-group").forEach(el => {
+          el.classList.remove("active-scenario", "dimmed");
+        });
+        document.querySelectorAll(".edge-line").forEach(el => {
+          el.classList.remove("active-flow", "dimmed");
+          el.setAttribute("marker-end", "url(#arrowhead)");
+        });
+
+        // Dim all non-scenario nodes
+        document.querySelectorAll(".node-group").forEach(el => {
+          const nid = el.id.replace("node_", "");
+          if (step.active_nodes.includes(nid)) {
+            el.classList.add("active-scenario");
+            el.style.setProperty("--scenario-color", activeScenario.color);
+          } else {
+            el.classList.add("dimmed");
+          }
+        });
+
+        // Highlight active edges
+        step.active_edges.forEach(edgeKey => {
+          const [f, t] = edgeKey.split("->");
+          const edgeEl = document.getElementById(`edge_${f}_${t}`);
+          if (edgeEl) {
+            edgeEl.classList.add("active-flow");
+            edgeEl.style.setProperty("--scenario-color", activeScenario.color);
+            edgeEl.setAttribute("marker-end", "url(#arrowhead-active)");
+          }
+        });
+
+        // Center on primary node of this step
+        if (step.active_nodes.length > 0) {
+          centerOnNode(step.active_nodes[0]);
+        }
+      }
+
+      function nextStep() {
+        if (!activeScenario) return;
+        if (currentStepIndex < activeScenario.steps.length - 1) {
+          currentStepIndex++;
+          renderCurrentStep();
+        } else {
+          stopPlayback();
+        }
+      }
+
+      function prevStep() {
+        if (!activeScenario) return;
+        if (currentStepIndex > 0) {
+          currentStepIndex--;
+          renderCurrentStep();
+        }
+      }
+
+      function playScenario() {
+        if (playInterval) {
+          stopPlayback();
+          return;
+        }
+        document.getElementById("btnPlayScenario").textContent = L.pause;
+        playInterval = setInterval(() => {
+          if (currentStepIndex < activeScenario.steps.length - 1) {
+            nextStep();
+          } else {
+            stopPlayback();
+          }
+        }, 3500);
+      }
+
+      function stopPlayback() {
+        if (playInterval) {
+          clearInterval(playInterval);
+          playInterval = null;
+        }
+        document.getElementById("btnPlayScenario").textContent = L.play;
+      }
+
+      function closeScenario() {
+        stopPlayback();
+        activeScenario = null;
+        stepperControls.style.display = "none";
+        scenarioFloatingCard.classList.remove("active");
+        document.querySelectorAll(".scenario-tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".node-group").forEach(el => el.classList.remove("active-scenario", "dimmed"));
+        document.querySelectorAll(".edge-line").forEach(el => {
+          el.classList.remove("active-flow", "dimmed");
+          el.setAttribute("marker-end", "url(#arrowhead)");
+        });
+      }
+
+      // --- PAN & ZOOM CAMERA ---
+      function updateTransform() {
+        viewportGroup.setAttribute("transform", `translate(${panX}, ${panY}) scale(${zoom})`);
+      }
+
+      function centerOnNode(nodeId) {
+        const pos = nodePositions[nodeId];
+        if (!pos) return;
+        const rect = container.getBoundingClientRect();
+        panX = (rect.width / 2) - ((pos.x + pos.width / 2) * zoom);
+        panY = (rect.height / 2) - ((pos.y + pos.height / 2) * zoom);
+        updateTransform();
+      }
+
+      function resetView() {
+        zoom = 0.82;
+        panX = 30;
+        panY = 20;
+        updateTransform();
+      }
+
+      container.addEventListener("mousedown", (e) => {
+        if (e.target.closest(".node-group")) return;
+        isDragging = true;
+        startX = e.clientX - panX;
+        startY = e.clientY - panY;
+        container.classList.add("panning");
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        panX = e.clientX - startX;
+        panY = e.clientY - startY;
+        updateTransform();
+      });
+
+      window.addEventListener("mouseup", () => {
+        isDragging = false;
+        container.classList.remove("panning");
+      });
+
+      container.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.08 : 0.92;
+        const newZoom = Math.min(Math.max(zoom * factor, 0.3), 2.5);
+        
+        // Zoom towards mouse
+        const mouseX = e.clientX - container.offsetLeft;
+        const mouseY = e.clientY - container.offsetTop;
+        panX = mouseX - (mouseX - panX) * (newZoom / zoom);
+        panY = mouseY - (mouseY - panY) * (newZoom / zoom);
+        zoom = newZoom;
+        updateTransform();
+      }, { passive: false });
+
+      // --- SEARCH ENGINE ---
+      const searchInput = document.getElementById("searchInput");
+      searchInput.addEventListener("input", (e) => {
+        const query = e.target.value.toLowerCase().trim();
+        if (!query) {
+          document.querySelectorAll(".node-group").forEach(el => el.classList.remove("dimmed"));
+          return;
+        }
+
+        ARCH_DATA.nodes.forEach(node => {
+          const matches = (node.title || "").toLowerCase().includes(query) ||
+                          (node.file || "").toLowerCase().includes(query) ||
+                          (node.summary && node.summary.toLowerCase().includes(query)) ||
+                          (node.methods && node.methods.some(m => m.toLowerCase().includes(query)));
+          const el = document.getElementById(`node_${node.id}`);
+          if (el) {
+            el.classList.toggle("dimmed", !matches);
+          }
+        });
+      });
+
+      // Keyboard shortcut Ctrl+K
+      window.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+          e.preventDefault();
+          searchInput.focus();
+        }
+      });
+
+      function copyClipboard(text, onDone) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(onDone).catch(() => {
+            fallbackCopy(text);
+            onDone();
+          });
+        } else {
+          fallbackCopy(text);
+          onDone();
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function buildArchAiContext(node) {
+        const lines = [`## ${node.title} (${node.type || ""})`];
+        if (node.file) lines.push(`File: ${node.file}${node.loc ? ":" + node.loc : ""}`);
+        if (node.summary) lines.push(`Summary: ${node.summary}`);
+        if (node.methods && node.methods.length) {
+          lines.push("Key symbols:");
+          node.methods.forEach(m => lines.push(`- ${m}`));
+        }
+        if (node.rules && node.rules.length) {
+          lines.push("Rules:");
+          node.rules.forEach(r => lines.push(`- ${r}`));
+        }
+        const connected = ARCH_DATA.edges.filter(e => e.from === node.id || e.to === node.id);
+        if (connected.length) {
+          const names = connected.map(e => {
+            const tid = e.from === node.id ? e.to : e.from;
+            const tn = ARCH_DATA.nodes.find(n => n.id === tid);
+            return tn ? (e.from === node.id ? `-> ${tn.title}` : `<- ${tn.title}`) : null;
+          }).filter(Boolean);
+          if (names.length) lines.push("Connections: " + names.join(", "));
+        }
+        return lines.join("\n");
+      }
+
+      const btnCopyArchContext = document.getElementById("btnCopyArchContext");
+      btnCopyArchContext.addEventListener("click", () => {
+        const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+        if (!node) return;
+        copyClipboard(buildArchAiContext(node), () => {
+          btnCopyArchContext.textContent = L.copied;
+          setTimeout(() => { btnCopyArchContext.textContent = L.copy_ai; }, 1400);
+        });
+      });
+
+      const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
+      if (btnArchOpenFlow) {
+        btnArchOpenFlow.addEventListener("click", () => {
+          const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+          if (node && node.file && window.parent !== window) {
+            window.parent.postMessage({ type: "studio:drill", target: "flow", query: node.file }, "*");
+          }
+        });
+      }
+
+      window.addEventListener("message", (e) => {
+        const msg = e.data;
+        if (msg && msg.type === "studio:theme") {
+          document.body.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
+        }
+      });
+
+      const drawerFileCard = document.getElementById("drawerFileCard");
+      drawerFileCard.addEventListener("click", () => {
+        const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+        if (!node || !node.file) return;
+        const locEl = document.getElementById("drawerLoc");
+        const prevLoc = locEl.textContent;
+        const text = node.loc ? `${node.file}:${node.loc}` : node.file;
+        copyClipboard(text, () => {
+          locEl.textContent = L.copied;
+          setTimeout(() => { locEl.textContent = prevLoc; }, 1200);
+        });
+      });
+
+      // --- EVENT LISTENERS ---
+      document.getElementById("btnNextStep").addEventListener("click", nextStep);
+      document.getElementById("btnPrevStep").addEventListener("click", prevStep);
+      document.getElementById("btnPlayScenario").addEventListener("click", playScenario);
+      document.getElementById("btnCloseScenario").addEventListener("click", closeScenario);
+      document.getElementById("btnCloseDrawer").addEventListener("click", () => drawer.classList.remove("open"));
+      document.getElementById("btnResetView").addEventListener("click", resetView);
+      document.getElementById("btnZoomIn").addEventListener("click", () => { zoom *= 1.15; updateTransform(); });
+      document.getElementById("btnZoomOut").addEventListener("click", () => { zoom *= 0.85; updateTransform(); });
+      document.getElementById("btnZoomReset").addEventListener("click", resetView);
+
+      // Theme toggle
+      document.getElementById("btnThemeToggle").addEventListener("click", () => {
+        const isDark = document.body.getAttribute("data-theme") === "dark";
+        document.body.setAttribute("data-theme", isDark ? "light" : "dark");
+      });
+
+      // Helpers
+      function hexToRgb(hex) {
+        const result = /^#?([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/i.exec(hex);
+        return result ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : "56, 189, 248";
+      }
+
+      // Hide scenario bar when the spec has none
+      if (!(ARCH_DATA.scenarios || []).length) document.querySelector('.scenario-bar').style.display = 'none';
+      resetView();
+    });
+  </script>
+</body>
+</html>

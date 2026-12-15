@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mindmap-design"
+version = "2.0.0"
+description = "Turn any code base or Markdown outline into offline, interactive mind maps and architecture maps"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "MindMap Design contributors" }]
+keywords = ["mindmap", "architecture", "code-visualization", "markdown", "svg", "offline"]
+dependencies = []
+
+[project.scripts]
+mindmap = "mindmap_design.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mindmap_design*"]
+
+[tool.setuptools.package-data]
+mindmap_design = ["assets/*.html"]
