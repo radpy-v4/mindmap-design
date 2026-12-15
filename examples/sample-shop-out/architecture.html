@@ -485,6 +485,27 @@
       align-items: center;
       justify-content: space-between;
       color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .file-citation-card:hover {
+      border-color: var(--accent-blue);
+    }
+    .drawer-ai-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-blue);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .drawer-ai-btn:hover {
+      background: var(--accent-blue);
+      color: #090D16;
     }
 
     .code-method-list {
@@ -735,9 +756,12 @@
     </div>
 
     <div class="drawer-content">
+      <button class="drawer-ai-btn" id="btnCopyArchContext" data-i18n="copy_ai">📋 Copy AI Context</button>
+      <button class="drawer-ai-btn" id="btnArchOpenFlow" data-i18n="open_flow" style="display:none;">🔀 Inspect in Flow Map</button>
+
       <div class="drawer-section">
         <div class="section-label" data-i18n="lbl_source">Kaynak Kod Konumu (Source Truth)</div>
-        <div class="file-citation-card">
+        <div class="file-citation-card" id="drawerFileCard" data-i18n-title="copy_path_hint" title="Click to copy path">
           <span id="drawerFilePath"></span>
           <span id="drawerLoc" style="color: var(--text-dim);"></span>
         </div>
@@ -774,7 +798,7 @@
 
   <!-- EMBEDDED ARCHITECTURE DATA -->
   <script>
-    const ARCH_DATA = {"system_name": "Sample Shop", "version": "", "description": "", "lang": "en", "zones": [{"id": "presentation", "name": "Layer 1: Presentation \u0026 Entry Points", "subtitle": "UI, views, routes, controllers, CLI", "color": "#3B82F6"}, {"id": "application", "name": "Layer 2: Application \u0026 Services", "subtitle": "Use cases, services, workers, orchestration", "color": "#8B5CF6"}, {"id": "domain", "name": "Layer 3: Domain \u0026 Core Logic", "subtitle": "Business rules, models, pure engines, shared utilities", "color": "#10B981"}, {"id": "persistence", "name": "Layer 4: Data \u0026 Infrastructure", "subtitle": "Databases, repositories, storage, integrations", "color": "#F59E0B"}, {"id": "tooling", "name": "Layer 5: Tests \u0026 Tooling", "subtitle": "Tests, scripts and developer tooling", "color": "#64748B"}, {"id": "other", "name": "Modules", "subtitle": "Project modules", "color": "#38BDF8"}], "nodes": [{"id": "mod_src_shop", "zone_id": "other", "title": "Shop", "type": "Module · 2 files", "file": "src/shop/main.py", "loc": "L8", "summary": "2 files, 0 classes, 1 functions. Depends on: Services, DB, API", "methods": ["main() — src/shop/main.py:8 — Start the HTTP server."], "rules": []}, {"id": "mod_src_shop_api", "zone_id": "presentation", "title": "API", "type": "Module · 3 files", "file": "src/shop/api/routes.py", "loc": "L7", "summary": "3 files, 2 classes, 1 functions. Depends on: Services Used by: Shop", "methods": ["App — src/shop/api/routes.py:25 — Minimal stand-in for a web framework application.", "OrderRequest — src/shop/api/schemas.py:7 — Body of POST /orders.", "create_app() — src/shop/api/routes.py:7 — Build the web application and register routes."], "rules": []}, {"id": "mod_src_shop_db", "zone_id": "persistence", "title": "DB", "type": "Module · 2 files", "file": "src/shop/db/repository.py", "loc": "L8", "summary": "2 files, 1 classes, 0 functions. Depends on: Domain Used by: Services, Shop Tables: order_items, orders", "methods": ["OrderRepository — src/shop/db/repository.py:8 — Stores and loads orders."], "rules": []}, {"id": "mod_src_shop_domain", "zone_id": "domain", "title": "Domain", "type": "Module · 3 files", "file": "src/shop/domain/models.py", "loc": "L7", "summary": "3 files, 2 classes, 1 functions. Used by: Tests, Services, DB", "methods": ["OrderItem — src/shop/domain/models.py:7 — One line of an order.", "Order — src/shop/domain/models.py:16 — A customer order.", "calculate_total() — src/shop/domain/pricing.py:8 — Sum the order lines, applying the bulk discount."], "rules": []}, {"id": "mod_src_shop_services", "zone_id": "application", "title": "Services", "type": "Module · 3 files", "file": "src/shop/services/orders.py", "loc": "L9", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain, DB Used by: API, Shop", "methods": ["OrderService — src/shop/services/orders.py:9 — Coordinates pricing, payment and persistence for an order.", "PaymentGateway — src/shop/services/payments.py:4 — Talks to the (fake) payment provider."], "rules": []}, {"id": "mod_tests", "zone_id": "tooling", "title": "Tests", "type": "Module · 1 file", "file": "tests/test_pricing.py", "loc": "L7", "summary": "1 file, 0 classes, 1 functions. Depends on: Domain", "methods": ["test_bulk_discount() — tests/test_pricing.py:7 — Ten or more units get 10% off."], "rules": []}, {"id": "mod_web_src", "zone_id": "presentation", "title": "Web", "type": "Module · 3 files", "file": "web/src/components/Cart.tsx", "loc": "L4", "summary": "3 files, 0 classes, 4 functions.", "methods": ["Cart() — web/src/components/Cart.tsx:4", "checkout() — web/src/components/Cart.tsx:5", "createOrder() — web/src/api.ts:2 — Thin client for the shop HTTP API.", "App() — web/src/App.tsx:4"], "rules": []}], "edges": [{"from": "mod_src_shop_services", "to": "mod_src_shop_domain", "weight": 2}, {"from": "mod_tests", "to": "mod_src_shop_domain", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_domain", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_db", "weight": 1}], "scenarios": [{"id": "scenario_tour", "name": "Dependency tour", "badge": "Dependency tour", "color": "#38BDF8", "description": "Follow the dependencies outward from the entry point, layer by layer.", "steps": [{"step": 1, "active_nodes": ["mod_src_shop"], "active_edges": [], "title": "Entry point", "text": "Shop is where execution starts."}, {"step": 2, "active_nodes": ["mod_src_shop_api", "mod_src_shop_services", "mod_src_shop_db"], "active_edges": ["mod_src_shop-\u003emod_src_shop_api", "mod_src_shop-\u003emod_src_shop_services", "mod_src_shop-\u003emod_src_shop_db"], "title": "API, Services, DB", "text": "Shop relies on API, Services, DB."}, {"step": 3, "active_nodes": ["mod_src_shop_domain"], "active_edges": ["mod_src_shop_services-\u003emod_src_shop_domain"], "title": "Domain", "text": "Services relies on Domain."}]}]};
+    const ARCH_DATA = {"system_name": "Sample Shop", "version": "", "description": "", "lang": "en", "zones": [{"id": "presentation", "name": "Layer 1: Presentation \u0026 Entry Points", "subtitle": "UI, views, routes, controllers, CLI", "color": "#3B82F6"}, {"id": "application", "name": "Layer 2: Application \u0026 Services", "subtitle": "Use cases, services, workers, orchestration", "color": "#8B5CF6"}, {"id": "domain", "name": "Layer 3: Domain \u0026 Core Logic", "subtitle": "Business rules, models, pure engines, shared utilities", "color": "#10B981"}, {"id": "persistence", "name": "Layer 4: Data \u0026 Infrastructure", "subtitle": "Databases, repositories, storage, integrations", "color": "#F59E0B"}, {"id": "tooling", "name": "Layer 5: Tests \u0026 Tooling", "subtitle": "Tests, scripts and developer tooling", "color": "#64748B"}, {"id": "other", "name": "Modules", "subtitle": "Project modules", "color": "#38BDF8"}], "nodes": [{"id": "mod_src_shop", "zone_id": "other", "title": "Shop", "type": "Module · 2 files", "file": "src/shop/main.py", "loc": "L8", "summary": "2 files, 0 classes, 1 functions. Depends on: Services, DB, API", "methods": ["main() — src/shop/main.py:8 — Start the HTTP server."], "rules": []}, {"id": "mod_src_shop_api", "zone_id": "presentation", "title": "API", "type": "Module · 3 files", "file": "src/shop/api/routes.py", "loc": "L7", "summary": "3 files, 2 classes, 1 functions. Depends on: Services Used by: Shop", "methods": ["App — src/shop/api/routes.py:25 — Minimal stand-in for a web framework application.", "OrderRequest — src/shop/api/schemas.py:7 — Body of POST /orders.", "create_app() — src/shop/api/routes.py:7 — Build the web application and register routes."], "rules": []}, {"id": "mod_src_shop_db", "zone_id": "persistence", "title": "DB", "type": "Module · 2 files", "file": "src/shop/db/repository.py", "loc": "L8", "summary": "2 files, 1 classes, 0 functions. Depends on: Domain Used by: Services, Shop Tables: order_items, orders", "methods": ["OrderRepository — src/shop/db/repository.py:8 — Stores and loads orders."], "rules": []}, {"id": "mod_src_shop_domain", "zone_id": "domain", "title": "Domain", "type": "Module · 3 files", "file": "src/shop/domain/models.py", "loc": "L7", "summary": "3 files, 2 classes, 1 functions. Used by: Tests, Services, DB", "methods": ["OrderItem — src/shop/domain/models.py:7 — One line of an order.", "Order — src/shop/domain/models.py:16 — A customer order.", "calculate_total() — src/shop/domain/pricing.py:8 — Sum the order lines, applying the bulk discount."], "rules": []}, {"id": "mod_src_shop_services", "zone_id": "application", "title": "Services", "type": "Module · 3 files", "file": "src/shop/services/orders.py", "loc": "L9", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain, DB Used by: API, Shop", "methods": ["OrderService — src/shop/services/orders.py:9 — Coordinates pricing, payment and persistence for an order.", "PaymentGateway — src/shop/services/payments.py:4 — Talks to the (fake) payment provider."], "rules": []}, {"id": "mod_tests", "zone_id": "tooling", "title": "Tests", "type": "Module · 1 file", "file": "tests/test_pricing.py", "loc": "L7", "summary": "1 file, 0 classes, 1 functions. Depends on: Domain", "methods": ["test_bulk_discount() — tests/test_pricing.py:7 — Ten or more units get 10% off."], "rules": []}, {"id": "mod_web_src", "zone_id": "presentation", "title": "Web", "type": "Module · 3 files", "file": "web/src/components/Cart.tsx", "loc": "L4", "summary": "3 files, 0 classes, 4 functions.", "methods": ["Cart() — web/src/components/Cart.tsx:4", "checkout() — web/src/components/Cart.tsx:5", "createOrder() — web/src/api.ts:2 — Thin client for the shop HTTP API.", "App() — web/src/App.tsx:4"], "rules": []}], "edges": [{"from": "mod_src_shop_services", "to": "mod_src_shop_domain", "weight": 2}, {"from": "mod_tests", "to": "mod_src_shop_domain", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_domain", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_db", "weight": 1}], "scenarios": [{"id": "scenario_tour", "name": "Dependency tour", "badge": "Dependency tour", "color": "#38BDF8", "description": "Follow the dependencies outward from the entry point, layer by layer.", "steps": [{"step": 1, "active_nodes": ["mod_src_shop"], "active_edges": [], "title": "Entry point", "text": "Shop is where execution starts."}, {"step": 2, "active_nodes": ["mod_src_shop_api", "mod_src_shop_db", "mod_src_shop_services"], "active_edges": ["mod_src_shop-\u003emod_src_shop_api", "mod_src_shop-\u003emod_src_shop_db", "mod_src_shop-\u003emod_src_shop_services"], "title": "API, DB, Services", "text": "Shop relies on API, DB, Services."}, {"step": 3, "active_nodes": ["mod_src_shop_domain"], "active_edges": ["mod_src_shop_db-\u003emod_src_shop_domain"], "title": "Domain", "text": "DB relies on Domain."}]}]};
   </script>
 
   <!-- INTERACTIVE APPLICATION SCRIPT -->
@@ -795,12 +819,12 @@
       const I18N = {
         en: { brand: "ARCH-MAP", search: "Search nodes, files, rules (Ctrl+K)...", theme: "Toggle dark / light theme",
               reset: "Reset view", prev: "Previous", next: "Next step", play: "▶ Play", pause: "⏸ Pause", close: "✕ Close",
-              step: "Step", line: "Line",
+              step: "Step", line: "Line", copy_ai: "📋 Copy AI Context", open_flow: "🔀 Inspect in Flow Map", copied: "✓ Copied!", copy_path_hint: "Click to copy file path",
               lbl_source: "Source location (ground truth)", lbl_summary: "Responsibility", lbl_methods: "Key functions & signals",
               lbl_rules: "Rules & conventions", lbl_links: "Connected components" },
         tr: { brand: "MİMARİ HARİTA", search: "Düğüm, dosya veya kural ara (Ctrl+K)...", theme: "Koyu/Açık tema değiştir",
               reset: "Merkeze hizala", prev: "Önceki", next: "Sonraki adım", play: "▶ Oynat", pause: "⏸ Duraklat", close: "✕ Kapat",
-              step: "Adım", line: "Satır",
+              step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
               lbl_source: "Kaynak kod konumu (gerçek kaynak)", lbl_summary: "Mimari sorumluluk", lbl_methods: "Kritik fonksiyon ve sinyaller",
               lbl_rules: "İş kuralları ve standartlar", lbl_links: "Bağlantılı bileşenler" }
       };
@@ -1008,6 +1032,10 @@
         });
 
         // Populate Drawer
+        const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
+        if (btnArchOpenFlow) {
+          btnArchOpenFlow.style.display = (window.parent !== window && node.file) ? "block" : "none";
+        }
         document.getElementById("drawerTitle").textContent = node.title;
         document.getElementById("drawerType").textContent = node.type;
         document.getElementById("drawerFilePath").textContent = node.file || "";
@@ -1261,6 +1289,93 @@
           e.preventDefault();
           searchInput.focus();
         }
+      });
+
+      function copyClipboard(text, onDone) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(onDone).catch(() => {
+            fallbackCopy(text);
+            onDone();
+          });
+        } else {
+          fallbackCopy(text);
+          onDone();
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function buildArchAiContext(node) {
+        const lines = [`## ${node.title} (${node.type || ""})`];
+        if (node.file) lines.push(`File: ${node.file}${node.loc ? ":" + node.loc : ""}`);
+        if (node.summary) lines.push(`Summary: ${node.summary}`);
+        if (node.methods && node.methods.length) {
+          lines.push("Key symbols:");
+          node.methods.forEach(m => lines.push(`- ${m}`));
+        }
+        if (node.rules && node.rules.length) {
+          lines.push("Rules:");
+          node.rules.forEach(r => lines.push(`- ${r}`));
+        }
+        const connected = ARCH_DATA.edges.filter(e => e.from === node.id || e.to === node.id);
+        if (connected.length) {
+          const names = connected.map(e => {
+            const tid = e.from === node.id ? e.to : e.from;
+            const tn = ARCH_DATA.nodes.find(n => n.id === tid);
+            return tn ? (e.from === node.id ? `-> ${tn.title}` : `<- ${tn.title}`) : null;
+          }).filter(Boolean);
+          if (names.length) lines.push("Connections: " + names.join(", "));
+        }
+        return lines.join("\n");
+      }
+
+      const btnCopyArchContext = document.getElementById("btnCopyArchContext");
+      btnCopyArchContext.addEventListener("click", () => {
+        const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+        if (!node) return;
+        copyClipboard(buildArchAiContext(node), () => {
+          btnCopyArchContext.textContent = L.copied;
+          setTimeout(() => { btnCopyArchContext.textContent = L.copy_ai; }, 1400);
+        });
+      });
+
+      const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
+      if (btnArchOpenFlow) {
+        btnArchOpenFlow.addEventListener("click", () => {
+          const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+          if (node && node.file && window.parent !== window) {
+            window.parent.postMessage({ type: "studio:drill", target: "flow", query: node.file }, "*");
+          }
+        });
+      }
+
+      window.addEventListener("message", (e) => {
+        const msg = e.data;
+        if (msg && msg.type === "studio:theme") {
+          document.body.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
+        }
+      });
+
+      const drawerFileCard = document.getElementById("drawerFileCard");
+      drawerFileCard.addEventListener("click", () => {
+        const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+        if (!node || !node.file) return;
+        const locEl = document.getElementById("drawerLoc");
+        const prevLoc = locEl.textContent;
+        const text = node.loc ? `${node.file}:${node.loc}` : node.file;
+        copyClipboard(text, () => {
+          locEl.textContent = L.copied;
+          setTimeout(() => { locEl.textContent = prevLoc; }, 1200);
+        });
       });
 
       // --- EVENT LISTENERS ---

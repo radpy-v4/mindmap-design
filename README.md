@@ -10,27 +10,41 @@
 
 ---
 
+## Try in 5 seconds
+
+```bash
+git clone https://github.com/radpy-v4/mindmap-design.git && cd mindmap-design
+python mindmap.py build examples/sample-shop -o mindmap-out
+```
+
+Open `mindmap-out/index.html` in your browser (`1` Mind Map · `2` Architecture Map · `3` Flow Map). Requires **Python 3.9+** and nothing else.
+
 ## What it does
 
-Point it at any code base and get two offline HTML files:
+Point it at any code base and get an offline **3-tab HTML studio** (`index.html`), plus standalone files:
 
 | Output | What you see |
 | :-- | :-- |
-| `mindmap.html` | `project → modules → files → classes / functions`, foldable, searchable (Ctrl+K), docstrings shown as grounded citations in a side panel |
+| `index.html` | Unified 3-tab studio (`1` Mind Map · `2` Architecture Map · `3` Flow Map) with cross-view drill-down and shared theme |
+| `mindmap.html` | `project → modules → files → classes / functions`, foldable, searchable (Ctrl+K), docstrings shown as grounded citations + **Copy AI Context** |
 | `architecture.html` | modules placed in layers (presentation / application / domain / data / tooling) with dependency arrows, click-for-details drawer and a guided *dependency tour* |
+| `mindmap flow <file.py>` | Visustin-style control-flow flowchart + synchronized source code + static bug flags + **Copy AI Bug-Hunt Prompt** |
 
 It also renders **any Markdown outline** (research notes, whitepapers, plans) as a mind map.
 
 Supported code: Python (accurate AST), JavaScript / TypeScript (good), Go, Java, Kotlin, C#, Rust, PHP, Ruby (best effort). SQL `CREATE TABLE` files are used to show which modules touch which tables.
 
+### Screenshots
+
+| Mind Map | Architecture Map | Control-Flow Map |
+| :---: | :---: | :---: |
+| ![Mind Map](docs/images/mindmap.png) | ![Architecture Map](docs/images/architecture.png) | ![Flow Map](docs/images/flow.png) |
+
 ## Quick start
 
 ```bash
-git clone https://github.com/radpy-v4/mindmap-design.git && cd mindmap-design
-python mindmap.py build /path/to/your/project -o mindmap-out --docs
+python mindmap.py build /path/to/your/project -o mindmap-out --docs --cache
 ```
-
-Open `mindmap-out/mindmap.html` and `mindmap-out/architecture.html`. Requires Python 3.9+ and nothing else.
 
 Or install the `mindmap` command:
 
@@ -38,8 +52,6 @@ Or install the `mindmap` command:
 pip install .            # inside the repository
 mindmap build .          # `mindmap <dir>` is shorthand for `mindmap build <dir>`
 ```
-
-Try the bundled demo: `python mindmap.py build examples/sample-shop -o /tmp/shop`.
 
 ## Use it from an IDE / AI coding agent
 

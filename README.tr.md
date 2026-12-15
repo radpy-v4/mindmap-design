@@ -10,31 +10,43 @@
 
 ---
 
+## 5 saniyede dene
+
+```bash
+git clone https://github.com/radpy-v4/mindmap-design.git && cd mindmap-design
+python mindmap.py build examples/sample-shop -o mindmap-out --lang tr
+```
+
+Tarayıcıda `mindmap-out/index.html` dosyasını açın (`1` Zihin Haritası · `2` Mimari Harita · `3` Kod Akışı). Yalnızca **Python 3.9+** gerekir.
+
 ## Ne yapar?
 
-Herhangi bir kod tabanını gösterin, iki çevrimdışı HTML dosyası alın:
+Herhangi bir kod tabanını gösterin; tek bir **3 sekmeli çevrimdışı HTML stüdyosu** (`index.html`) ve ayrı dosyalar alın:
 
 | Çıktı | İçerik |
 | :-- | :-- |
-| `mindmap.html` | `proje → modüller → dosyalar → sınıf / fonksiyonlar`; katlanabilir, aranabilir (Ctrl+K); docstring'ler yan panelde kaynak alıntısı olarak görünür |
+| `index.html` | Birleşik 3 sekmeli stüdyo (`1` Zihin Haritası · `2` Mimari Harita · `3` Kod Akışı) — görünümler arası tıkla-derinleş ve ortak tema |
+| `mindmap.html` | `proje → modüller → dosyalar → sınıf / fonksiyonlar`; katlanabilir, aranabilir (Ctrl+K); docstring'ler kaynak alıntısı + **AI Bağlamı Kopyala** |
 | `architecture.html` | modüller katmanlara (sunum / uygulama / domain / veri / araçlar) yerleşir; bağımlılık okları, detay çekmecesi ve adım adım *bağımlılık turu* |
+| `mindmap flow <dosya.py>` | Visustin tarzı kontrol akışı diyagramı + senkron kaynak kod + statik hata bayrakları + **AI Hata Analizi Kopyala** |
 
 Ayrıca **herhangi bir Markdown taslağını** (araştırma notu, makale, plan) zihin haritasına çevirir.
 
 Desteklenen diller: Python (kesin, AST), JavaScript / TypeScript (iyi), Go, Java, Kotlin, C#, Rust, PHP, Ruby (kabaca). `CREATE TABLE` içeren SQL dosyaları, hangi modülün hangi tabloları kullandığını göstermek için kullanılır.
 
+### Ekran Görüntüleri
+
+| Zihin Haritası | Mimari Harita | Kod Akış Diyagramı |
+| :---: | :---: | :---: |
+| ![Zihin Haritası](docs/images/mindmap.png) | ![Mimari Harita](docs/images/architecture.png) | ![Kod Akışı](docs/images/flow.png) |
+
 ## Hızlı başlangıç
 
 ```bash
-git clone https://github.com/radpy-v4/mindmap-design.git && cd mindmap-design
-python mindmap.py build /projenizin/yolu -o mindmap-out --docs --lang tr
+python mindmap.py build /projenizin/yolu -o mindmap-out --docs --cache --lang tr
 ```
 
-`mindmap-out/mindmap.html` ve `mindmap-out/architecture.html` dosyalarını tarayıcıda açın. Yalnızca Python 3.9+ gerekir.
-
 `mindmap` komutu olarak kurmak için: `pip install .` → `mindmap build .`
-
-Demo: `python mindmap.py build examples/sample-shop -o /tmp/shop`
 
 ## Projenize uyarlayın
 
