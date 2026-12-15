@@ -149,18 +149,21 @@
     /* SIDE PANEL (NOTEBOOKLM GROUNDED CITATIONS) */
     .side-panel {
       position: fixed;
-      top: 0;
+      top: 72px;
       right: -420px;
       width: 400px;
-      height: 100vh;
+      height: calc(100vh - 72px);
       background: var(--panel-bg);
       border-left: 1px solid var(--border);
+      border-top: 1px solid var(--border);
+      border-top-left-radius: 12px;
       box-shadow: -10px 0 30px rgba(0,0,0,0.25);
-      z-index: 200;
+      z-index: 90;
       transition: right 0.25s cubic-bezier(0.16, 1, 0.3, 1);
       display: flex;
       flex-direction: column;
       padding: 24px;
+      overflow-y: auto;
       user-select: text;
     }
     .side-panel.open {
@@ -344,6 +347,7 @@
       <button class="btn" id="btnCollapseAll" title="Collapse all" data-i18n="collapse" data-i18n-title="collapse_t">Collapse (-)</button>
       <button class="btn" id="btnLayout" title="Layout direction" data-i18n-title="layout_t">↕️ Vertical</button>
       <button class="btn" id="btnResetZoom" title="Re-center" data-i18n-title="reset_t">Reset</button>
+      <button class="btn" id="btnExportSvg" title="Download SVG" data-i18n="export_svg" data-i18n-title="export_svg_t">⬇ SVG</button>
       <button class="btn" id="btnTheme" title="Toggle theme" data-i18n-title="theme_t">🌓</button>
     </div>
   </header>
@@ -381,12 +385,14 @@
             layout_t: "Layout direction (horizontal / vertical)", reset_t: "Re-center", theme_t: "Toggle theme",
             vertical: "↕️ Vertical", horizontal: "↔️ Horizontal", relations: "🔗 Related nodes:",
             level: "DEPTH: LEVEL", source: "SOURCE / CITATION:", jump: "Click to jump to", nodetails: "No extra details for this node.",
-            copy_ai: "📋 Copy AI Context", copy_path: "📄 Copy Path", open_flow: "🔀 View Flow", copied: "✓ Copied!" },
+            copy_ai: "📋 Copy AI Context", copy_path: "📄 Copy Path", open_flow: "🔀 View Flow", copied: "✓ Copied!",
+            export_svg: "⬇ SVG", export_svg_t: "Download standalone SVG" },
       tr: { expand: "Aç (+)", collapse: "Kapat (-)", expand_t: "Tüm düğümleri aç", collapse_t: "Tüm düğümleri kapat",
             layout_t: "Düzen yönü (yatay / dikey)", reset_t: "Merkeze dön", theme_t: "Tema değiştir",
             vertical: "↕️ Dikey", horizontal: "↔️ Yatay", relations: "🔗 Çapraz ilişkili düğümler:",
             level: "DERİNLİK: SEVİYE", source: "KAYNAK / ALINTI:", jump: "Tıkla ve git:", nodetails: "Bu düğüm için ek ayrıntı yok.",
-            copy_ai: "📋 AI Bağlamı Kopyala", copy_path: "📄 Yolu Kopyala", open_flow: "🔀 Akışı Aç", copied: "✓ Kopyalandı!" }
+            copy_ai: "📋 AI Bağlamı Kopyala", copy_path: "📄 Yolu Kopyala", open_flow: "🔀 Akışı Aç", copied: "✓ Kopyalandı!",
+            export_svg: "⬇ SVG", export_svg_t: "SVG olarak indir" }
     };
     const L = I18N["en"] || I18N.en;
     document.querySelectorAll("[data-i18n]").forEach(el => { if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n]; });
@@ -950,6 +956,47 @@
       currentScale = 1;
       translateX = 120;
       layoutTree(RAW_DATA);
+    });
+
+    function downloadStandaloneSvg(svgEl, contentGroup, filename) {
+      const cs = getComputedStyle(document.documentElement);
+      const bg = cs.getPropertyValue('--bg').trim() || '#090d16';
+      const clone = svgEl.cloneNode(true);
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      const box = contentGroup.getBBox();
+      const pad = 40;
+      const vx = Math.floor(box.x - pad), vy = Math.floor(box.y - pad);
+      const vw = Math.max(400, Math.ceil(box.width + pad * 2));
+      const vh = Math.max(300, Math.ceil(box.height + pad * 2));
+      clone.setAttribute('viewBox', `${vx} ${vy} ${vw} ${vh}`);
+      clone.setAttribute('width', String(vw));
+      clone.setAttribute('height', String(vh));
+      const g = clone.querySelector('#viewport');
+      if (g) g.removeAttribute('transform');
+      const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      bgRect.setAttribute('x', String(vx));
+      bgRect.setAttribute('y', String(vy));
+      bgRect.setAttribute('width', String(vw));
+      bgRect.setAttribute('height', String(vh));
+      bgRect.setAttribute('fill', bg);
+      clone.insertBefore(bgRect, clone.firstChild);
+      let xml = new XMLSerializer().serializeToString(clone);
+      ['--bg','--card-bg','--border','--text','--text-muted','--accent','--accent-coral',
+       '--branch-1','--branch-2','--branch-3','--branch-4','--branch-5'].forEach(v => {
+        const val = cs.getPropertyValue(v).trim();
+        if (val) xml = xml.split(`var(${v})`).join(val);
+      });
+      const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    document.getElementById('btnExportSvg').addEventListener('click', () => {
+      downloadStandaloneSvg(svg, viewport, 'mindmap.svg');
     });
 
     // INITIAL RENDER

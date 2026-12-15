@@ -149,18 +149,21 @@
     /* SIDE PANEL (NOTEBOOKLM GROUNDED CITATIONS) */
     .side-panel {
       position: fixed;
-      top: 0;
+      top: 72px;
       right: -420px;
       width: 400px;
-      height: 100vh;
+      height: calc(100vh - 72px);
       background: var(--panel-bg);
       border-left: 1px solid var(--border);
+      border-top: 1px solid var(--border);
+      border-top-left-radius: 12px;
       box-shadow: -10px 0 30px rgba(0,0,0,0.25);
-      z-index: 200;
+      z-index: 90;
       transition: right 0.25s cubic-bezier(0.16, 1, 0.3, 1);
       display: flex;
       flex-direction: column;
       padding: 24px;
+      overflow-y: auto;
       user-select: text;
     }
     .side-panel.open {
