@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.1.0] - 2026-12-15
 
 ### Added
 - **Incremental `--cache` & Query Freshness:** `mindmap build --cache` reuses unchanged file parse results by `mtime_ns` and `size` while preserving truncation metadata; `mindmap query` automatically detects stale, added, or removed files in `mindmap-out/code_graph.json`.

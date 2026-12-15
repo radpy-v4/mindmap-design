@@ -96,7 +96,7 @@ mindmap build /path/to/project
 }
 ```
 
-Files that no module claims land in *Shared & Unassigned*. Full reference (layers, excludes, hand-written outline and architecture spec): [`docs/reference.md`](docs/reference.md).
+Files that no module claims land in *Shared & Unassigned*. Note: `.gitignore` is not parsed, and default `exclude_dirs` matches directory names (`build`, `out`, `target`, `env`, etc.), so source folders with those names are skipped. Full reference (layers, excludes, hand-written outline and architecture spec): [`docs/reference.md`](docs/reference.md).
 
 ## Commands
 
