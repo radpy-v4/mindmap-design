@@ -12,9 +12,28 @@ license = { text = "MIT" }
 authors = [{ name = "MindMap Design contributors" }]
 keywords = ["mindmap", "architecture", "code-visualization", "markdown", "svg", "offline"]
 dependencies = []
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Documentation",
+]
+
+[project.urls]
+Homepage = "https://github.com/radpy-v4/mindmap-design"
+Repository = "https://github.com/radpy-v4/mindmap-design"
+Issues = "https://github.com/radpy-v4/mindmap-design/issues"
+Changelog = "https://github.com/radpy-v4/mindmap-design/blob/master/CHANGELOG.md"
 
 [project.scripts]
 mindmap = "mindmap_design.cli:main"
+mindmap-mcp = "mindmap_design.mcp_server:serve"
 
 [tool.setuptools.packages.find]
 include = ["mindmap_design*"]

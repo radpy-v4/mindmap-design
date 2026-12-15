@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from .autospec import build_arch_spec
-from .config import CONFIG_NAMES, ConfigError, find_config, load_config
+from .config import CONFIG_NAMES, ConfigError, load_config
 from .docs import write_docs
 from .flow import analyze_project_hotspots, analyze_python_file
 from .modules import build_modules, unmatched_patterns
@@ -252,6 +252,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args = make_parser().parse_args(argv)
         return args.func(args)
-    except (ConfigError, FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+    except (ConfigError, FileNotFoundError, ValueError, SyntaxError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

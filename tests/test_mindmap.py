@@ -402,5 +402,44 @@ def deep_and_complex(a, b, c, d, e):
             self.assertIn("btnStudioTheme", html)
 
 
+class EdgeCaseTests(unittest.TestCase):
+    def test_unicode_turkish_emoji_and_cjk_everywhere(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            write(base, {
+                "şube/çalışan.py": '"""Çalışan yönetim modülü 🚀."""\ndef maaş_hesapla():\n    """日本語テスト"""\n    return 42\n',
+            })
+            out_dir = base / "out"
+            code = cli_main(["build", str(base), "-o", str(out_dir), "--docs", "--lang", "tr"])
+            self.assertEqual(code, 0)
+            for fname in ("mindmap.html", "architecture.html", "index.html"):
+                html = (out_dir / fname).read_text(encoding="utf-8")
+                self.assertIn("btnExportSvg", html)
+                self.assertIn("maaş_hesapla", html)
+
+    def test_malformed_inputs_do_not_crash_unexpectedly(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            # Invalid UTF-8 bytes in a Python source file
+            bad_bytes = base / "corrupt.py"
+            bad_bytes.write_bytes(b"\xff\xfe# broken bytes\ndef ok():\n    return 1\n")
+            g = scan(base)
+            self.assertIn("corrupt.py", g.files)
+
+            # Corrupt JSON config raises ConfigError
+            (base / "mindmap.config.json").write_text("{not valid json", encoding="utf-8")
+            with self.assertRaises(ConfigError):
+                load_config(base)
+
+            # Syntax error in mindmap flow fails cleanly (exit 1, no traceback crash)
+            syntax_err = base / "bad_syntax.py"
+            syntax_err.write_text("def broken(:\n    pass\n", encoding="utf-8")
+            self.assertEqual(cli_main(["flow", str(syntax_err)]), 1)
+
+            # Empty Markdown outline falls back to Central Topic
+            root = MarkdownMindMapParser().parse_markdown("   \n\n")
+            self.assertEqual(root.label, "Central Topic")
+
+
 if __name__ == "__main__":
     unittest.main()

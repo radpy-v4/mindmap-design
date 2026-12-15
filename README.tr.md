@@ -88,7 +88,11 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 
 `examples/sample-shop/` küçük bir demo projedir; üretilen çıktılar `examples/sample-shop-out/` içindedir.
 
-**MCP sunucusu** (MCP destekli IDE/ajanlar): `python -m mindmap_design.mcp_server` komutu `mindmap_build`, `mindmap_query`, `mindmap_flow` araçlarını sunar.
+**MCP sunucusu** (MCP destekli IDE/ajanlar): `python -m mindmap_design.mcp_server` (veya PyPI üzerinden `uvx --from mindmap-design mindmap-mcp`) komutu `mindmap_build`, `mindmap_query`, `mindmap_flow` araçlarını sunar. Örnek yapılandırma:
+
+```json
+{ "mcpServers": { "mindmap-design": { "command": "uvx", "args": ["--from", "mindmap-design", "mindmap-mcp"] } } }
+```
 
 ## Güvenlik ve gizlilik
 

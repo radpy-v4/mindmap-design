@@ -64,9 +64,13 @@ mindmap build . -o mindmap-out --docs --cache   # run in your project root
 
 * Open `mindmap-out/index.html` in the IDE's browser preview.
 * AI agents: [`AGENTS.md`](AGENTS.md) explains the repo and the commands; copy [`skills/mindmap-design/`](skills/mindmap-design/SKILL.md) into your agent's skills folder (e.g. `.agents/skills/` or `~/.gemini/config/skills/`) so it can run the 2-stage workflow itself.
-* **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`. Example config:
+* **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` (or `uvx --from mindmap-design mindmap-mcp` once on PyPI) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`. Example config:
   ```json
   { "mcpServers": { "mindmap-design": { "command": "python", "args": ["-m", "mindmap_design.mcp_server"] } } }
+  ```
+  Or via `uvx` / `pipx` without cloning into every project:
+  ```json
+  { "mcpServers": { "mindmap-design": { "command": "uvx", "args": ["--from", "mindmap-design", "mindmap-mcp"] } } }
   ```
 * Ground an agent before it edits code: `mindmap query callers <Symbol> -g mindmap-out/code_graph.json`.
 * Add `mindmap-out/` to your project's `.gitignore`.

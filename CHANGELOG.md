@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Standalone SVG Export (`⬇ SVG`):** One-click `.svg` download in Mind Map, Architecture Map, and Flow Map with resolved theme colors.
+- **`mindmap-mcp` Script Entry Point & PyPI Publish Workflow:** Added `mindmap-mcp` console script, PyPI metadata in `pyproject.toml`, `.github/workflows/publish.yml`, and `uvx` / `pipx` usage examples.
+- **CI Lint & Edge-Case Tests:** Added `ruff` lint job to CI and unit tests for Unicode (Turkish/emoji/CJK), invalid UTF-8 bytes, corrupt config JSON, syntax errors in `mindmap flow`, and empty Markdown outlines.
+
 ## [2.0.0] - 2026-12-15
 
 ### Added
