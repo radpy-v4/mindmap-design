@@ -151,6 +151,8 @@ Files that no module claims land in *Shared & Unassigned*. Note: `.gitignore` is
 python -m unittest discover -s tests -v
 ```
 
+Contributions are welcome — see [CONTRIBUTING.md](https://github.com/radpy-v4/mindmap-design/blob/master/CONTRIBUTING.md).
+
 ## License
 
 MIT - see [LICENSE](LICENSE).

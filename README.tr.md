@@ -109,4 +109,4 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 
 ## Lisans
 
-MIT - [LICENSE](LICENSE).
+MIT - [LICENSE](https://github.com/radpy-v4/mindmap-design/blob/master/LICENSE). Katkıda bulunmak için: [CONTRIBUTING.md](https://github.com/radpy-v4/mindmap-design/blob/master/CONTRIBUTING.md).
