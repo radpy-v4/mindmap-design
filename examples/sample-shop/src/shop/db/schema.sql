@@ -1,2 +1,5 @@
 CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY, customer_id TEXT, total REAL);
 CREATE TABLE IF NOT EXISTS order_items (order_id INTEGER, sku TEXT, quantity INTEGER, unit_price REAL);
+CREATE TABLE IF NOT EXISTS inventory (sku TEXT PRIMARY KEY, stock INTEGER, reserved INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS coupons (code TEXT PRIMARY KEY, discount_pct REAL, active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY, order_id INTEGER, amount REAL, status TEXT);

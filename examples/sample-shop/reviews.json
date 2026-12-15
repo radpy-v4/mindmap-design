@@ -1,0 +1,34 @@
+[
+  {
+    "code": "SHOP-01",
+    "target": "OrderService.process_checkout",
+    "file": "src/shop/services/orders.py",
+    "line": 53,
+    "verdict": "bug",
+    "title": "Payment TimeoutError is swallowed before persisting order",
+    "explanation": "Catching TimeoutError with pass lets repo.save(order) run even when payment failed or timed out, creating an unpaid confirmed order.",
+    "suggestion": "Abort checkout and release reserved stock if payments.charge raises TimeoutError.",
+    "before": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError:\n    pass",
+    "after": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError as exc:\n    raise RuntimeError(\"Payment timed out; order not saved\") from exc"
+  },
+  {
+    "code": "SHOP-02",
+    "target": "OrderService.process_checkout",
+    "file": "src/shop/services/orders.py",
+    "line": 59,
+    "verdict": "risk",
+    "title": "Silent exception swallow when sending receipt email",
+    "explanation": "Receipt delivery failures are ignored via except Exception: pass without logging or queuing a retry.",
+    "suggestion": "Log a warning with order context so failed notifications can be retried."
+  },
+  {
+    "code": "SHOP-03",
+    "target": "OrderService.process_checkout",
+    "file": "src/shop/services/orders.py",
+    "line": 34,
+    "verdict": "ok",
+    "title": "Intentional None return for empty cart",
+    "explanation": "Return type is explicitly Order | None; returning None early when raw_items is empty avoids charging or persisting an empty order.",
+    "suggestion": "No fix needed; static INCONSISTENT_RETURN flag is expected."
+  }
+]
