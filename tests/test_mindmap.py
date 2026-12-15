@@ -317,8 +317,9 @@ def risky(x):
             z = 1 / x
         except ZeroDivisionError:
             pass
-    while True:
-        x += 1
+    if x == 99:
+        while True:
+            x += 1
 
 def deep_and_complex(a, b, c, d, e):
     if a:
@@ -667,6 +668,8 @@ def trapped(xs):
         for src in (except_break, except_return):
             codes = {f["code"] for f in analyze_python_source(src)["functions"][0]["findings"]}
             self.assertNotIn("INFINITE_LOOP_RISK", codes)
+        except_ret_codes = {f["code"] for f in analyze_python_source(except_return)["functions"][0]["findings"]}
+        self.assertNotIn("INCONSISTENT_RETURN", except_ret_codes)
 
         if sys.version_info >= (3, 10):
             match_break = (

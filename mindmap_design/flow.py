@@ -263,7 +263,8 @@ class _CFGBuilder:
             self.complexity += 1
             loop_id = self._add_node("loop", f"while {_short_expr(stmt.test)}?", sline, sline)
             self._connect_all(incoming, loop_id)
-            if _is_always_true(stmt.test) and not _has_loop_exit(stmt.body):
+            always_true = _is_always_true(stmt.test)
+            if always_true and not _has_loop_exit(stmt.body):
                 self.findings.append({
                     "severity": "error",
                     "code": "INFINITE_LOOP_RISK",
@@ -277,6 +278,8 @@ class _CFGBuilder:
             self._loop_stack.pop()
             for tid, _ in body_tails:
                 self._add_edge(tid, loop_id, kind="loop_back", label="loop")
+            if always_true:
+                return break_tails
             if stmt.orelse:
                 else_tails = self._process_block(stmt.orelse, [(loop_id, "false")], depth + 1)
                 return else_tails + break_tails

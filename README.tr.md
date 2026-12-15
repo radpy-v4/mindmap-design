@@ -99,6 +99,7 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 
 * Tarayıcı dosyaları **yalnızca metin olarak okur**; kodunuzu çalıştırmaz, sembolik bağları izlemez.
 * Üretilen HTML tamamen çevrimdışıdır ve tüm başlık/docstring/dosya adlarını kaçışlar.
+* MCP sunucusu `project`, `output` ve `file` yollarını varsayılan olarak geçerli çalışma dizinine (veya `MINDMAP_MCP_ROOT` dizinine) sınırlar; devre dışı bırakmak için `MINDMAP_MCP_ROOT=*` ayarlayın.
 * Çıktı, projenizin dosya yollarını ve docstring'lerini içerir; paylaşmadan önce gözden geçirin.
 
 ## Lisans
