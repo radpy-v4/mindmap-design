@@ -211,7 +211,7 @@ def write_docs(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config, out
 
     hub_path = out_dir / "README.md"
     hub_path.write_text("\n".join(hub) + "\n", encoding="utf-8")
-    return [hub_path] + written
+    return [hub_path, *written]
 
 
 REPORT_TEXT = {

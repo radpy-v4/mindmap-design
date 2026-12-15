@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from mindmap_design.mcp_server import _run_cli, handle
+from mindmap_design.mcp_server import _run_cli, handle  # noqa: E402
 
 SAMPLE = ROOT / "examples" / "sample-shop"
 

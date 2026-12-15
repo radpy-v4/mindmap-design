@@ -10,13 +10,15 @@ Nothing is ever executed or imported - files are only read as text.
 from __future__ import annotations
 
 import ast
+import contextlib
 import fnmatch
 import json
 import os
 import re
 from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from .config import LANGUAGES, Config
 
@@ -159,7 +161,7 @@ class CodeGraph:
 
     # ---- scanning
 
-    def scan(self) -> "CodeGraph":
+    def scan(self) -> CodeGraph:
         self.known_tables = self._load_schema_tables()
         self._table_lookup = {t.lower() for t in self.known_tables}
         for path in iter_source_files(self.cfg):
@@ -247,7 +249,7 @@ class CodeGraph:
     def _parse_python(self, text: str, rel: str, info: dict[str, Any]) -> None:
         try:
             tree = ast.parse(text)
-        except Exception:  # SyntaxError, RecursionError, ValueError (null bytes) ...
+        except Exception:  # noqa: BLE001 — SyntaxError, RecursionError, ValueError (null bytes) ...
             return
         info["doc"] = first_doc_line(ast.get_docstring(tree))
         symbols, calls, imports, routes = info["symbols"], info["calls"], info["imports"], info["routes"]
@@ -291,10 +293,8 @@ class CodeGraph:
                             self.truncated_files.append(rel)
                     visit(child, cls, func)
 
-        try:
+        with contextlib.suppress(RecursionError):  # pathological, deeply nested source
             visit(tree, "", "")
-        except RecursionError:  # pathological, deeply nested source
-            pass
 
     # ---- JavaScript / TypeScript (regex)
 

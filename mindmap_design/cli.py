@@ -15,7 +15,13 @@ from .flow import analyze_project_hotspots, analyze_python_file
 from .modules import build_modules, unmatched_patterns
 from .outline import build_outline
 from .query import format_callers, format_deps, format_file, load_graph_data
-from .render import build_archmap, build_flowmap, build_mindmap, build_unified, load_reviews
+from .render import (
+    build_archmap,
+    build_flowmap,
+    build_mindmap,
+    build_unified,
+    load_reviews,
+)
 from .scanner import CodeGraph
 
 COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow", "report"}
@@ -94,10 +100,7 @@ def _init_entry(mod: dict, modules: list) -> dict:
     """Config entry for an auto-detected module; exact files when other modules live below it."""
     prefix = mod.get("dir", "")
     has_children = bool(prefix) and any(o is not mod and o.get("dir", "").startswith(prefix + "/") for o in modules)
-    if prefix and not has_children:
-        include = [f"{prefix}/*"]
-    else:
-        include = list(mod["files"])
+    include = [f"{prefix}/*"] if prefix and not has_children else list(mod["files"])
     return {"title": mod["title"], "desc": mod.get("desc", ""), "include": include}
 
 
@@ -122,7 +125,7 @@ def cmd_init(args: argparse.Namespace) -> int:
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
-    root, cfg = _project(args)
+    _root, cfg = _project(args)
     graph = CodeGraph(cfg).scan()
     graph.save(Path(args.output))
     print(f"Scanned {len(graph.files)} files -> {Path(args.output).resolve()}")

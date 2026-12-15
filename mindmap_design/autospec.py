@@ -116,7 +116,7 @@ def build_arch_spec(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config
             "id": f"mod_{mod['id']}", "zone_id": zid, "title": mod["title"],
             "type": f"{t['module']} · {plural(len(mod['files']), t['file'], t['files'])}",
             "file": main_file, "loc": f"L{main_sym['line']}" if main_sym else "",
-            "summary": " ".join([summary] + extra),
+            "summary": " ".join([summary, *extra]),
             "methods": methods, "rules": rules,
         })
 

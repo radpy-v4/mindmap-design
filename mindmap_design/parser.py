@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 MindMap Design - Markdown & Text Hierarchy Parser
 ==================================================
@@ -13,12 +12,13 @@ Supported syntax:
 """
 
 from __future__ import annotations
+
 import json
 import re
 import sys
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import List, Optional, Dict, Any
+from typing import Any
 
 
 @dataclass
@@ -26,11 +26,11 @@ class MindMapNode:
     id: str
     label: str
     depth: int
-    children: List['MindMapNode'] = field(default_factory=list)
-    details: Optional[str] = None
-    citation: Optional[str] = None
-    tags: List[str] = field(default_factory=list)
-    relations: List[str] = field(default_factory=list)
+    children: list[MindMapNode] = field(default_factory=list)
+    details: str | None = None
+    citation: str | None = None
+    tags: list[str] = field(default_factory=list)
+    relations: list[str] = field(default_factory=list)
     accent: bool = False
     collapsed: bool = False
 
@@ -45,11 +45,11 @@ class MarkdownMindMapParser:
 
     def parse_markdown(self, text: str) -> MindMapNode:
         lines = text.splitlines()
-        root: Optional[MindMapNode] = None
-        
+        root: MindMapNode | None = None
+
         # Stack entries: (effective_level, node)
-        stack: List[tuple[int, MindMapNode]] = []
-        current_node: Optional[MindMapNode] = None
+        stack: list[tuple[int, MindMapNode]] = []
+        current_node: MindMapNode | None = None
 
         for raw_line in lines:
             line = raw_line.rstrip()
@@ -170,7 +170,7 @@ class MarkdownMindMapParser:
         )
 
 
-def parse_file(file_path: str) -> Dict[str, Any]:
+def parse_file(file_path: str) -> dict[str, Any]:
     path = Path(file_path)
     if not path.exists():
         raise FileNotFoundError(f"File not found: {file_path}")

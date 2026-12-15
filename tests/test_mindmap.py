@@ -8,16 +8,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from mindmap_design.autospec import build_arch_spec
-from mindmap_design.cli import main as cli_main
-from mindmap_design.config import Config, ConfigError, load_config
-from mindmap_design.docs import write_docs
-from mindmap_design.flow import analyze_project_hotspots, analyze_python_source
-from mindmap_design.modules import build_modules, unmatched_patterns
-from mindmap_design.outline import build_outline, clean
-from mindmap_design.parser import MarkdownMindMapParser
-from mindmap_design.render import build_archmap, build_mindmap, build_unified, load_reviews, validate_spec
-from mindmap_design.scanner import CodeGraph
+from mindmap_design.autospec import build_arch_spec  # noqa: E402
+from mindmap_design.cli import main as cli_main  # noqa: E402
+from mindmap_design.config import ConfigError, load_config  # noqa: E402
+from mindmap_design.docs import write_docs  # noqa: E402
+from mindmap_design.flow import analyze_project_hotspots, analyze_python_source  # noqa: E402
+from mindmap_design.modules import build_modules, unmatched_patterns  # noqa: E402
+from mindmap_design.outline import build_outline, clean  # noqa: E402
+from mindmap_design.parser import MarkdownMindMapParser  # noqa: E402
+from mindmap_design.render import build_archmap, build_mindmap, load_reviews, validate_spec  # noqa: E402
+from mindmap_design.scanner import CodeGraph  # noqa: E402
 
 SAMPLE = ROOT / "examples" / "sample-shop"
 
@@ -234,7 +234,7 @@ class EndToEndTests(unittest.TestCase):
         mods = build_modules(g, g.cfg)
         with tempfile.TemporaryDirectory() as d:
             docs_dir = Path(d) / "docs"
-            written = write_docs(g, mods, g.cfg, docs_dir)
+            write_docs(g, mods, g.cfg, docs_dir)
             self.assertTrue((docs_dir / "README.md").exists())
             db_mod = next(m for m in mods if any(g.files[f]["tables"] for f in m["files"]))
             mod_dir = docs_dir / "modules" / f"{db_mod['no']}_{db_mod['id']}"

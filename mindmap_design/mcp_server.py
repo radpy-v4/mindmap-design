@@ -128,7 +128,7 @@ def handle(msg: dict[str, Any]) -> dict[str, Any] | None:
         try:
             text = call_tool(params.get("name", ""), params.get("arguments") or {})
             return ok({"content": [{"type": "text", "text": text}], "isError": False})
-        except Exception as exc:  # tool errors are reported in-band
+        except Exception as exc:  # noqa: BLE001 — tool errors are reported in-band
             return ok({"content": [{"type": "text", "text": f"error: {exc}"}], "isError": True})
     return fail(-32601, f"method not found: {method}")
 

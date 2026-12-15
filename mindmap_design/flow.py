@@ -38,7 +38,7 @@ TEXT = {
 def _short_expr(node: ast.AST, limit: int = 52) -> str:
     try:
         text = ast.unparse(node)
-    except Exception:
+    except Exception:  # noqa: BLE001
         text = type(node).__name__
     text = " ".join(text.split())
     return text[: limit - 1] + "…" if len(text) > limit else text
@@ -48,9 +48,9 @@ def _is_noop_body(stmts: list[ast.stmt]) -> bool:
     for s in stmts:
         if isinstance(s, (ast.Pass, ast.Continue)):
             continue
-        if isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant):
-            if s.value.value is Ellipsis or isinstance(s.value.value, str):
-                continue
+        if (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
+                and (s.value.value is Ellipsis or isinstance(s.value.value, str))):
+            continue
         return False
     return True
 
@@ -155,9 +155,9 @@ class _CFGBuilder:
         compound: tuple[type, ...] = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.With, ast.AsyncWith,
                                      ast.Return, ast.Raise, ast.Break, ast.Continue)
         if _MATCH_TYPE is not None:
-            compound = compound + (_MATCH_TYPE,)
+            compound = (*compound, _MATCH_TYPE)
         if _TRY_STAR_TYPE is not None:
-            compound = compound + (_TRY_STAR_TYPE,)
+            compound = (*compound, _TRY_STAR_TYPE)
         return isinstance(stmt, compound)
 
     def _process_block(self, stmts: list[ast.stmt], incoming: list[tuple[str, str]], depth: int) -> list[tuple[str, str]]:
@@ -227,7 +227,7 @@ class _CFGBuilder:
             if stmt.orelse:
                 else_tails = self._process_block(stmt.orelse, [(loop_id, "false")], depth + 1)
                 return else_tails + break_tails
-            return [(loop_id, "false")] + break_tails
+            return [(loop_id, "false"), *break_tails]
 
         if isinstance(stmt, ast.While):
             self.complexity += 1
@@ -250,7 +250,7 @@ class _CFGBuilder:
             if stmt.orelse:
                 else_tails = self._process_block(stmt.orelse, [(loop_id, "false")], depth + 1)
                 return else_tails + break_tails
-            return [(loop_id, "false")] + break_tails
+            return [(loop_id, "false"), *break_tails]
 
         if isinstance(stmt, ast.Try) or (_TRY_STAR_TYPE is not None and isinstance(stmt, _TRY_STAR_TYPE)):
             try_id = self._add_node("try", "try:", sline, sline)
