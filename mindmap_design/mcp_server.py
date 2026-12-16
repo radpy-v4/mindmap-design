@@ -32,15 +32,16 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_build",
         "description": (
-            "Statically scan a project and generate the offline 3-tab HTML studio "
+            "Statically scan a project and write the offline 3-tab HTML studio "
             "(mindmap, architecture, flow), module-first Markdown docs, static_findings.md, "
-            "and code_graph.json. Use when you need visual maps, full project docs, or to "
-            "build/refresh code_graph.json before repeated queries; for quick single lookups "
-            "without writing files use mindmap_query, or mindmap_flow for one Python file's "
-            "CFG JSON. Reads files as text only (never executes code or follows symlinks), "
-            "writes/overwrites files inside output (idempotent, cached), enforces "
-            "workspace-root confinement, and returns a plain-text build summary (truncated at "
-            "16,000 chars)."
+            "and code_graph.json. Use only when you need generated HTML/docs artifacts, want "
+            "to refresh docs (set refresh_readmes=true to overwrite module README.md files), "
+            "or want to persist code_graph.json for repeated queries; mindmap_query works "
+            "standalone without running mindmap_build first, and mindmap_flow handles "
+            "single-file Python CFG JSON. Reads files as text only (never executes code or "
+            "follows symlinks), writes/overwrites files inside output (idempotent, cached), "
+            "enforces workspace-root confinement, and returns a plain-text build summary "
+            "(truncated at 16,000 chars)."
         ),
         "inputSchema": {
             "type": "object",
@@ -79,6 +80,15 @@ TOOLS: list[dict[str, Any]] = [
                         "into HTML and static_findings.md. Relative paths resolve inside 'project'."
                     ),
                 },
+                "refresh_readmes": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Overwrite existing hand-edited module README.md files under docs/modules/. "
+                        "When false (default), existing module README.md files are preserved while "
+                        "files.md, graph.md, and schema.md are regenerated."
+                    ),
+                },
             },
         },
         "annotations": {
@@ -92,14 +102,15 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_query",
         "description": (
-            "Query the project's static code graph for symbol callers, file dependencies, or "
-            "file details (symbols, imports, and database tables). Use before editing to check "
-            "blast radius (kind='callers'), inspect incoming/outgoing imports (kind='deps'), "
-            "or summarize a file (kind='file'); prefer this over mindmap_build for targeted "
-            "read-only lookups. Read-only and side-effect free (never executes code or writes "
-            "files): reuses <project>/mindmap-out/code_graph.json when fresh or scans in "
-            "memory, enforces workspace-root confinement, and returns plain text (truncated at "
-            "16,000 chars) or a not-found message."
+            "Standalone read-only query over a project's static code graph for symbol "
+            "callers, file dependencies, or file details (symbols, imports, and database "
+            "tables) — does not require running mindmap_build first. Use before editing to "
+            "check blast radius (kind='callers'), inspect incoming/outgoing imports "
+            "(kind='deps'), or summarize a file (kind='file'); prefer this over "
+            "mindmap_build whenever you do not need generated HTML or docs. Never executes "
+            "code or writes files: automatically reuses <project>/mindmap-out/code_graph.json "
+            "when fresh or scans in memory, enforces workspace-root confinement, and returns "
+            "plain text (truncated at 16,000 chars) or a not-found message."
         ),
         "inputSchema": {
             "type": "object",
@@ -252,6 +263,12 @@ def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None
             except ValueError:
                 raise ValueError(f"path escapes workspace root: {raw_reviews}") from None
             argv.extend(["--reviews", reviews_path])
+        if args.get("refresh_readmes") is not None:
+            raw_refresh = args["refresh_readmes"]
+            if not isinstance(raw_refresh, bool):
+                raise ValueError("'refresh_readmes' must be a boolean")
+            if raw_refresh:
+                argv.append("--refresh-readmes")
     elif name == "mindmap_query":
         if args.get("kind") not in ("callers", "deps", "file") or not args.get("target"):
             raise ValueError("'kind' (callers|deps|file) and 'target' are required")

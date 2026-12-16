@@ -207,12 +207,48 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(build_props["lang"]["default"], "en")
         self.assertEqual(build_props["hotspots"]["default"], 20)
         self.assertEqual(build_props["hotspots"]["minimum"], 1)
+        self.assertEqual(build_props["refresh_readmes"]["type"], "boolean")
+        self.assertIs(build_props["refresh_readmes"]["default"], False)
 
         query_props = tools["mindmap_query"]["inputSchema"]["properties"]
         self.assertEqual(query_props["project"]["default"], ".")
         self.assertEqual(query_props["limit"]["default"], 40)
         self.assertEqual(query_props["limit"]["minimum"], 1)
         self.assertEqual(query_props["limit"]["maximum"], 200)
+
+    def test_build_refresh_readmes_preserves_and_overwrites(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "app.py").write_text("def hello():\n    return 1\n", encoding="utf-8")
+
+            with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": tmp}):
+                first = rpc("tools/call", {"name": "mindmap_build", "arguments": {"project": str(proj)}})
+                self.assertFalse(first["result"]["isError"], first)
+                readmes = list((proj / "mindmap-out" / "docs" / "modules").glob("**/README.md"))
+                self.assertTrue(readmes, "expected module README.md to be generated")
+                readme = readmes[0]
+                readme.write_text(readme.read_text(encoding="utf-8") + "\nCUSTOM-NOTE\n", encoding="utf-8")
+
+                preserved = rpc("tools/call", {
+                    "name": "mindmap_build",
+                    "arguments": {"project": str(proj), "refresh_readmes": False},
+                })
+                self.assertFalse(preserved["result"]["isError"], preserved)
+                self.assertIn("CUSTOM-NOTE", readme.read_text(encoding="utf-8"))
+
+                refreshed = rpc("tools/call", {
+                    "name": "mindmap_build",
+                    "arguments": {"project": str(proj), "refresh_readmes": True},
+                })
+                self.assertFalse(refreshed["result"]["isError"], refreshed)
+                self.assertNotIn("CUSTOM-NOTE", readme.read_text(encoding="utf-8"))
+
+                bad = rpc("tools/call", {
+                    "name": "mindmap_build",
+                    "arguments": {"project": str(proj), "refresh_readmes": "yes"},
+                })
+                self.assertTrue(bad["result"]["isError"])
 
 
 if __name__ == "__main__":

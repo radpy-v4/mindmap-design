@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.2.2] - 2026-12-16
+
+### Added
+- **MCP `mindmap_build` `refresh_readmes` option:** exposes `--refresh-readmes` as a boolean parameter (`default: false`) so MCP clients can explicitly regenerate module `README.md` files when desired.
+
+### Changed
+- **Sharper `mindmap_build` vs. `mindmap_query` descriptions:** clarified up front that `mindmap_query` runs standalone without requiring a prior `mindmap_build`, while `mindmap_build` is for generating or refreshing HTML/docs artifacts and persisting `code_graph.json`.
+
 ## [2.2.1] - 2026-12-16
 
 ### Changed
