@@ -1,3 +1,3 @@
 """MindMap Design - turn any code base or Markdown outline into interactive mind maps."""
 
-__version__ = "2.2.0"
+__version__ = "2.2.1"

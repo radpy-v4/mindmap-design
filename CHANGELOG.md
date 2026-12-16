@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.2.1] - 2026-12-16
+
+### Changed
+- **MCP Tool Descriptions, Schemas & Annotations:** expanded `mindmap_build`, `mindmap_query`, and `mindmap_flow` descriptions with usage guidelines, read-only vs. file-write behavior, workspace-root confinement, and output truncation details; added a description to `mindmap_query.kind`, explicit JSON Schema `default`/`minimum`/`maximum` metadata across optional parameters, and MCP `annotations` (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) with schema-quality test coverage.
+
 ## [2.2.0] - 2026-12-16
 
 ### Added
