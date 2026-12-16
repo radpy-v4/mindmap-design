@@ -184,6 +184,36 @@ class McpServerTests(unittest.TestCase):
                 self.assertTrue(esc_rev["result"]["isError"])
                 self.assertIn("escapes workspace root", esc_rev["result"]["content"][0]["text"])
 
+    def test_tool_schemas_have_descriptions_defaults_and_annotations(self):
+        tools = {t["name"]: t for t in rpc("tools/list")["result"]["tools"]}
+        for name, tool in tools.items():
+            self.assertTrue(tool.get("description", "").strip(), f"{name} missing description")
+            ann = tool.get("annotations") or {}
+            for key in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"):
+                self.assertIn(key, ann, f"{name} missing annotation {key}")
+            for prop_name, prop in tool["inputSchema"]["properties"].items():
+                self.assertTrue(
+                    prop.get("description", "").strip(),
+                    f"{name}.{prop_name} missing description",
+                )
+
+        self.assertFalse(tools["mindmap_build"]["annotations"]["readOnlyHint"])
+        self.assertTrue(tools["mindmap_query"]["annotations"]["readOnlyHint"])
+        self.assertTrue(tools["mindmap_flow"]["annotations"]["readOnlyHint"])
+
+        build_props = tools["mindmap_build"]["inputSchema"]["properties"]
+        self.assertEqual(build_props["project"]["default"], ".")
+        self.assertEqual(build_props["output"]["default"], "mindmap-out")
+        self.assertEqual(build_props["lang"]["default"], "en")
+        self.assertEqual(build_props["hotspots"]["default"], 20)
+        self.assertEqual(build_props["hotspots"]["minimum"], 1)
+
+        query_props = tools["mindmap_query"]["inputSchema"]["properties"]
+        self.assertEqual(query_props["project"]["default"], ".")
+        self.assertEqual(query_props["limit"]["default"], 40)
+        self.assertEqual(query_props["limit"]["minimum"], 1)
+        self.assertEqual(query_props["limit"]["maximum"], 200)
+
 
 if __name__ == "__main__":
     unittest.main()

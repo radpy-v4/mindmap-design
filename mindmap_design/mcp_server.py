@@ -22,47 +22,162 @@ PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_OUTPUT_CHARS = 16000
 
-_PROJECT = {"type": "string", "description": "Project directory (default: current directory)"}
+_PROJECT = {
+    "type": "string",
+    "default": ".",
+    "description": "Path to the project root directory (relative to workspace root or absolute path inside it).",
+}
 
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_build",
-        "description": "Scan a project and write mindmap/architecture HTML, Markdown docs and code_graph.json.",
+        "description": (
+            "Statically scan a project and generate the offline 3-tab HTML studio "
+            "(mindmap, architecture, flow), module-first Markdown docs, static_findings.md, "
+            "and code_graph.json. Use when you need visual maps, full project docs, or to "
+            "build/refresh code_graph.json before repeated queries; for quick single lookups "
+            "without writing files use mindmap_query, or mindmap_flow for one Python file's "
+            "CFG JSON. Reads files as text only (never executes code or follows symlinks), "
+            "writes/overwrites files inside output (idempotent, cached), enforces "
+            "workspace-root confinement, and returns a plain-text build summary (truncated at "
+            "16,000 chars)."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "project": _PROJECT,
-                "output": {"type": "string", "description": "Output directory (default: <project>/mindmap-out)"},
-                "lang": {"type": "string", "enum": ["en", "tr"], "description": "UI and docs language (default: config or en)"},
-                "hotspots": {"type": "integer", "description": "Functions shown in Flow Map (default: config or 20)"},
-                "reviews": {"type": "string", "description": "Optional reviews.json path to embed AI review verdicts into HTML"},
+                "output": {
+                    "type": "string",
+                    "default": "mindmap-out",
+                    "description": (
+                        "Output directory for generated HTML, Markdown docs, and code_graph.json. "
+                        "Relative paths resolve inside 'project'."
+                    ),
+                },
+                "lang": {
+                    "type": "string",
+                    "enum": ["en", "tr"],
+                    "default": "en",
+                    "description": (
+                        "Language for generated UI, docs, and static findings ('en' or 'tr'). "
+                        "Defaults to project config or 'en'."
+                    ),
+                },
+                "hotspots": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 20,
+                    "description": (
+                        "Maximum number of highest-complexity functions included in the Flow Map tab "
+                        "(>= 1). Defaults to project config or 20."
+                    ),
+                },
+                "reviews": {
+                    "type": "string",
+                    "description": (
+                        "Optional path to a reviews.json file of AI code-review verdicts to embed "
+                        "into HTML and static_findings.md. Relative paths resolve inside 'project'."
+                    ),
+                },
             },
+        },
+        "annotations": {
+            "title": "Build Mindmap & Docs",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
         },
     },
     {
         "name": "mindmap_query",
-        "description": "Look up callers of a symbol, dependencies of a file, or details of a file in the code graph.",
+        "description": (
+            "Query the project's static code graph for symbol callers, file dependencies, or "
+            "file details (symbols, imports, and database tables). Use before editing to check "
+            "blast radius (kind='callers'), inspect incoming/outgoing imports (kind='deps'), "
+            "or summarize a file (kind='file'); prefer this over mindmap_build for targeted "
+            "read-only lookups. Read-only and side-effect free (never executes code or writes "
+            "files): reuses <project>/mindmap-out/code_graph.json when fresh or scans in "
+            "memory, enforces workspace-root confinement, and returns plain text (truncated at "
+            "16,000 chars) or a not-found message."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "kind": {"type": "string", "enum": ["callers", "deps", "file"]},
-                "target": {"type": "string", "description": "Symbol name or file path"},
+                "kind": {
+                    "type": "string",
+                    "enum": ["callers", "deps", "file"],
+                    "description": (
+                        "Query type: 'callers' finds definitions and call sites of a symbol; "
+                        "'deps' lists outgoing imports and incoming importers of a file; "
+                        "'file' returns a file's summary, symbols, imports, and DB tables."
+                    ),
+                },
+                "target": {
+                    "type": "string",
+                    "description": (
+                        "Symbol name (for 'callers'; exact match first, then case-insensitive "
+                        "substring) or file path / filename suffix (for 'deps' and 'file', "
+                        "e.g. 'src/app.py' or 'routes.py')."
+                    ),
+                },
                 "project": _PROJECT,
-                "limit": {"type": "integer", "description": "Max caller entries to return (default: 40, max: 200)"},
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "default": 40,
+                    "description": "Maximum caller entries to return when kind='callers' (clamped to 1..200).",
+                },
             },
             "required": ["kind", "target"],
+        },
+        "annotations": {
+            "title": "Query Code Graph",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
         },
     },
     {
         "name": "mindmap_flow",
-        "description": "Control-flow analysis of a Python file: returns CFG and static bug flags as JSON.",
+        "description": (
+            "Perform AST-based control-flow graph (CFG) and static bug-risk analysis on a "
+            "single Python (.py) file. Use to inspect functions for unreachable code, swallowed "
+            "exceptions, inconsistent returns, possible infinite loops, deep nesting (>= 4), "
+            "or high cyclomatic complexity (>= 10); for cross-file callers, imports, or "
+            "non-Python files use mindmap_query or mindmap_build. Read-only and side-effect "
+            "free (parses AST without executing code), enforces workspace-root confinement, "
+            "and returns JSON with per-function CFG nodes/edges, metrics, and findings "
+            "(truncated at 16,000 chars) or an error on missing/invalid files."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "file": {"type": "string", "description": "Python source file"},
-                "function": {"type": "string", "description": "Optional function or Class.method"},
+                "file": {
+                    "type": "string",
+                    "description": (
+                        "Path to a Python (.py) source file (relative to workspace root or "
+                        "absolute path inside it)."
+                    ),
+                },
+                "function": {
+                    "type": "string",
+                    "description": (
+                        "Optional filter for a single function or method (e.g. 'process_order' "
+                        "or 'OrderService.cancel'). Omit to analyze all functions in the file."
+                    ),
+                },
             },
             "required": ["file"],
+        },
+        "annotations": {
+            "title": "Analyze Python Control Flow",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
         },
     },
 ]
