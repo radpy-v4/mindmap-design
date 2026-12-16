@@ -35,6 +35,7 @@ All paths must be relative and stay inside the project.
 - Entry point: `python -m mindmap_design.mcp_server` (or `mindmap-mcp [--root <dir>]`).
 - Workspace root confinement: `project`, `output`, and `file` arguments are confined to the current working directory by default, or to `--root` / `MINDMAP_MCP_ROOT` if set. Pass `--root *` or set `MINDMAP_MCP_ROOT=*` to disable confinement.
 - Default build output: when `mindmap_build` omits `output` (or passes a relative path), it resolves relative to `<project>` (e.g. `<project>/mindmap-out`) rather than `MINDMAP_MCP_ROOT` / process CWD.
+- `mindmap_build` parameters: `project`, `output`, `lang` (`"en"` | `"tr"`), `hotspots` (positive int), and `reviews` (confined `reviews.json` path).
 - Protocol version negotiation: supports `2024-11-05`, `2025-03-26`, and `2025-06-18` (falls back to `2024-11-05`).
 
 ## Architecture spec (`mindmap archmap spec.json`)

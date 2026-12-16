@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 - **`--hotspots N` / `max_hotspots`:** configurable Flow Map size (default 20).
 - **`mindmap install-skill` & Packaged Skill Assets:** bundles `SKILL.md` and `references/*.md` into package data and installs them into `.agents/skills`, `~/.gemini/config/skills`, `.claude/skills`, or `.cursor/skills` with one command.
 - **`mindmap-mcp --root <dir>`:** CLI option to set workspace root confinement alongside `MINDMAP_MCP_ROOT`.
+- **MCP `mindmap_build` options:** exposes `lang` (`"en"` | `"tr"`), `hotspots`, and confined `reviews` parameters directly on `mindmap_build`.
 
 ### Fixed
 - **MCP `mindmap_build` default `output` path:** omitting `output` (or passing a relative path) now resolves under `<project>/mindmap-out` instead of `MINDMAP_MCP_ROOT` / process CWD, keeping `code_graph.json` cache hits working across subprojects.

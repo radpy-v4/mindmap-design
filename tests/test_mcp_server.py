@@ -133,6 +133,57 @@ class McpServerTests(unittest.TestCase):
         self.assertTrue(lines[1]["result"]["isError"])
         self.assertIn("escapes workspace root", lines[1]["result"]["content"][0]["text"])
 
+    def test_build_supports_lang_hotspots_and_reviews(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "app.py").write_text(
+                "def risky(x):\n"
+                "    try:\n"
+                "        return x + 1\n"
+                "    except Exception:\n"
+                "        pass\n"
+                "def ok():\n"
+                "    return 1\n",
+                encoding="utf-8",
+            )
+            reviews_file = proj / "reviews.json"
+            reviews_file.write_text(json.dumps([{
+                "code": "REV-1",
+                "verdict": "bug",
+                "file": "app.py",
+                "target": "risky",
+                "title": "Swallows exception",
+            }]), encoding="utf-8")
+
+            with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": tmp}):
+                res = rpc("tools/call", {
+                    "name": "mindmap_build",
+                    "arguments": {
+                        "project": str(proj),
+                        "lang": "tr",
+                        "hotspots": 1,
+                        "reviews": "reviews.json",
+                    },
+                })
+                self.assertFalse(res["result"]["isError"], res)
+                findings_text = (proj / "mindmap-out" / "static_findings.md").read_text(encoding="utf-8")
+                docs_text = (proj / "mindmap-out" / "docs" / "README.md").read_text(encoding="utf-8")
+                self.assertIn("Statik Bulgular", findings_text)
+                self.assertIn("REV-1", findings_text)
+                self.assertIn("Mimari Dokümantasyon Merkezi", docs_text)
+
+                bad_lang = rpc("tools/call", {"name": "mindmap_build", "arguments": {"project": str(proj), "lang": "de"}})
+                self.assertTrue(bad_lang["result"]["isError"])
+                bad_hs = rpc("tools/call", {"name": "mindmap_build", "arguments": {"project": str(proj), "hotspots": 0}})
+                self.assertTrue(bad_hs["result"]["isError"])
+                esc_rev = rpc("tools/call", {
+                    "name": "mindmap_build",
+                    "arguments": {"project": str(proj), "reviews": "../../outside.json"},
+                })
+                self.assertTrue(esc_rev["result"]["isError"])
+                self.assertIn("escapes workspace root", esc_rev["result"]["content"][0]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

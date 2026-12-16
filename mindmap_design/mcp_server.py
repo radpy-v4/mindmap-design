@@ -33,6 +33,9 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "project": _PROJECT,
                 "output": {"type": "string", "description": "Output directory (default: <project>/mindmap-out)"},
+                "lang": {"type": "string", "enum": ["en", "tr"], "description": "UI and docs language (default: config or en)"},
+                "hotspots": {"type": "integer", "description": "Functions shown in Flow Map (default: config or 20)"},
+                "reviews": {"type": "string", "description": "Optional reviews.json path to embed AI review verdicts into HTML"},
             },
         },
     },
@@ -116,6 +119,24 @@ def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None
         except ValueError:
             raise ValueError(f"path escapes workspace root: {raw_out}") from None
         argv = ["build", project, "-o", output, "--docs", "--cache"]
+        if args.get("lang") is not None:
+            lang = str(args["lang"])
+            if lang not in ("en", "tr"):
+                raise ValueError("'lang' must be 'en' or 'tr'")
+            argv.extend(["--lang", lang])
+        if args.get("hotspots") is not None:
+            raw_hotspots = args["hotspots"]
+            if isinstance(raw_hotspots, bool) or int(raw_hotspots) < 1:
+                raise ValueError("'hotspots' must be a positive integer")
+            argv.extend(["--hotspots", str(int(raw_hotspots))])
+        if args.get("reviews"):
+            raw_reviews = str(args["reviews"])
+            rev_candidate = raw_reviews if Path(raw_reviews).is_absolute() else str(Path(project) / raw_reviews)
+            try:
+                reviews_path = _resolve_confined(rev_candidate, workspace_root)
+            except ValueError:
+                raise ValueError(f"path escapes workspace root: {raw_reviews}") from None
+            argv.extend(["--reviews", reviews_path])
     elif name == "mindmap_query":
         if args.get("kind") not in ("callers", "deps", "file") or not args.get("target"):
             raise ValueError("'kind' (callers|deps|file) and 'target' are required")
