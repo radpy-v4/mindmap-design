@@ -21,3 +21,5 @@ examples/radpys/
 # large generated caches (not needed to publish)
 .code_graph_cache.json
 .schema_cache.json
+# local development notes
+docs/v2.3.0-dev-notes.md
