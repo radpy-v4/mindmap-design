@@ -86,6 +86,7 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 | `mindmap flow dosya.py [fn] -o flow.html [--json]` | Visustin tarzı akış diyagramı + statik hata bayrakları + AI hata analizi promptu |
 | `mindmap report reviews.json -o rapor.md` | yapılandırılmış Markdown denetim raporu (özet tablo + bulgular + çözüm kodları) |
 | `mindmap query <callers\|deps\|file> <hedef> [-g code_graph.json]` | sembol çağıranları, dosya bağımlılıkları veya dosya özeti sorgusu |
+| `mindmap install-skill [dizin] [--agent agents\|antigravity\|claude\|cursor] [--global]` | paketlenmiş AI ajan skill'ini (`SKILL.md` + sözleşmeler) proje veya global skill klasörüne kurar |
 | `mindmap init [dizin]` | başlangıç `mindmap.config.json` yazar |
 | `mindmap scan [dizin] -o graph.json` | yalnızca tara |
 | `mindmap render taslak.md -o harita.html` | Markdown → zihin haritası |
@@ -95,17 +96,32 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 
 `examples/sample-shop/` küçük bir demo projedir; üretilen çıktılar `examples/sample-shop-out/` içindedir.
 
-**MCP sunucusu** (MCP destekli IDE/ajanlar): `python -m mindmap_design.mcp_server` (veya PyPI üzerinden `uvx --from mindmap-design mindmap-mcp`) komutu `mindmap_build`, `mindmap_query`, `mindmap_flow` araçlarını sunar. Örnek yapılandırma:
+**AI ajan skill'i:** Ajanın 2 aşamalı inceleme/haritalama iş akışını kendisinin çalıştırması için paketle gelen skill'i tek komutla kurabilirsiniz:
+
+```bash
+mindmap install-skill                              # -> ./.agents/skills/mindmap-design
+mindmap install-skill --agent antigravity --global # -> ~/.gemini/config/skills/mindmap-design (ayrıca: claude, cursor)
+```
+
+**MCP sunucusu** (MCP destekli IDE/ajanlar): `python -m mindmap_design.mcp_server` (veya PyPI üzerinden `uvx --from mindmap-design mindmap-mcp`) komutu `mindmap_build`, `mindmap_query`, `mindmap_flow` araçlarını sunar. Global IDE yapılandırmalarında sunucu proje klasörünüzün içinde başlamayabileceği için `MINDMAP_MCP_ROOT` tanımlayın (veya `args` içinde `"--root", "/projelerinizin/ust/dizini"` geçin):
 
 ```json
-{ "mcpServers": { "mindmap-design": { "command": "uvx", "args": ["--from", "mindmap-design", "mindmap-mcp"] } } }
+{
+  "mcpServers": {
+    "mindmap-design": {
+      "command": "uvx",
+      "args": ["--from", "mindmap-design", "mindmap-mcp"],
+      "env": { "MINDMAP_MCP_ROOT": "/projelerinizin/ust/dizini" }
+    }
+  }
+}
 ```
 
 ## Güvenlik ve gizlilik
 
 * Tarayıcı dosyaları **yalnızca metin olarak okur**; kodunuzu çalıştırmaz, sembolik bağları izlemez.
 * Üretilen HTML tamamen çevrimdışıdır ve tüm başlık/docstring/dosya adlarını kaçışlar.
-* MCP sunucusu `project`, `output` ve `file` yollarını varsayılan olarak geçerli çalışma dizinine (veya `MINDMAP_MCP_ROOT` dizinine) sınırlar; devre dışı bırakmak için `MINDMAP_MCP_ROOT=*` ayarlayın.
+* MCP sunucusu `project`, `output` ve `file` yollarını varsayılan olarak geçerli çalışma dizinine (veya `--root` / `MINDMAP_MCP_ROOT` dizinine) sınırlar; devre dışı bırakmak için `--root *` geçin veya `MINDMAP_MCP_ROOT=*` ayarlayın.
 * Çıktı, projenizin dosya yollarını ve docstring'lerini içerir; paylaşmadan önce gözden geçirin.
 
 ## Lisans

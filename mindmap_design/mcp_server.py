@@ -6,6 +6,7 @@ Run: ``python -m mindmap_design.mcp_server``. Tools: ``mindmap_build``, ``mindma
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import io
 import json
@@ -31,7 +32,7 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "project": _PROJECT,
-                "output": {"type": "string", "description": "Output directory (default: mindmap-out)"},
+                "output": {"type": "string", "description": "Output directory (default: <project>/mindmap-out)"},
             },
         },
     },
@@ -84,14 +85,18 @@ def _run_cli(argv: list[str], max_chars: int = MAX_OUTPUT_CHARS) -> str:
     return text or "ok"
 
 
-def _resolve_confined(value: str, root: Path | None = None) -> str:
+def _resolve_confined(value: str, root: Path | str | None = None) -> str:
     """Resolve ``value`` inside ``root``, ``MINDMAP_MCP_ROOT``, or CWD (set ``*`` to disable)."""
     if root is not None:
-        effective_root = root
+        if str(root).strip() == "*":
+            raw = Path(value)
+            return str(raw.resolve()) if raw.is_absolute() else value
+        effective_root = Path(root)
     else:
         env_root = os.environ.get("MINDMAP_MCP_ROOT", "").strip()
         if env_root == "*":
-            return value
+            raw = Path(value)
+            return str(raw.resolve()) if raw.is_absolute() else value
         effective_root = Path(env_root) if env_root else Path.cwd()
     base = effective_root.resolve()
     raw = Path(value)
@@ -101,10 +106,15 @@ def _resolve_confined(value: str, root: Path | None = None) -> str:
     return str(target)
 
 
-def call_tool(name: str, args: dict[str, Any], workspace_root: Path | None = None) -> str:
+def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None = None) -> str:
     if name == "mindmap_build":
         project = _resolve_confined(str(args.get("project") or "."), workspace_root)
-        output = _resolve_confined(str(args.get("output") or "mindmap-out"), workspace_root)
+        raw_out = str(args.get("output") or "mindmap-out")
+        out_candidate = raw_out if Path(raw_out).is_absolute() else str(Path(project) / raw_out)
+        try:
+            output = _resolve_confined(out_candidate, workspace_root)
+        except ValueError:
+            raise ValueError(f"path escapes workspace root: {raw_out}") from None
         argv = ["build", project, "-o", output, "--docs", "--cache"]
     elif name == "mindmap_query":
         if args.get("kind") not in ("callers", "deps", "file") or not args.get("target"):
@@ -125,12 +135,12 @@ def call_tool(name: str, args: dict[str, Any], workspace_root: Path | None = Non
     return _run_cli(argv)
 
 
-def handle(msg: Any) -> dict[str, Any] | list[dict[str, Any]] | None:
+def handle(msg: Any, workspace_root: Path | str | None = None) -> dict[str, Any] | list[dict[str, Any]] | None:
     """Handle one JSON-RPC message or batch; return a response (None for notifications)."""
     if isinstance(msg, list):
         if not msg:
             return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request"}}
-        out = [r for r in (handle(item) for item in msg) if r is not None]
+        out = [r for r in (handle(item, workspace_root=workspace_root) for item in msg) if r is not None]
         return out or None
     if not isinstance(msg, dict):
         return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request"}}
@@ -160,20 +170,34 @@ def handle(msg: Any) -> dict[str, Any] | list[dict[str, Any]] | None:
     if method == "tools/call":
         params = msg.get("params") or {}
         try:
-            text = call_tool(params.get("name", ""), params.get("arguments") or {})
+            text = call_tool(params.get("name", ""), params.get("arguments") or {}, workspace_root=workspace_root)
             return ok({"content": [{"type": "text", "text": text}], "isError": False})
         except Exception as exc:  # noqa: BLE001 — tool errors are reported in-band
             return ok({"content": [{"type": "text", "text": f"error: {exc}"}], "isError": True})
     return fail(-32601, f"method not found: {method}")
 
 
-def serve() -> int:
+def _make_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="mindmap-mcp", description="Zero-dependency stdio MCP server for mindmap-design.")
+    p.add_argument("--version", action="version", version=f"mindmap-design {__version__}")
+    p.add_argument(
+        "--root",
+        help="confine project/output/file paths to this directory (default: MINDMAP_MCP_ROOT or CWD; '*' to disable)",
+    )
+    return p
+
+
+def serve(argv: list[str] | None = None) -> int:
+    parsed = _make_parser().parse_args(argv)
+    workspace_root: Path | str | None = (
+        ("*" if parsed.root.strip() == "*" else Path(parsed.root)) if parsed.root else None
+    )
     for line in sys.stdin:
         line = line.strip()
         if not line:
             continue
         try:
-            resp = handle(json.loads(line))
+            resp = handle(json.loads(line), workspace_root=workspace_root)
         except json.JSONDecodeError:
             resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}
         if resp is not None:

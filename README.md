@@ -69,15 +69,26 @@ mindmap build . -o mindmap-out --docs --cache   # run in your project root
 ```
 
 * Open `mindmap-out/index.html` in the IDE's browser preview.
-* AI agents: [`AGENTS.md`](AGENTS.md) explains the repo and the commands; copy [`skills/mindmap-design/`](skills/mindmap-design/SKILL.md) into your agent's skills folder (e.g. `.agents/skills/` or `~/.gemini/config/skills/`) so it can run the 2-stage workflow itself.
-* **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` (or `uvx --from mindmap-design mindmap-mcp` once on PyPI) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`. Example config:
-  ```json
-  { "mcpServers": { "mindmap-design": { "command": "python", "args": ["-m", "mindmap_design.mcp_server"] } } }
+* AI agents: [`AGENTS.md`](AGENTS.md) explains the repo and the commands. Install the bundled [`skills/mindmap-design/`](skills/mindmap-design/SKILL.md) skill with one command so your agent can run the 2-stage workflow itself:
+  ```bash
+  mindmap install-skill                              # -> ./.agents/skills/mindmap-design
+  mindmap install-skill --agent antigravity --global # -> ~/.gemini/config/skills/mindmap-design (also: claude, cursor)
+  # Or without cloning/installing globally:
+  uvx --from mindmap-design mindmap install-skill --agent antigravity --global
   ```
-  Or via `uvx` / `pipx` without cloning into every project:
+* **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` (or `uvx --from mindmap-design mindmap-mcp` once on PyPI) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`. For global IDE MCP configs (where the server does not start inside your project folder), set `MINDMAP_MCP_ROOT` or pass `--root /path/to/your/projects`:
   ```json
-  { "mcpServers": { "mindmap-design": { "command": "uvx", "args": ["--from", "mindmap-design", "mindmap-mcp"] } } }
+  {
+    "mcpServers": {
+      "mindmap-design": {
+        "command": "uvx",
+        "args": ["--from", "mindmap-design", "mindmap-mcp"],
+        "env": { "MINDMAP_MCP_ROOT": "/path/to/your/projects" }
+      }
+    }
+  }
   ```
+  (You can also pass `"--root", "/path/to/your/projects"` in `args` instead of `env`.)
 * Ground an agent before it edits code: `mindmap query callers <Symbol> -g mindmap-out/code_graph.json`.
 * Add `mindmap-out/` to your project's `.gitignore`.
 
@@ -113,6 +124,7 @@ Files that no module claims land in *Shared & Unassigned*. Note: `.gitignore` is
 | `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
 | `mindmap report reviews.json -o report.md` | structured Markdown audit report (summary table + findings + code fixes) |
 | `mindmap query <callers\|deps\|file> <target> [-g code_graph.json]` | instant lookup of symbol callers, file dependencies, or file details |
+| `mindmap install-skill [dir] [--agent agents\|antigravity\|claude\|cursor] [--global]` | install the bundled AI agent skill (`SKILL.md` + contracts) into a project or global skills folder |
 | `mindmap init [dir]` | write a starter `mindmap.config.json` |
 | `mindmap scan [dir] -o graph.json` | scan only |
 | `mindmap render outline.md -o map.html` | Markdown outline → mind map |
@@ -143,7 +155,7 @@ Files that no module claims land in *Shared & Unassigned*. Note: `.gitignore` is
 * The scanner **only reads files as text**; it never imports or runs your code and never follows symlinks.
 * Generated HTML is fully offline (no CDN, no web fonts, no network calls) and escapes every title, docstring and file name.
 * `mindmap.config.json` paths must be relative to the project; unknown keys are rejected.
-* The MCP server confines `project`, `output`, and `file` paths to the current working directory (or `MINDMAP_MCP_ROOT`; set `MINDMAP_MCP_ROOT=*` to disable).
+* The MCP server confines `project`, `output`, and `file` paths to the current working directory (or `--root` / `MINDMAP_MCP_ROOT`; pass `--root *` or set `MINDMAP_MCP_ROOT=*` to disable).
 * Output contains file paths and docstrings of your project - review before publishing.
 
 ## Development

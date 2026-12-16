@@ -38,7 +38,7 @@ mindmap-mcp = "mindmap_design.mcp_server:serve"
 include = ["mindmap_design*"]
 
 [tool.setuptools.package-data]
-mindmap_design = ["assets/*.html"]
+mindmap_design = ["assets/*.html", "assets/skill/*.md", "assets/skill/references/*.md"]
 
 [tool.ruff]
 target-version = "py39"

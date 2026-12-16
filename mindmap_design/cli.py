@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from importlib import resources
 from pathlib import Path
 
 from . import __version__
@@ -24,7 +25,21 @@ from .render import (
 )
 from .scanner import CodeGraph
 
-COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow", "report"}
+COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow", "report", "install-skill"}
+
+SKILL_FILES = (
+    "SKILL.md",
+    "references/authoring-contract.md",
+    "references/delivery-contract.md",
+    "references/review-contract.md",
+)
+
+_AGENT_SKILL_DIRS: dict[str, tuple[str, str]] = {
+    "agents": (".agents/skills", ".agents/skills"),
+    "antigravity": (".agents/skills", ".gemini/config/skills"),
+    "claude": (".claude/skills", ".claude/skills"),
+    "cursor": (".cursor/skills", ".cursor/skills"),
+}
 
 
 def _utf8_console() -> None:
@@ -212,6 +227,27 @@ def cmd_query(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_install_skill(args: argparse.Namespace) -> int:
+    if args.dest:
+        base = Path(args.dest).expanduser()
+        target_dir = base if base.name == "mindmap-design" else base / "mindmap-design"
+    else:
+        local_rel, global_rel = _AGENT_SKILL_DIRS[args.agent]
+        base = (Path.home() / global_rel) if args.global_install else Path(local_rel)
+        target_dir = base / "mindmap-design"
+    target_dir = target_dir.resolve()
+    if target_dir.exists() and not target_dir.is_dir():
+        raise ValueError(f"destination is not a directory: {target_dir}")
+    skill_root = resources.files("mindmap_design").joinpath("assets", "skill")
+    for rel in SKILL_FILES:
+        content = skill_root.joinpath(*rel.split("/")).read_text(encoding="utf-8")
+        dest_file = target_dir / rel
+        dest_file.parent.mkdir(parents=True, exist_ok=True)
+        dest_file.write_text(content, encoding="utf-8")
+    print(f"Installed mindmap-design skill ({len(SKILL_FILES)} files) -> {target_dir}")
+    return 0
+
+
 def _positive_int(value: str) -> int:
     try:
         number = int(value)
@@ -308,6 +344,14 @@ def make_parser() -> argparse.ArgumentParser:
     q.add_argument("-c", "--config", help="path to mindmap.config.json")
     q.add_argument("--limit", type=int, default=40, help="max caller entries to show (default: 40)")
     q.set_defaults(func=cmd_query)
+
+    isk = sub.add_parser("install-skill", help="install the mindmap-design AI agent skill into a project or global skills folder")
+    isk.add_argument("dest", nargs="?", help="optional target skills directory (default: agent-specific skills folder)")
+    isk.add_argument("--agent", choices=sorted(_AGENT_SKILL_DIRS), default="agents",
+                     help="target agent convention when dest is omitted (default: agents)")
+    isk.add_argument("-g", "--global", dest="global_install", action="store_true",
+                     help="install into the user's home global skills directory instead of the current project")
+    isk.set_defaults(func=cmd_install_skill)
     return p
 
 

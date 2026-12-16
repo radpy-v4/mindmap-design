@@ -7,8 +7,11 @@ All notable changes to this project will be documented in this file.
 ### Added
 - **`static_findings.md` (unverified candidates):** `mindmap build` now writes every static flag in the project as a compact table (bug-risk first, maintainability capped at 100 rows with an explicit notice), so nothing beyond the Flow Map's top-N is lost. Rows are linked to the matching `--reviews` entry (same function, by `target` or `line`). Flow Map shows "Top N of M functions · K flagged · full list: static_findings.md".
 - **`--hotspots N` / `max_hotspots`:** configurable Flow Map size (default 20).
+- **`mindmap install-skill` & Packaged Skill Assets:** bundles `SKILL.md` and `references/*.md` into package data and installs them into `.agents/skills`, `~/.gemini/config/skills`, `.claude/skills`, or `.cursor/skills` with one command.
+- **`mindmap-mcp --root <dir>`:** CLI option to set workspace root confinement alongside `MINDMAP_MCP_ROOT`.
 
 ### Fixed
+- **MCP `mindmap_build` default `output` path:** omitting `output` (or passing a relative path) now resolves under `<project>/mindmap-out` instead of `MINDMAP_MCP_ROOT` / process CWD, keeping `code_graph.json` cache hits working across subprojects.
 - **`INFINITE_LOOP_RISK` on generators:** `while True` loops that `yield` / `yield from` (consumer-paced generators) are no longer flagged; a yield inside a nested function does not hide a real hang.
 
 ## [2.1.0] - 2026-12-15

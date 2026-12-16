@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -503,6 +504,37 @@ class EdgeCaseTests(unittest.TestCase):
         self.assertGreaterEqual(len(refs), 3)
         for rel in refs:
             self.assertTrue((skill_dir / rel).is_file(), f"Missing skill reference: {rel}")
+
+    def test_packaged_skill_matches_source_and_install_skill_cli(self):
+        from mindmap_design.cli import SKILL_FILES
+
+        src_dir = ROOT / "skills" / "mindmap-design"
+        pkg_dir = ROOT / "mindmap_design" / "assets" / "skill"
+        src_rels = {p.relative_to(src_dir).as_posix() for p in src_dir.rglob("*") if p.is_file()}
+        pkg_rels = {p.relative_to(pkg_dir).as_posix() for p in pkg_dir.rglob("*") if p.is_file()}
+        self.assertEqual(src_rels, set(SKILL_FILES))
+        self.assertEqual(pkg_rels, set(SKILL_FILES))
+        for rel in SKILL_FILES:
+            self.assertEqual((src_dir / rel).read_text(encoding="utf-8"), (pkg_dir / rel).read_text(encoding="utf-8"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. Custom parent dir installs into <tmp>/mindmap-design/
+            self.assertEqual(cli_main(["install-skill", tmp]), 0)
+            for rel in SKILL_FILES:
+                self.assertTrue((Path(tmp) / "mindmap-design" / rel).is_file())
+
+            # 2. Dir already named mindmap-design does not double-nest
+            direct = Path(tmp) / "custom" / "mindmap-design"
+            self.assertEqual(cli_main(["install-skill", str(direct)]), 0)
+            self.assertTrue((direct / "SKILL.md").is_file())
+            self.assertFalse((direct / "mindmap-design").exists())
+
+            # 3. --agent antigravity --global targets ~/.gemini/config/skills/mindmap-design
+            fake_home = Path(tmp) / "home"
+            with mock.patch.object(Path, "home", return_value=fake_home):
+                self.assertEqual(cli_main(["install-skill", "--agent", "antigravity", "--global"]), 0)
+            for rel in SKILL_FILES:
+                self.assertTrue((fake_home / ".gemini" / "config" / "skills" / "mindmap-design" / rel).is_file())
 
     def test_wave1_parser_flow_scanner_and_query_regressions(self):
         # 1. Parser: code fences ignored, multiple H1 preserved, #42 not stripped

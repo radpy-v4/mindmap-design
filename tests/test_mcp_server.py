@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import sys
@@ -9,7 +10,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from mindmap_design.mcp_server import _run_cli, handle  # noqa: E402
+from mindmap_design.mcp_server import _run_cli, handle, serve  # noqa: E402
 
 SAMPLE = ROOT / "examples" / "sample-shop"
 
@@ -90,6 +91,47 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(r1["result"]["protocolVersion"], "2025-03-26")
         r2 = rpc("initialize", {"protocolVersion": "1999-01-01"})
         self.assertEqual(r2["result"]["protocolVersion"], "2024-11-05")
+
+    def test_build_default_output_resolves_inside_project_not_mcp_root(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as parent:
+            subproj = Path(parent) / "subproj"
+            subproj.mkdir()
+            (subproj / "app.py").write_text("def greet():\n    return 1\n", encoding="utf-8")
+
+            with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": parent}):
+                res = rpc("tools/call", {"name": "mindmap_build", "arguments": {"project": str(subproj)}})
+                self.assertFalse(res["result"]["isError"], res)
+                self.assertTrue((subproj / "mindmap-out" / "code_graph.json").is_file())
+                self.assertFalse((Path(parent) / "mindmap-out").exists())
+
+                q = rpc("tools/call", {"name": "mindmap_query",
+                                       "arguments": {"kind": "file", "target": "app.py", "project": str(subproj)}})
+                self.assertFalse(q["result"]["isError"], q)
+                self.assertIn("greet", q["result"]["content"][0]["text"])
+
+                escaped = rpc("tools/call", {"name": "mindmap_build",
+                                             "arguments": {"project": str(subproj), "output": "../../outside"}})
+                self.assertTrue(escaped["result"]["isError"])
+                self.assertIn("escapes workspace root", escaped["result"]["content"][0]["text"])
+
+    def test_serve_root_cli_flag(self):
+        reqs = "\n".join([
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                        "params": {"name": "mindmap_flow", "arguments": {"file": "src/shop/services/orders.py"}}}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                        "params": {"name": "mindmap_flow", "arguments": {"file": "../outside.py"}}}),
+        ]) + "\n"
+        stdin, stdout = io.StringIO(reqs), io.StringIO()
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("MINDMAP_MCP_ROOT", None)
+            with mock.patch.object(sys, "stdin", stdin), mock.patch.object(sys, "stdout", stdout):
+                rc = serve(["--root", str(SAMPLE)])
+        self.assertEqual(rc, 0)
+        lines = [json.loads(line) for line in stdout.getvalue().splitlines() if line.strip()]
+        self.assertEqual(len(lines), 2)
+        self.assertFalse(lines[0]["result"]["isError"], lines[0])
+        self.assertTrue(lines[1]["result"]["isError"])
+        self.assertIn("escapes workspace root", lines[1]["result"]["content"][0]["text"])
 
 
 if __name__ == "__main__":
