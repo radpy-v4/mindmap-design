@@ -10,8 +10,8 @@ from pathlib import Path
 from . import __version__
 from .autospec import build_arch_spec
 from .config import CONFIG_NAMES, ConfigError, load_config
-from .docs import write_docs, write_review_report
-from .flow import analyze_project_hotspots, analyze_python_file
+from .docs import write_docs, write_review_report, write_static_findings
+from .flow import analyze_project, analyze_python_file
 from .modules import build_modules, unmatched_patterns
 from .outline import build_outline
 from .query import format_callers, format_deps, format_file, load_graph_data
@@ -81,7 +81,16 @@ def cmd_build(args: argparse.Namespace) -> int:
         spec = build_arch_spec(graph, modules, cfg)
     archmap = build_archmap(spec, out_dir / "architecture.html", title=f"{cfg.display_name} — Architecture", reviews=reviews)
     print(f"Architecture map    -> {archmap}")
-    flow_data = analyze_project_hotspots(root, list(graph.files.keys()), lang=cfg.lang)
+    max_hotspots = args.hotspots or cfg.max_hotspots
+    flow_data, static_findings = analyze_project(root, list(graph.files.keys()), max_functions=max_hotspots, lang=cfg.lang)
+    if flow_data["total_functions"]:
+        findings_path = write_static_findings(
+            static_findings, out_dir / "static_findings.md", title=cfg.display_name, lang=cfg.lang, reviews=reviews,
+            total_functions=flow_data["total_functions"], flagged_functions=flow_data["flagged_functions"],
+            shown=len(flow_data["functions"]))
+        flow_data["findings_file"] = findings_path.name
+        print(f"Static findings     -> {findings_path} ({len(static_findings)} unverified flag(s) in "
+              f"{flow_data['flagged_functions']} function(s))")
     unified = build_unified(outline_path, spec, out_dir / "index.html", title=cfg.display_name, lang=cfg.lang,
                             flow_data=flow_data, reviews=reviews)
     print(f"Unified studio      -> {unified}")
@@ -203,6 +212,16 @@ def cmd_query(args: argparse.Namespace) -> int:
     return 0
 
 
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a positive integer, got '{value}'") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"expected a positive integer, got '{value}'")
+    return number
+
+
 def make_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mindmap", description="Interactive mind maps of any code base or Markdown outline.")
     p.add_argument("--version", action="version", version=f"mindmap-design {__version__}")
@@ -222,6 +241,9 @@ def make_parser() -> argparse.ArgumentParser:
     b.add_argument("--cache", action="store_true", help="also write the raw code graph as JSON")
     b.add_argument("--reviews", help="optional JSON file of AI review verdicts to embed in HTML")
     b.add_argument("--report", help="also write a Markdown audit report from --reviews")
+    b.add_argument("--hotspots", type=_positive_int, metavar="N",
+                   help="functions shown in the Flow Map (default: max_hotspots from config, else 20); "
+                        "static_findings.md always lists every flag")
     b.set_defaults(func=cmd_build)
 
     i = sub.add_parser("init", help="write a starter mindmap.config.json with auto-detected modules")

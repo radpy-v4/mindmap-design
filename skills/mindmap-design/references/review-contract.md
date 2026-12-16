@@ -72,3 +72,12 @@ mindmap report reviews.json -o audit_report.md --title "Module Name" [--lang tr]
 # or 3-tab studio + report:
 mindmap build <project> -o mindmap-out --docs --cache --reviews reviews.json --report audit_report.md [--lang tr]
 ```
+
+### Verified vs. candidate findings
+
+`mindmap build` also writes `static_findings.md`: **every** static flag in the project (the Flow Map shows only the top 20 functions; `--hotspots N` / `max_hotspots` changes that). It is deterministic and costs no tokens to generate.
+
+- `audit_report.md` = AI-verified findings with evidence and fixes. `static_findings.md` = **unverified candidates**. Never present a static flag as a confirmed bug.
+- The "Related AI review" column links a row to your `reviews.json` entry when it is in the same function (by `target`, or a `line` inside the function). That means the function was examined, not that this exact flag was confirmed.
+- Triage loop: fix the verified findings → `mindmap build` again (fixed functions drop out) → verify the next candidates in priority order (`UNREACHABLE_CODE`, `INFINITE_LOOP_RISK` first, then `SWALLOWED_EXCEPTION`/`INCONSISTENT_RETURN`; `DEEP_NESTING`/`HIGH_COMPLEXITY` are maintainability signals, not bugs).
+- Token budget: do not read the whole file by default. Read the summary table and the first rows, or only the rows for the file you are working on.

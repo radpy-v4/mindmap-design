@@ -98,6 +98,19 @@ def _has_non_break_exit(stmts: list[ast.stmt]) -> bool:
     return False
 
 
+def _has_yield(stmts: list[ast.stmt]) -> bool:
+    """True if ``stmts`` yield: a generator loop is paced by its consumer, so it is not a hang risk."""
+    stack: list[ast.AST] = list(stmts)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.Yield, ast.YieldFrom)):
+            return True
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        stack.extend(ast.iter_child_nodes(node))
+    return False
+
+
 class _CFGBuilder:
     def __init__(self, lang: str = "en") -> None:
         self.t = TEXT.get(lang, TEXT["en"])
@@ -264,7 +277,7 @@ class _CFGBuilder:
             loop_id = self._add_node("loop", f"while {_short_expr(stmt.test)}?", sline, sline)
             self._connect_all(incoming, loop_id)
             always_true = _is_always_true(stmt.test)
-            if always_true and not _has_loop_exit(stmt.body):
+            if always_true and not _has_loop_exit(stmt.body) and not _has_yield(stmt.body):
                 self.findings.append({
                     "severity": "error",
                     "code": "INFINITE_LOOP_RISK",
@@ -430,16 +443,24 @@ def analyze_python_file(file_path: str | Path, func_name: str | None = None, lan
     return analyze_python_source(source, filename=path.as_posix(), func_name=func_name, lang=lang)
 
 
-def analyze_project_hotspots(root: Path, rel_files: list[str], max_functions: int = 20, lang: str = "en") -> dict[str, Any]:
-    """Scan Python files in a project and return the top ``max_functions`` risk/complexity hotspots."""
+def analyze_project(root: Path, rel_files: list[str], max_functions: int = 20,
+                    lang: str = "en") -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Scan Python files once and return ``(hotspots, findings)``.
+
+    * ``hotspots`` - the top ``max_functions`` risk/complexity functions with full CFGs (what the Flow Map
+      renders), plus ``total_functions`` / ``flagged_functions`` counters so the UI can say "top N of M".
+    * ``findings`` - a compact record for **every** static flag in the project (no code, no CFG), used for
+      ``static_findings.md``. Nothing is dropped just because the Flow Map shows only the top N.
+    """
     title = "Proje Risk Odakları" if lang == "tr" else "Project Hotspots"
-    if max_functions <= 0:
-        return {"file": title, "lang": lang, "multi_file": True, "source_lines": [], "functions": []}
+    max_functions = max(0, max_functions)
 
     def sort_key(f: dict[str, Any]) -> tuple[int, int, int, str, int]:
         return (-len(f["findings"]), -f["complexity"], -f["max_depth"], f["file"], f["line"])
 
     collected: list[dict[str, Any]] = []
+    findings: list[dict[str, Any]] = []
+    total_functions = flagged_functions = 0
     for rel in rel_files:
         if not rel.lower().endswith((".py", ".pyw")):
             continue
@@ -453,6 +474,14 @@ def analyze_project_hotspots(root: Path, rel_files: list[str], max_functions: in
         for fn in data["functions"]:
             if fn["name"] == "<module>" and not fn["findings"] and fn["complexity"] <= 1:
                 continue
+            total_functions += 1
+            if fn["findings"]:
+                flagged_functions += 1
+                findings.extend({
+                    "severity": f["severity"], "code": f["code"], "file": rel, "line": f["line"],
+                    "function": fn["name"], "fn_line": fn["line"], "fn_end": fn["end_line"],
+                    "complexity": fn["complexity"], "max_depth": fn["max_depth"],
+                } for f in fn["findings"])
             fn["file"] = rel
             fn["code_slice"] = src_lines[max(0, fn["line"] - 1): fn["end_line"]]
             collected.append(fn)
@@ -461,10 +490,19 @@ def analyze_project_hotspots(root: Path, rel_files: list[str], max_functions: in
             collected = collected[:max_functions]
 
     collected.sort(key=sort_key)
-    return {
+    shown = collected[:max_functions]
+    hotspots = {
         "file": title,
         "lang": lang,
         "multi_file": True,
         "source_lines": [],
-        "functions": collected[:max_functions],
+        "functions": shown,
+        "total_functions": total_functions,
+        "flagged_functions": flagged_functions,
     }
+    return hotspots, findings
+
+
+def analyze_project_hotspots(root: Path, rel_files: list[str], max_functions: int = 20, lang: str = "en") -> dict[str, Any]:
+    """Scan Python files in a project and return the top ``max_functions`` risk/complexity hotspots."""
+    return analyze_project(root, rel_files, max_functions=max_functions, lang=lang)[0]

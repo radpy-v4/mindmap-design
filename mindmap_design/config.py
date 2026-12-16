@@ -27,7 +27,7 @@ LANGUAGES = {
 KNOWN_KEYS = {
     "name", "version", "description", "lang", "include", "exclude_dirs", "extensions", "modules",
     "layers", "schema_files", "common_rules", "max_files_per_module", "max_symbols_per_file", "max_edges",
-    "max_file_kb", "architecture_spec", "outline_markdown",
+    "max_file_kb", "max_hotspots", "architecture_spec", "outline_markdown",
 }
 
 _LANG_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
@@ -60,6 +60,7 @@ class Config:
     max_symbols_per_file: int = 12
     max_edges: int = 90
     max_file_kb: int = 2048
+    max_hotspots: int = 20
     architecture_spec: str = ""
     outline_markdown: str = ""
     config_path: Path | None = None
@@ -132,7 +133,7 @@ def load_config(root: Path, path: Path | None = None) -> Config:
         if not isinstance(raw["common_rules"], list) or not all(isinstance(r, str) for r in raw["common_rules"]):
             raise ConfigError("common_rules: expected a list of strings")
         cfg.common_rules = [r.strip() for r in raw["common_rules"] if r.strip()]
-    for key in ("max_files_per_module", "max_symbols_per_file", "max_edges", "max_file_kb"):
+    for key in ("max_files_per_module", "max_symbols_per_file", "max_edges", "max_file_kb", "max_hotspots"):
         if key in raw:
             if not isinstance(raw[key], int) or raw[key] < 1:
                 raise ConfigError(f"{key}: expected a positive integer")

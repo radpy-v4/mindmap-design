@@ -17,6 +17,7 @@ Auto-detected in the project directory (also `.mindmap.json`) or passed with `-c
 | `schema_files` | string[] | auto (`*schema*.sql`) | SQL files with `CREATE TABLE` used to detect table usage and populate `schema.md` |
 | `common_rules` | string[] | `[]` | project-wide rules appended to every module in `architecture.html` and `docs/` |
 | `max_files_per_module` / `max_symbols_per_file` / `max_edges` / `max_file_kb` | int | 30 / 12 / 90 / 2048 | size limits |
+| `max_hotspots` | int | 20 | functions shown in the Flow Map (CLI: `build --hotspots N`); `static_findings.md` always lists every flag |
 | `outline_markdown` | string | – | use this hand-written outline instead of the generated one |
 | `architecture_spec` | string | – | use this hand-written spec instead of the generated one |
 
@@ -26,6 +27,7 @@ All paths must be relative and stay inside the project.
 
 - `mindmap build [dir] --docs [--refresh-readmes] [--cache]`: generates per-module `README.md`, `files.md`, `graph.md`, and `schema.md`. Existing `README.md` files are preserved unless `--refresh-readmes` is passed.
 - `mindmap query <callers|deps|file> <target> [-g code_graph.json] [-p project]`: instant lookup of symbol callers, file dependencies, or file summary.
+- `mindmap build ... [--hotspots N]`: also writes `static_findings.md` (Python projects) - every static flag as a compact, unverified-candidate table, bug-risk flags first (`UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `SWALLOWED_EXCEPTION`, `INCONSISTENT_RETURN`), then at most 100 maintainability signals (`DEEP_NESTING`, `HIGH_COMPLEXITY`). With `--reviews`, rows in a function the AI already reviewed show that review's code.
 
 ## MCP server
 

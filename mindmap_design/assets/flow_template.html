@@ -303,6 +303,7 @@
         <div class="metric-pill"><span data-i18n="cc">CC</span>: <strong id="metricCC">1</strong></div>
         <div class="metric-pill"><span data-i18n="depth">Depth</span>: <strong id="metricDepth">0</strong></div>
         <div class="metric-pill"><span data-i18n="risks">Risks</span>: <strong id="metricRisks">0</strong></div>
+        <div class="metric-pill" id="metricScope" style="display:none;"></div>
       </div>
       <svg id="flowSvg">
         <defs>
@@ -341,6 +342,7 @@
     const I18N = {
       en: {
         cc: "Complexity", depth: "Max Depth", risks: "Flags",
+        scope: "Top {shown} of {total} functions · {flagged} flagged", scope_file: " · full list: {file}",
         findings_h: "Static Risk & Bug Flags", no_findings: "✓ No static risk flags detected in this function.",
         copy_bug: "🐞 Copy AI Bug-Hunt Prompt", copied: "✓ Copied!", export_svg: "⬇ SVG",
         open_mindmap_t: "Show in Mind Map", open_arch_t: "Show in Architecture Map",
@@ -348,6 +350,7 @@
       },
       tr: {
         cc: "Karmaşıklık", depth: "Maks. Derinlik", risks: "Uyarı",
+        scope: "İlk {shown} / {total} fonksiyon · {flagged} bayraklı", scope_file: " · tam liste: {file}",
         findings_h: "Statik Risk & Hata Bayrakları", no_findings: "✓ Bu fonksiyonda statik risk bayrağı bulunamadı.",
         copy_bug: "🐞 AI Hata Analizi Kopyala", copied: "✓ Kopyalandı!", export_svg: "⬇ SVG",
         open_mindmap_t: "Zihin Haritasında Göster", open_arch_t: "Mimari Haritada Göster",
@@ -361,6 +364,19 @@
     document.querySelectorAll("[data-i18n-title]").forEach(el => {
       if (L[el.dataset.i18nTitle]) el.title = L[el.dataset.i18nTitle];
     });
+
+    // "Top N of M": the selector lists only the riskiest functions; say so (textContent only, never innerHTML).
+    (function () {
+      const total = Number(FLOW_DATA.total_functions) || 0;
+      const shown = (FLOW_DATA.functions || []).length;
+      if (!FLOW_DATA.multi_file || total <= shown) return;
+      const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k]));
+      let text = fill(L.scope || I18N.en.scope, { shown, total, flagged: Number(FLOW_DATA.flagged_functions) || 0 });
+      if (FLOW_DATA.findings_file) text += fill(L.scope_file || I18N.en.scope_file, { file: String(FLOW_DATA.findings_file) });
+      const pill = document.getElementById("metricScope");
+      pill.textContent = text;
+      pill.style.display = "";
+    })();
 
     const fnSelect = document.getElementById("fnSelect");
     const flowPane = document.getElementById("flowPane");

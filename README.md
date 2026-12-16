@@ -34,6 +34,7 @@ Point it at any code base and get an offline **3-tab HTML studio** (`index.html`
 | `mindmap.html` | `project → modules → files → classes / functions`, foldable, searchable (Ctrl+K), docstrings shown as grounded citations + **Copy AI Context** |
 | `architecture.html` | modules placed in layers (presentation / application / domain / data / tooling) with dependency arrows, click-for-details drawer and a guided *dependency tour* |
 | `mindmap flow <file.py>` | Visustin-style control-flow flowchart + synchronized source code + static bug flags + **Copy AI Bug-Hunt Prompt** |
+| `static_findings.md` | **Every** static flag in the project as a compact table (Flow Map shows only the top 20 functions). *Unverified candidates* - ranked bug-risk first, linked to the matching `audit_report.md` entry when the AI already reviewed that function |
 
 It also renders **any Markdown outline** (research notes, whitepapers, plans) as a mind map.
 
@@ -107,7 +108,7 @@ Files that no module claims land in *Shared & Unassigned*. Note: `.gitignore` is
 
 | Command | Purpose |
 | :-- | :-- |
-| `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--lang tr]` | scan → outline → `index.html` (unified) + `mindmap.html` + `architecture.html` (+ 4-file docs, + JSON) |
+| `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--hotspots N] [--lang tr]` | scan → outline → `index.html` (unified) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4-file docs, + JSON). `--hotspots N` / config `max_hotspots` sets how many functions the Flow Map shows (default 20); `static_findings.md` always lists every flag |
 | `mindmap merge outline.md spec.json [--flow file.py] -o studio.html` | combine Mind Map + Architecture Map (+ optional Flow Map) into one unified HTML |
 | `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
 | `mindmap report reviews.json -o report.md` | structured Markdown audit report (summary table + findings + code fixes) |

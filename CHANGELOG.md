@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [2.1.0] - 2026-12-15
 
 ### Added
+- **`static_findings.md` (unverified candidates):** `mindmap build` now writes every static flag in the project as a compact table (bug-risk first, maintainability capped at 100 rows with an explicit notice), so nothing beyond the Flow Map's top-N is lost. Rows are linked to the matching `--reviews` entry (same function, by `target` or `line`). Flow Map shows "Top N of M functions · K flagged · full list: static_findings.md".
+- **`--hotspots N` / `max_hotspots`:** configurable Flow Map size (default 20).
 - **Incremental `--cache` & Query Freshness:** `mindmap build --cache` reuses unchanged file parse results by `mtime_ns` and `size` while preserving truncation metadata; `mindmap query` automatically detects stale, added, or removed files in `mindmap-out/code_graph.json`.
 - **MCP Workspace Root Confinement & Protocol Negotiation:** `mindmap-mcp` confines `project`, `output`, and `file` paths to CWD (or `MINDMAP_MCP_ROOT`; `*` to opt out) and negotiates MCP protocol versions (`2024-11-05`, `2025-03-26`, `2025-06-18`).
 - **JS/TS Method & Comment-Aware Parsing:** Extracts class methods with parent/brace scope tracking and ignores calls inside comments and string literals.
@@ -13,6 +15,7 @@ All notable changes to this project will be documented in this file.
 - **CI Lint & Edge-Case Tests:** Added `ruff` lint job to CI and unit tests for Unicode (Turkish/emoji/CJK), invalid UTF-8 bytes, corrupt config JSON, syntax errors in `mindmap flow`, and empty Markdown outlines.
 
 ### Fixed
+- **`INFINITE_LOOP_RISK` on generators:** `while True` loops that `yield` / `yield from` (consumer-paced generators) are no longer flagged; a yield inside a nested function does not hide a real hang.
 - **`INFINITE_LOOP_RISK` & Hotspot Ranking:** `_has_loop_exit` and `_has_non_break_exit` now inspect `ExceptHandler` and `match_case` bodies; `analyze_project_hotspots` streams files with bounded memory without dropping `UNREACHABLE_CODE` or other findings.
 
 ## [2.0.0] - 2026-12-15

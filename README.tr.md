@@ -34,6 +34,7 @@ Herhangi bir kod tabanını gösterin; tek bir **3 sekmeli çevrimdışı HTML s
 | `mindmap.html` | `proje → modüller → dosyalar → sınıf / fonksiyonlar`; katlanabilir, aranabilir (Ctrl+K); docstring'ler kaynak alıntısı + **AI Bağlamı Kopyala** |
 | `architecture.html` | modüller katmanlara (sunum / uygulama / domain / veri / araçlar) yerleşir; bağımlılık okları, detay çekmecesi ve adım adım *bağımlılık turu* |
 | `mindmap flow <dosya.py>` | Visustin tarzı kontrol akışı diyagramı + senkron kaynak kod + statik hata bayrakları + **AI Hata Analizi Kopyala** |
+| `static_findings.md` | Projedeki **tüm** statik bayraklar kompakt bir tabloda (Kod Akışı haritası yalnızca ilk 20 fonksiyonu gösterir). *Doğrulanmamış adaylar*: önce hata riski, AI aynı fonksiyonu incelediyse ilgili `audit_report.md` kaydıyla eşleşir |
 
 Ayrıca **herhangi bir Markdown taslağını** (araştırma notu, makale, plan) zihin haritasına çevirir.
 
@@ -80,7 +81,7 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 
 | Komut | Amaç |
 | :-- | :-- |
-| `mindmap build [dizin] -o çıktı [--docs] [--refresh-readmes] [--cache] [--lang tr]` | tara → taslak → `index.html` (birleşik) + `mindmap.html` + `architecture.html` (+ 4 dosyalı doküman, + JSON) |
+| `mindmap build [dizin] -o çıktı [--docs] [--refresh-readmes] [--cache] [--hotspots N] [--lang tr]` | tara → taslak → `index.html` (birleşik) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4 dosyalı doküman, + JSON). `--hotspots N` / config `max_hotspots` Kod Akışı haritasında kaç fonksiyon gösterileceğini belirler (varsayılan 20); `static_findings.md` her zaman tüm bayrakları listeler |
 | `mindmap merge taslak.md spec.json [--flow dosya.py] -o studio.html` | Zihin Haritası + Mimari Harita (+ isteğe bağlı Kod Akışı) tek birleşik HTML'de |
 | `mindmap flow dosya.py [fn] -o flow.html [--json]` | Visustin tarzı akış diyagramı + statik hata bayrakları + AI hata analizi promptu |
 | `mindmap report reviews.json -o rapor.md` | yapılandırılmış Markdown denetim raporu (özet tablo + bulgular + çözüm kodları) |
