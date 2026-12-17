@@ -15,7 +15,7 @@ from .docs import write_docs, write_review_report, write_static_findings, write_
 from .flow import analyze_project, analyze_python_file
 from .modules import build_modules, flat_mega_warnings, module_of_file, unmatched_patterns
 from .outline import build_outline
-from .query import format_callers, format_deps, format_file, load_graph_data
+from .query import QUERY_KINDS, format_query_result, load_graph_data, run_query
 from .render import (
     build_archmap,
     build_mindmap,
@@ -245,18 +245,18 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 
 def cmd_query(args: argparse.Namespace) -> int:
+    if args.kind != "overview" and not (args.target and str(args.target).strip()):
+        raise ValueError(f"'target' is required for query kind '{args.kind}'")
+    if args.depth is not None and (args.depth < 1 or args.depth > 5):
+        raise ValueError(f"'--depth' must be between 1 and 5, got {args.depth}")
     proj_arg = args.project if args.project is not None else ("." if args.graph is None else None)
     data = load_graph_data(
         Path(args.graph).resolve() if args.graph else None,
         Path(proj_arg).resolve() if proj_arg else None,
         Path(args.config).resolve() if args.config else None,
     )
-    if args.kind == "callers":
-        print(format_callers(data, args.target, limit=args.limit))
-    elif args.kind == "deps":
-        print(format_deps(data, args.target))
-    else:
-        print(format_file(data, args.target))
+    res = run_query(data, args.kind, args.target, limit=args.limit, depth=args.depth)
+    print(format_query_result(res))
     return 0
 
 
@@ -374,13 +374,14 @@ def make_parser() -> argparse.ArgumentParser:
     rp.add_argument("--lang", default="en")
     rp.set_defaults(func=cmd_report)
 
-    q = sub.add_parser("query", help="query callers, dependencies, or file info from a code graph")
-    q.add_argument("kind", choices=["callers", "deps", "file"])
-    q.add_argument("target", help="symbol name or file path")
+    q = sub.add_parser("query", help="query callers, callees, deps, file, search, overview, trace, tests_for, or subclasses")
+    q.add_argument("kind", choices=list(QUERY_KINDS))
+    q.add_argument("target", nargs="?", default=None, help="symbol, file path, or search query (optional for overview)")
     q.add_argument("-g", "--graph", help="path to code_graph.json (default: <project>/mindmap-out/code_graph.json or live scan)")
     q.add_argument("-p", "--project", default=None, help="project directory for live scan or staleness check (default: .)")
     q.add_argument("-c", "--config", help="path to mindmap.config.json")
-    q.add_argument("--limit", type=int, default=40, help="max caller entries to show (default: 40)")
+    q.add_argument("--limit", type=_positive_int, default=40, help="max entries to show (default: 40)")
+    q.add_argument("--depth", type=_positive_int, default=None, help="traversal depth (1-5) for trace (default: 3) and callees (default: 1)")
     q.set_defaults(func=cmd_query)
 
     isk = sub.add_parser("install-skill", help="install the mindmap-design AI agent skill into a project or global skills folder")

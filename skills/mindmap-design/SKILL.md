@@ -3,7 +3,7 @@ name: mindmap-design
 description: Turn any code base or Markdown notes into an offline 3-tab HTML studio (NotebookLM-style mind map, Archify-style layered architecture map, Visustin-style control-flow flowchart), module-first Markdown docs, instant code-graph queries (callers/deps/file), and AI code-review verdicts embedded into HTML. Use when the user asks to map a codebase, visualize architecture or execution flows, find bugs or inspect complex functions, analyze impact before editing, or turn notes/documents into a mind map.
 license: MIT
 metadata:
-  version: "2.3.1"
+  version: "2.3.2"
 ---
 
 # MindMap Design
@@ -46,8 +46,14 @@ All three views share one offline HTML studio (`index.html`), support 3-way dril
 # 1. Full project scan (3-tab index.html + standalone HTMLs + 4-file module docs + code_graph.json)
 mindmap build <project> -o mindmap-out --docs --cache [--lang tr] [--reviews reviews.json]
 
-# 2. Instant impact & dependency queries (use before editing any symbol/file)
+# 2. Instant impact, search, overview & relationship queries
+mindmap query overview [-p <project>]
+mindmap query search <sym:|doc:|route:|table:|path:query> -g mindmap-out/code_graph.json
 mindmap query callers <Symbol> -g mindmap-out/code_graph.json [--limit 40]
+mindmap query callees <Symbol|File> -g mindmap-out/code_graph.json [--depth 1..5]
+mindmap query trace <Symbol> -g mindmap-out/code_graph.json [--depth 1..5]
+mindmap query tests_for <Symbol|File> -g mindmap-out/code_graph.json
+mindmap query subclasses <Class> -g mindmap-out/code_graph.json
 mindmap query deps <file>      -g mindmap-out/code_graph.json
 mindmap query file <file>      -g mindmap-out/code_graph.json
 
@@ -60,7 +66,7 @@ mindmap archmap <spec.json> -o architecture.html [--title "..."] [--reviews revi
 mindmap merge <outline.md> <spec.json> [--flow <file.py>] -o studio.html [--lang tr] [--reviews reviews.json]
 ```
 
-**MCP server:** `python -m mindmap_design.mcp_server` (or `mindmap-mcp`) exposes `mindmap_build`, `mindmap_query`, and `mindmap_flow` with bounded output.
+**MCP server:** `python -m mindmap_design.mcp_server` (or `mindmap-mcp`) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`, `mindmap_findings`, and `mindmap_review_context` with bounded output.
 
 ## Safety
 

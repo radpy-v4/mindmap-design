@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from mindmap_design.mcp_server import _run_cli, handle, serve  # noqa: E402
+from mindmap_design.query import QUERY_KINDS  # noqa: E402
 
 SAMPLE = ROOT / "examples" / "sample-shop"
 
@@ -23,7 +24,10 @@ class McpServerTests(unittest.TestCase):
     def test_initialize_and_list(self):
         self.assertEqual(rpc("initialize")["result"]["serverInfo"]["name"], "mindmap-design")
         names = {t["name"] for t in rpc("tools/list")["result"]["tools"]}
-        self.assertEqual(names, {"mindmap_build", "mindmap_query", "mindmap_flow", "mindmap_findings"})
+        self.assertEqual(
+            names,
+            {"mindmap_build", "mindmap_query", "mindmap_flow", "mindmap_findings", "mindmap_review_context"},
+        )
 
     def test_notification_has_no_response(self):
         self.assertIsNone(handle({"jsonrpc": "2.0", "method": "notifications/initialized"}))
@@ -201,6 +205,7 @@ class McpServerTests(unittest.TestCase):
         self.assertTrue(tools["mindmap_query"]["annotations"]["readOnlyHint"])
         self.assertTrue(tools["mindmap_flow"]["annotations"]["readOnlyHint"])
         self.assertTrue(tools["mindmap_findings"]["annotations"]["readOnlyHint"])
+        self.assertTrue(tools["mindmap_review_context"]["annotations"]["readOnlyHint"])
 
         build_props = tools["mindmap_build"]["inputSchema"]["properties"]
         self.assertEqual(build_props["project"]["default"], ".")
@@ -225,6 +230,15 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(query_props["limit"]["default"], 40)
         self.assertEqual(query_props["limit"]["minimum"], 1)
         self.assertEqual(query_props["limit"]["maximum"], 200)
+        self.assertEqual(query_props["kind"]["enum"], list(QUERY_KINDS))
+        self.assertEqual(tools["mindmap_query"]["inputSchema"]["required"], ["kind"])
+        self.assertEqual(query_props["depth"]["minimum"], 1)
+        self.assertEqual(query_props["depth"]["maximum"], 5)
+
+        ctx_schema = tools["mindmap_review_context"]["inputSchema"]
+        self.assertEqual(ctx_schema["required"], ["symbols"])
+        self.assertEqual(ctx_schema["properties"]["context_lines"]["default"], 5)
+        self.assertEqual(ctx_schema["properties"]["limit"]["default"], 15)
 
     def test_build_refresh_readmes_preserves_and_overwrites(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
@@ -381,6 +395,95 @@ class McpServerTests(unittest.TestCase):
                 self.assertFalse(ok_rep["result"]["isError"], ok_rep)
                 self.assertTrue((proj / "mindmap-out" / "audit.md").is_file())
                 self.assertIn("F-01", (proj / "mindmap-out" / "audit.md").read_text(encoding="utf-8"))
+
+    def test_mindmap_query_v232_kinds_and_validation(self):
+        ov = rpc("tools/call", {"name": "mindmap_query", "arguments": {"kind": "overview", "project": str(SAMPLE)}})
+        self.assertFalse(ov["result"]["isError"], ov)
+        ov_txt = ov["result"]["content"][0]["text"]
+        self.assertIn("Overview:", ov_txt)
+        self.assertIn("Hub symbols", ov_txt)
+
+        sr = rpc("tools/call", {
+            "name": "mindmap_query",
+            "arguments": {"kind": "search", "target": "route:/orders", "project": str(SAMPLE)},
+        })
+        self.assertFalse(sr["result"]["isError"], sr)
+        self.assertIn("[route]", sr["result"]["content"][0]["text"])
+
+        cal = rpc("tools/call", {
+            "name": "mindmap_query",
+            "arguments": {"kind": "callees", "target": "OrderService.process_checkout", "depth": 2, "project": str(SAMPLE)},
+        })
+        self.assertFalse(cal["result"]["isError"], cal)
+        self.assertIn("OrderRepository.save", cal["result"]["content"][0]["text"])
+
+        tr = rpc("tools/call", {
+            "name": "mindmap_query",
+            "arguments": {"kind": "trace", "target": "OrderRepository.save", "depth": 3, "project": str(SAMPLE)},
+        })
+        self.assertFalse(tr["result"]["isError"], tr)
+        self.assertIn("process_checkout", tr["result"]["content"][0]["text"])
+
+        no_tgt = rpc("tools/call", {"name": "mindmap_query", "arguments": {"kind": "search", "project": str(SAMPLE)}})
+        self.assertTrue(no_tgt["result"]["isError"])
+
+        bad_depth = rpc("tools/call", {
+            "name": "mindmap_query",
+            "arguments": {"kind": "trace", "target": "OrderRepository.save", "depth": 6, "project": str(SAMPLE)},
+        })
+        self.assertTrue(bad_depth["result"]["isError"])
+
+    def test_mindmap_review_context_built_and_standalone(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "svc.py").write_text(
+                "def compute(x):\n"
+                "    try:\n"
+                "        return x + 1\n"
+                "    except Exception:\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            (proj / "test_svc.py").write_text(
+                "from svc import compute\n\n"
+                "def test_compute():\n"
+                "    assert compute(1) == 2\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": tmp}):
+                # Standalone (no static_findings.json yet -> falls back to flow)
+                standalone = rpc("tools/call", {
+                    "name": "mindmap_review_context",
+                    "arguments": {"project": str(proj), "symbols": ["compute"], "lang": "tr"},
+                })
+                self.assertFalse(standalone["result"]["isError"], standalone)
+                st_txt = standalone["result"]["content"][0]["text"]
+                self.assertIn("SWALLOWED_EXCEPTION", st_txt)
+                self.assertIn("test_svc.py", st_txt)
+                self.assertIn("kaynak=flow", st_txt)
+
+                # After mindmap_build -> uses static_findings.json
+                bld = rpc("tools/call", {"name": "mindmap_build", "arguments": {"project": str(proj)}})
+                self.assertFalse(bld["result"]["isError"], bld)
+                built = rpc("tools/call", {
+                    "name": "mindmap_review_context",
+                    "arguments": {"project": str(proj), "symbols": ["compute"]},
+                })
+                self.assertFalse(built["result"]["isError"], built)
+                b_txt = built["result"]["content"][0]["text"]
+                self.assertIn("source=static_findings.json", b_txt)
+                self.assertIn("SWALLOWED_EXCEPTION", b_txt)
+
+                # Validation & confinement errors
+                empty = rpc("tools/call", {"name": "mindmap_review_context", "arguments": {"project": str(proj), "symbols": []}})
+                self.assertTrue(empty["result"]["isError"])
+                esc = rpc("tools/call", {
+                    "name": "mindmap_review_context",
+                    "arguments": {"project": str(proj), "symbols": ["compute"], "output": "../../outside"},
+                })
+                self.assertTrue(esc["result"]["isError"])
 
 
 if __name__ == "__main__":

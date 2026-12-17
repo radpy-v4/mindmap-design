@@ -6,6 +6,9 @@ Use this workflow when the user asks you to inspect a file, module, or function 
 
 ## 5-Step Workflow
 
+### Step 1–3 Fast Path (MCP): Single-Call Review Context
+When using the MCP server, call `mindmap_review_context(symbols=[...], context_lines=5, lang="en"|"tr")` to bundle each symbol's source slice, callers, related tests (`tests_for`), and static CFG findings in one read-only call (preferring `static_findings.json` when available). Otherwise follow the CLI steps below:
+
 ### Step 1: Extract Control-Flow & Static Flags
 Run:
 ```bash

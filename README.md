@@ -85,7 +85,7 @@ mindmap build . -o mindmap-out --docs --cache   # run in your project root
   # Or without cloning/installing globally:
   uvx --from mindmap-design mindmap install-skill --agent antigravity --global
   ```
-* **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` (or `uvx --from mindmap-design mindmap-mcp` once on PyPI) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`, and `mindmap_findings`. For global IDE MCP configs (where the server does not start inside your project folder), set `MINDMAP_MCP_ROOT` or pass `--root /path/to/your/projects`:
+* **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` (or `uvx --from mindmap-design mindmap-mcp` once on PyPI) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`, `mindmap_findings`, and `mindmap_review_context`. For global IDE MCP configs (where the server does not start inside your project folder), set `MINDMAP_MCP_ROOT` or pass `--root /path/to/your/projects`:
   ```json
   {
     "mcpServers": {
@@ -132,7 +132,7 @@ Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`,
 | `mindmap merge outline.md spec.json [--flow file.py] -o studio.html` | combine Mind Map + Architecture Map (+ optional Flow Map) into one unified HTML |
 | `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
 | `mindmap report reviews.json -o report.md` | structured Markdown audit report (summary table + findings + code fixes) |
-| `mindmap query <callers\|deps\|file> <target> [-g code_graph.json]` | instant lookup of symbol callers, file dependencies, or file details |
+| `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses> [target] [-g code_graph.json] [--depth 1..5]` | instant lookup of callers, callees, deps, file info, search (`sym:`/`doc:`/`route:`/`table:`/`path:`), repo overview, multi-hop trace, tests, or subclasses |
 | `mindmap install-skill [dir] [--agent agents\|antigravity\|claude\|cursor] [--global]` | install the bundled AI agent skill (`SKILL.md` + contracts) into a project or global skills folder |
 | `mindmap init [dir]` | write a starter `mindmap.config.json` |
 | `mindmap scan [dir] -o graph.json` | scan only |

@@ -1,7 +1,8 @@
 """Minimal, dependency-free MCP server (stdio, JSON-RPC 2.0) exposing the mindmap CLI as tools.
 
 Run: ``python -m mindmap_design.mcp_server``. Tools: ``mindmap_build``, ``mindmap_query``,
-``mindmap_flow``. Scanned code is never imported or executed (same guarantees as the CLI).
+``mindmap_flow``, ``mindmap_findings``, ``mindmap_review_context``. Scanned code is never
+imported or executed (same guarantees as the CLI).
 """
 
 from __future__ import annotations
@@ -19,6 +20,14 @@ from . import __version__
 from .cli import main as cli_main
 from .docs import format_findings, query_findings
 from .flow import analyze_python_file
+from .query import (
+    QUERY_KINDS,
+    format_query_result,
+    format_review_context,
+    load_graph_data,
+    query_review_context,
+    run_query,
+)
 
 PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
@@ -122,46 +131,53 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_query",
         "description": (
-            "Standalone read-only query over a project's static code graph for symbol "
-            "callers, file dependencies, or file details (symbols, imports, and database "
-            "tables) — does not require running mindmap_build first. Use before editing to "
-            "check blast radius (kind='callers'), inspect incoming/outgoing imports "
-            "(kind='deps'), or summarize a file (kind='file'); prefer this over "
-            "mindmap_build whenever you do not need generated HTML or docs. Never executes "
-            "code or writes files: automatically reuses <project>/mindmap-out/code_graph.json "
-            "when fresh or scans in memory, enforces workspace-root confinement, and returns "
-            "plain text (truncated at 16,000 chars) or a not-found message."
+            "Standalone read-only query over a project's static code graph — does not require "
+            "running mindmap_build first. Supports 'callers' (blast radius), 'callees' "
+            "(downstream calls, optional 'depth' 1..5), 'trace' (upstream impact chain, optional "
+            "'depth' 1..5), 'deps' (file imports/importers), 'file' (symbols, imports, tables), "
+            "'search' (prefixes sym:, doc:, route:, table:, path: or path:line), 'overview' "
+            "(compact repo summary; 'target' optional), 'tests_for' (related test files with "
+            "confidence), and 'subclasses' (direct/indirect Python subclasses). Automatically "
+            "reuses <project>/mindmap-out/code_graph.json when fresh or scans in memory, "
+            "enforces workspace-root confinement, and returns plain text (truncated at 16,000 chars)."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["callers", "deps", "file"],
+                    "enum": list(QUERY_KINDS),
                     "description": (
-                        "Query type: 'callers' finds definitions and call sites of a symbol; "
-                        "'deps' lists outgoing imports and incoming importers of a file; "
-                        "'file' returns a file's summary, symbols, imports, and DB tables."
+                        "Query type: 'callers', 'callees', 'deps', 'file', 'search', "
+                        "'overview', 'trace', 'tests_for', or 'subclasses'."
                     ),
                 },
                 "target": {
                     "type": "string",
                     "description": (
-                        "Symbol name (for 'callers'; exact match first, then case-insensitive "
-                        "substring) or file path / filename suffix (for 'deps' and 'file', "
-                        "e.g. 'src/app.py' or 'routes.py')."
+                        "Symbol name, file path, or search query (e.g. 'route:/orders', "
+                        "'src/app.py:42', 'OrderService'). Optional when kind='overview'."
                     ),
                 },
                 "project": _PROJECT,
+                "depth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "description": (
+                        "Optional traversal depth (1..5) for kind='trace' (default 3) "
+                        "and kind='callees' (default 1)."
+                    ),
+                },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 200,
                     "default": 40,
-                    "description": "Maximum caller entries to return when kind='callers' (clamped to 1..200).",
+                    "description": "Maximum result entries to return (clamped to 1..200).",
                 },
             },
-            "required": ["kind", "target"],
+            "required": ["kind"],
         },
         "annotations": {
             "title": "Query Code Graph",
@@ -294,6 +310,65 @@ TOOLS: list[dict[str, Any]] = [
             "openWorldHint": False,
         },
     },
+    {
+        "name": "mindmap_review_context",
+        "description": (
+            "Bundle source code slice, callers, related tests (tests_for), and static CFG "
+            "findings for one or more symbols in a single read-only call. Uses static_findings.json "
+            "when present (never re-parses the full repo) or single-file AST flow analysis, enforces "
+            "workspace-root confinement and symlink safety, and returns plain text (truncated at "
+            "16,000 chars)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "symbols": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "description": "List of 1 to 10 symbol names or IDs (e.g. 'OrderService.process_checkout').",
+                },
+                "project": _PROJECT,
+                "output": {
+                    "type": "string",
+                    "default": "mindmap-out",
+                    "description": (
+                        "Build output directory containing code_graph.json / static_findings.json. "
+                        "Relative paths resolve inside 'project'."
+                    ),
+                },
+                "context_lines": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50,
+                    "default": 5,
+                    "description": "Extra context lines before and after each symbol body (0..50).",
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "default": 15,
+                    "description": "Maximum callers and test files per symbol (1..50).",
+                },
+                "lang": {
+                    "type": "string",
+                    "enum": ["en", "tr"],
+                    "default": "en",
+                    "description": "Output language ('en' or 'tr').",
+                },
+            },
+            "required": ["symbols"],
+        },
+        "annotations": {
+            "title": "Get Symbol Review Context",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
 ]
 
 
@@ -356,6 +431,16 @@ def _format_flow_mcp(file_path: str, func_name: str | None = None, max_chars: in
     )
 
 
+def _truncate_text(text: str, max_chars: int = MAX_OUTPUT_CHARS) -> str:
+    if len(text) <= max_chars:
+        return text
+    cut = text.rfind("\n", 0, max_chars)
+    if cut < max_chars // 2:
+        cut = max_chars
+    omitted = len(text) - cut
+    return text[:cut].rstrip() + f"\n... [truncated: {omitted} chars omitted]"
+
+
 def _run_cli(argv: list[str], max_chars: int = MAX_OUTPUT_CHARS) -> str:
     """Run the CLI in-process, capturing stdout/stderr so the JSON-RPC stream stays clean."""
     out, err = io.StringIO(), io.StringIO()
@@ -367,13 +452,7 @@ def _run_cli(argv: list[str], max_chars: int = MAX_OUTPUT_CHARS) -> str:
     text = (out.getvalue() + err.getvalue()).strip()
     if code:
         raise RuntimeError(text or f"command failed with exit code {code}")
-    if len(text) > max_chars:
-        cut = text.rfind("\n", 0, max_chars)
-        if cut < max_chars // 2:
-            cut = max_chars
-        omitted = len(text) - cut
-        text = text[:cut].rstrip() + f"\n... [truncated: {omitted} chars omitted]"
-    return text or "ok"
+    return _truncate_text(text, max_chars) or "ok"
 
 
 def _resolve_confined(value: str, root: Path | str | None = None) -> str:
@@ -448,11 +527,35 @@ def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None
             if raw_tests:
                 argv.append("--include-tests")
     elif name == "mindmap_query":
-        if args.get("kind") not in ("callers", "deps", "file") or not args.get("target"):
-            raise ValueError("'kind' (callers|deps|file) and 'target' are required")
-        limit = max(1, min(200, int(args.get("limit") or 40)))
+        kind = args.get("kind")
+        if kind not in QUERY_KINDS:
+            raise ValueError(f"'kind' must be one of {', '.join(QUERY_KINDS)}")
+        raw_target = args.get("target")
+        if kind != "overview" and (raw_target is None or not str(raw_target).strip()):
+            raise ValueError(f"'target' is required for kind='{kind}'")
+        raw_limit = args.get("limit")
+        if raw_limit is not None:
+            if isinstance(raw_limit, bool):
+                raise ValueError("'limit' must be an integer")
+            limit = max(1, min(200, int(raw_limit)))
+        else:
+            limit = 40
+        depth_val: int | None = None
+        if args.get("depth") is not None:
+            raw_depth = args["depth"]
+            if isinstance(raw_depth, bool) or int(raw_depth) < 1 or int(raw_depth) > 5:
+                raise ValueError("'depth' must be an integer between 1 and 5")
+            depth_val = int(raw_depth)
         project = _resolve_confined(str(args.get("project") or "."), workspace_root)
-        argv = ["query", args["kind"], str(args["target"]), "-p", project, "--limit", str(limit)]
+        data = load_graph_data(project_root=Path(project))
+        res = run_query(
+            data,
+            str(kind),
+            str(raw_target) if raw_target is not None else None,
+            limit=limit,
+            depth=depth_val,
+        )
+        return _truncate_text(format_query_result(res))
     elif name == "mindmap_flow":
         if not args.get("file"):
             raise ValueError("'file' is required")
@@ -517,13 +620,45 @@ def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None
             lang=lang_val,
         )
         text = format_findings(res)
-        if len(text) > MAX_OUTPUT_CHARS:
-            cut = text.rfind("\n", 0, MAX_OUTPUT_CHARS)
-            if cut < MAX_OUTPUT_CHARS // 2:
-                cut = MAX_OUTPUT_CHARS
-            omitted = len(text) - cut
-            text = text[:cut].rstrip() + f"\n... [truncated: {omitted} chars omitted]"
-        return text
+        return _truncate_text(text)
+    elif name == "mindmap_review_context":
+        raw_syms = args.get("symbols")
+        if not isinstance(raw_syms, list) or not raw_syms or len(raw_syms) > 10:
+            raise ValueError("'symbols' must be a non-empty list of 1..10 symbol names")
+        symbols = [str(s).strip() for s in raw_syms if isinstance(s, str) and s.strip()]
+        if len(symbols) != len(raw_syms):
+            raise ValueError("'symbols' must contain non-empty strings")
+        project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+        raw_out = str(args.get("output") or "mindmap-out")
+        out_candidate = raw_out if Path(raw_out).is_absolute() else str(Path(project) / raw_out)
+        try:
+            output = _resolve_confined(out_candidate, workspace_root)
+        except ValueError:
+            raise ValueError(f"path escapes workspace root: {raw_out}") from None
+        ctx_lines = 5
+        if args.get("context_lines") is not None:
+            raw_ctx = args["context_lines"]
+            if isinstance(raw_ctx, bool) or int(raw_ctx) < 0 or int(raw_ctx) > 50:
+                raise ValueError("'context_lines' must be an integer between 0 and 50")
+            ctx_lines = int(raw_ctx)
+        lim = 15
+        if args.get("limit") is not None:
+            raw_lim = args["limit"]
+            if isinstance(raw_lim, bool) or int(raw_lim) < 1 or int(raw_lim) > 50:
+                raise ValueError("'limit' must be an integer between 1 and 50")
+            lim = int(raw_lim)
+        lang_val = str(args.get("lang") or "en")
+        if lang_val not in ("en", "tr"):
+            raise ValueError("'lang' must be 'en' or 'tr'")
+        res = query_review_context(
+            Path(project),
+            symbols,
+            output=output,
+            context_lines=ctx_lines,
+            limit=lim,
+            lang=lang_val,
+        )
+        return _truncate_text(format_review_context(res))
     else:
         raise ValueError(f"unknown tool: {name}")
     return _run_cli(argv)
