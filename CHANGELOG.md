@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.2.3] - 2026-12-17
+
+### Fixed
+- **MCP `mindmap_flow` truncation on real files:** omitted raw `source_lines` from `mindmap_flow` and `mindmap flow --json` (opt-in via `--include-source`), and added progressive CFG compaction in `mindmap_flow` so files larger than 300 lines always return valid JSON with `functions` and `findings` within the 16,000-char MCP cap.
+- **Interactive HTML/JS runtime bugs:** fixed `⬇ SVG` `TypeError` in `architecture.html` (`archSvg` -> `mapSvg`), embedded CSS `<style>` rules into standalone SVG exports across all three templates, clipped long card titles in `architecture.html` with hover tooltips and arched non-adjacent same-row edges, fixed `Ctrl+K` `NaN` camera jump on collapsed nodes in `mindmap.html`, preserved pan/zoom when toggling mind map nodes, forwarded `1`/`2`/`3` studio tab shortcuts from focused iframes to `index.html`, and scoped `flow.html` AI review cards to matching functions/lines.
+- **Static analyzer false positives (`flow.py`):** stopped flagging explicit `return None` as `INCONSISTENT_RETURN`, kept `if / elif / elif` chains at the same nesting depth (`DEEP_NESTING`), and stopped flagging `except <SpecificError>: continue` as `SWALLOWED_EXCEPTION` (broad `except:` / `except Exception: continue` and `pass` remain flagged).
+
+### Changed
+- **Python-first + MCP positioning & general-purpose cleanup:** clarified Python-first AST depth vs. lightweight multi-language mapping in `README.md` / `README.tr.md`, removed trial-project-specific acronyms/examples from `modules.py` and `review-contract.md`, added `.cjs` / `index.jsx` / `index.mjs` resolution and `fnmatchcase` glob matching in `scanner.py`, documented `refresh_readmes` and `--include-source` in `docs/reference.md`, and excluded `examples/` from `ruff check .`.
+
 ## [2.2.2] - 2026-12-16
 
 ### Added

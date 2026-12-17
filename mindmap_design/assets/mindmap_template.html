@@ -461,7 +461,7 @@
       layoutDirection = layoutDirection === 'LR' ? 'TB' : 'LR';
       btnLayout.textContent = layoutDirection === 'LR' ? L.vertical : L.horizontal;
       currentScale = 1;
-      render();
+      render(true);
     });
 
     // DEFAULT INITIAL STATE: COLLAPSE LEVEL 1+ CHILDREN (Users expand step-by-step)
@@ -521,7 +521,7 @@
     }
 
     // HIERARCHY LAYOUT ENGINE (Bottom-Up Subtree Bounds & Reingold-Tilford Positioning)
-    function layoutTree(root) {
+    function layoutTree(root, resetCamera = false) {
       function assignBranches(node, branchIdx) {
         node.branchColor = node.depth === 0 ? 'var(--accent)' : PALETTE[branchIdx % PALETTE.length];
         
@@ -590,8 +590,10 @@
           }
         }
         positionLR(root, 60, 40);
-        translateX = 80;
-        translateY = Math.max(80, (window.innerHeight - root.subtreeSize) / 2);
+        if (resetCamera) {
+          translateX = 80;
+          translateY = Math.max(80, (window.innerHeight - root.subtreeSize) / 2);
+        }
       } else {
         // VERTICAL (Top-to-Bottom)
         const branchGapY = 65;
@@ -613,17 +615,19 @@
           }
         }
         positionTB(root, 60, 60);
-        translateX = Math.max(60, (window.innerWidth - root.subtreeSize) / 2);
-        translateY = 80;
+        if (resetCamera) {
+          translateX = Math.max(60, (window.innerWidth - root.subtreeSize) / 2);
+          translateY = 80;
+        }
       }
 
       updateTransform();
     }
 
     // DRAW ENGINE
-    function render() {
+    function render(resetCamera = false) {
       viewport.innerHTML = '';
-      layoutTree(RAW_DATA);
+      layoutTree(RAW_DATA, resetCamera);
 
       function drawNodeAndLinks(node) {
         if (node.children && node.children.length > 0 && !node._collapsed) {
@@ -956,73 +960,68 @@
 
     // JUMP TO NODE (Auto-expand ancestors and center viewport)
     function jumpToNodeByQuery(query) {
-      const q = query.toLowerCase().trim();
+      const q = String(query || '').toLowerCase().trim();
+      if (!q) return;
 
-      function findAndExpand(node, path) {
-        if (node.label.toLowerCase().includes(q)) {
+      function findAndExpand(node, path, matchDetails) {
+        const labelMatch = (node.label || '').toLowerCase().includes(q);
+        const detailMatch = matchDetails && (node.details || '').toLowerCase().includes(q);
+        if (labelMatch || detailMatch) {
           // Uncollapse all ancestors
           path.forEach(p => { p._collapsed = false; });
           node._collapsed = false;
-          render();
+          render(false);
 
           // Focus viewport
-          if (layoutDirection === 'LR') {
-            translateX = window.innerWidth / 3 - node.x * currentScale;
-            translateY = window.innerHeight / 2 - node.y * currentScale;
-          } else {
-            translateX = window.innerWidth / 2 - (node.x + node.boxWidth / 2) * currentScale;
-            translateY = window.innerHeight / 3 - node.y * currentScale;
+          if (Number.isFinite(node.x) && Number.isFinite(node.y)) {
+            if (layoutDirection === 'LR') {
+              translateX = window.innerWidth / 3 - node.x * currentScale;
+              translateY = window.innerHeight / 2 - node.y * currentScale;
+            } else {
+              translateX = window.innerWidth / 2 - (node.x + node.boxWidth / 2) * currentScale;
+              translateY = window.innerHeight / 3 - node.y * currentScale;
+            }
+            updateTransform();
           }
-          updateTransform();
           openPanel(node);
           return true;
         }
 
         if (node.children) {
           for (let child of node.children) {
-            if (findAndExpand(child, [...path, node])) return true;
+            if (findAndExpand(child, [...path, node], matchDetails)) return true;
           }
         }
         return false;
       }
 
-      findAndExpand(RAW_DATA, []);
+      if (!findAndExpand(RAW_DATA, [], false)) {
+        findAndExpand(RAW_DATA, [], true);
+      }
     }
 
     sideClose.addEventListener('click', () => {
       sidePanel.classList.remove('open');
     });
 
-    // SEARCH (CTRL+K)
+    // SEARCH (CTRL+K) & studio view switching
     const searchInput = document.getElementById('searchInput');
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         searchInput.focus();
+        return;
+      }
+      if (window.parent !== window && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+        if (e.key === '1' || e.key === '2' || e.key === '3') {
+          window.parent.postMessage({ type: 'studio:switch-view', key: e.key }, '*');
+        }
       }
     });
 
     searchInput.addEventListener('input', (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      if (!q) return;
-
-      function searchNode(node) {
-        if (node.label.toLowerCase().includes(q)) {
-          // Focus
-          translateX = window.innerWidth / 3 - node.x * currentScale;
-          translateY = window.innerHeight / 2 - node.y * currentScale;
-          updateTransform();
-          openPanel(node);
-          return true;
-        }
-        if (node.children) {
-          for (let child of node.children) {
-            if (searchNode(child)) return true;
-          }
-        }
-        return false;
-      }
-      searchNode(RAW_DATA);
+      jumpToNodeByQuery(e.target.value);
     });
 
     // EXPAND & COLLAPSE ALL
@@ -1046,8 +1045,7 @@
 
     document.getElementById('btnResetZoom').addEventListener('click', () => {
       currentScale = 1;
-      translateX = 120;
-      layoutTree(RAW_DATA);
+      layoutTree(RAW_DATA, true);
     });
 
     function downloadStandaloneSvg(svgEl, contentGroup, filename) {
@@ -1065,13 +1063,21 @@
       clone.setAttribute('height', String(vh));
       const g = clone.querySelector('#viewport');
       if (g) g.removeAttribute('transform');
+      const svgStyle = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+      svgStyle.textContent = [
+        ".link { fill: none; stroke-width: 1.8px; opacity: 0.65; }",
+        ".node text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }",
+        ".node circle { stroke-width: 2px; }",
+        ".node.accent circle { fill: var(--accent-coral); stroke: var(--accent-coral); }",
+      ].join('\n');
+      clone.insertBefore(svgStyle, clone.firstChild);
       const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
       bgRect.setAttribute('x', String(vx));
       bgRect.setAttribute('y', String(vy));
       bgRect.setAttribute('width', String(vw));
       bgRect.setAttribute('height', String(vh));
       bgRect.setAttribute('fill', bg);
-      clone.insertBefore(bgRect, clone.firstChild);
+      clone.insertBefore(bgRect, svgStyle.nextSibling);
       let xml = new XMLSerializer().serializeToString(clone);
       ['--bg','--card-bg','--border','--text','--text-muted','--accent','--accent-coral',
        '--branch-1','--branch-2','--branch-3','--branch-4','--branch-5'].forEach(v => {
@@ -1092,7 +1098,7 @@
     });
 
     // INITIAL RENDER
-    render();
+    render(true);
   </script>
 </body>
 </html>

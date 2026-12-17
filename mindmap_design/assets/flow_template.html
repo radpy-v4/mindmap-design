@@ -432,11 +432,23 @@
       clone.setAttribute("height", String(vh));
       const vg = clone.querySelector("#flowViewport");
       if (vg) vg.removeAttribute("transform");
+      const svgStyle = document.createElementNS("http://www.w3.org/2000/svg", "style");
+      svgStyle.textContent = [
+        ".cfg-label { font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace; font-size: 11px; fill: var(--text); }",
+        ".cfg-edge { fill: none; stroke: #475569; stroke-width: 1.6px; }",
+        ".cfg-edge.true { stroke: var(--green); }",
+        ".cfg-edge.false { stroke: var(--amber); }",
+        ".cfg-edge.loop_back { stroke: var(--accent); stroke-dasharray: 5 3; }",
+        ".cfg-edge.except { stroke: var(--red); stroke-dasharray: 4 3; }",
+        ".cfg-edge-lbl { font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace; font-size: 10px; fill: var(--muted); }",
+        ".cfg-node.selected .cfg-shape { stroke: var(--accent); stroke-width: 2.5px; }",
+      ].join("\n");
+      clone.insertBefore(svgStyle, clone.firstChild);
       const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
       rect.setAttribute("x", String(vx)); rect.setAttribute("y", String(vy));
       rect.setAttribute("width", String(vw)); rect.setAttribute("height", String(vh));
       rect.setAttribute("fill", bg);
-      clone.insertBefore(rect, clone.firstChild);
+      clone.insertBefore(rect, svgStyle.nextSibling);
       let xml = new XMLSerializer().serializeToString(clone);
       ["--bg","--surface","--surface-2","--border","--text","--muted","--accent","--green","--amber","--red","--purple"].forEach(v => {
         const val = cs.getPropertyValue(v).trim();
@@ -723,11 +735,22 @@
 
     function renderFindings(fn) {
       findingsList.textContent = "";
-      const fnFile = (fn.file || FLOW_DATA.file || "").toLowerCase();
+      const normPath = p => String(p || "").replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+      const fnFile = normPath(fn.file || FLOW_DATA.file || "");
       const fnName = (fn.name || "").toLowerCase();
+      const fnStart = Number(fn.line) || 0;
+      const fnEnd = Number(fn.end_line) || fnStart;
       const reviews = Array.isArray(REVIEWS_DATA) ? REVIEWS_DATA.filter(r => {
-        const t = (r.target || "").toLowerCase(), f = (r.file || "").toLowerCase();
-        return (t && (fnName.includes(t) || t.includes(fnName))) || (f && fnFile.includes(f));
+        const rf = normPath(r.file);
+        if (rf && fnFile && !(fnFile === rf || fnFile.endsWith("/" + rf) || rf.endsWith("/" + fnFile))) {
+          return false;
+        }
+        const t = (r.target || "").toLowerCase();
+        const hasLine = typeof r.line === "number" && Number.isFinite(r.line);
+        if (hasLine && fnStart && r.line >= fnStart && r.line <= fnEnd) return true;
+        if (t && (t === fnName || fnName.endsWith("." + t) || t.endsWith("." + fnName))) return true;
+        if (t && !hasLine && fnName.startsWith(t + ".")) return true;
+        return !t && !hasLine && Boolean(rf && fnFile);
       }) : [];
 
       reviews.forEach(r => {
@@ -840,6 +863,15 @@
         if (idx >= 0) {
           fnSelect.value = String(idx);
           selectFunction(FLOW_DATA.functions[idx]);
+        }
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (window.parent !== window && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+        if (e.key === "1" || e.key === "2" || e.key === "3") {
+          window.parent.postMessage({ type: "studio:switch-view", key: e.key }, "*");
         }
       }
     });

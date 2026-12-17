@@ -39,7 +39,7 @@ Herhangi bir kod tabanını gösterin; tek bir **3 sekmeli çevrimdışı HTML s
 
 Ayrıca **herhangi bir Markdown taslağını** (araştırma notu, makale, plan) zihin haritasına çevirir.
 
-Desteklenen diller: Python (kesin, AST), JavaScript / TypeScript (iyi), Go, Java, Kotlin, C#, Rust, PHP, Ruby (kabaca). `CREATE TABLE` içeren SQL dosyaları, hangi modülün hangi tabloları kullandığını göstermek için kullanılır.
+Desteklenen diller: **Python-öncelikli** (derin AST sembol/import/rota çıkarımı, Visustin tarzı kontrol akışı diyagramları, statik risk bulguları ve MCP akış analizi), JavaScript / TypeScript (regex tabanlı semboller, importlar ve rotalar) ve Go, Java, Kotlin, C#, Rust, PHP, Ruby (hafif dizin ve sembol haritalama). `CREATE TABLE` içeren SQL dosyaları, hangi modülün hangi tabloları kullandığını göstermek için kullanılır.
 
 ### Ekran Görüntüleri
 

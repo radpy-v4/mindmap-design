@@ -920,6 +920,8 @@
         rect.setAttribute("y", z.y);
         rect.setAttribute("width", z.width);
         rect.setAttribute("height", z.height);
+        rect.setAttribute("fill", `rgba(${hexToRgb(z.color)}, 0.03)`);
+        rect.setAttribute("stroke", `rgba(${hexToRgb(z.color)}, 0.35)`);
         rect.style.setProperty("--zone-bg", `rgba(${hexToRgb(z.color)}, 0.03)`);
         rect.style.setProperty("--zone-border", `rgba(${hexToRgb(z.color)}, 0.35)`);
 
@@ -927,6 +929,7 @@
         titleText.setAttribute("class", "zone-header-text");
         titleText.setAttribute("x", z.x + 20);
         titleText.setAttribute("y", z.y + 30);
+        titleText.setAttribute("fill", z.color);
         titleText.style.setProperty("--zone-color", z.color);
         titleText.textContent = z.title;
 
@@ -957,11 +960,18 @@
         // Path generator
         let pathD = "";
         if (Math.abs(fromPos.y - toPos.y) < 40) {
-          // Same row horizontal connection
-          const startX = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
-          const endX = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
-          const midY = fromPos.y + fromPos.height / 2;
-          pathD = `M ${startX} ${midY} L ${endX} ${midY}`;
+          if (Math.abs(fromPos.x - toPos.x) > NODE_W + GAP_X + 10) {
+            const sx = fromPos.x + fromPos.width / 2;
+            const ex = toPos.x + toPos.width / 2;
+            const topY = fromPos.y;
+            const arcH = Math.min(48, 22 + Math.abs(ex - sx) * 0.04);
+            pathD = `M ${sx} ${topY} Q ${(sx + ex) / 2} ${topY - arcH}, ${ex} ${topY}`;
+          } else {
+            const startX = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
+            const endX = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
+            const midY = fromPos.y + fromPos.height / 2;
+            pathD = `M ${startX} ${midY} L ${endX} ${midY}`;
+          }
         } else if (y1 < y2) {
           // Top down with gentle S-curve
           const midY = y1 + (y2 - y1) / 2;
@@ -983,6 +993,19 @@
         edgesLayer.appendChild(path);
       });
 
+      const archMeasureCanvas = document.createElement("canvas");
+      const archMeasureCtx = archMeasureCanvas.getContext("2d");
+      function fitArchText(text, maxW, font) {
+        const s = String(text || "");
+        archMeasureCtx.font = font;
+        if (archMeasureCtx.measureText(s).width <= maxW) return s;
+        let out = s;
+        while (out.length > 2 && archMeasureCtx.measureText(out + "…").width > maxW) {
+          out = out.slice(0, -1);
+        }
+        return out + "…";
+      }
+
       // --- RENDER NODES ---
       ARCH_DATA.nodes.forEach(node => {
         const pos = nodePositions[node.id];
@@ -993,6 +1016,10 @@
         g.setAttribute("id", `node_${node.id}`);
         g.setAttribute("transform", `translate(${pos.x}, ${pos.y})`);
 
+        const tooltip = document.createElementNS("http://www.w3.org/2000/svg", "title");
+        tooltip.textContent = node.file ? `${node.title} — ${node.file}` : String(node.title || "");
+        g.appendChild(tooltip);
+
         // Node card rectangle
         const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         rect.setAttribute("class", "node-card");
@@ -1000,26 +1027,27 @@
         rect.setAttribute("height", pos.height);
 
         // Node tag (Type)
+        const maxCardTextW = pos.width - 28;
         const tag = document.createElementNS("http://www.w3.org/2000/svg", "text");
         tag.setAttribute("class", "node-tag");
         tag.setAttribute("x", 14);
         tag.setAttribute("y", 22);
         tag.setAttribute("fill", node.color || zoneColor[node.zone_id] || "#94A3B8");
-        tag.textContent = node.type;
+        tag.textContent = fitArchText((node.type || "").toUpperCase(), maxCardTextW, "600 9.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif");
 
         // Node Title
         const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
         title.setAttribute("class", "node-title");
         title.setAttribute("x", 14);
         title.setAttribute("y", 44);
-        title.textContent = node.title;
+        title.textContent = fitArchText(node.title, maxCardTextW, "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif");
 
         // Node File
         const meta = document.createElementNS("http://www.w3.org/2000/svg", "text");
         meta.setAttribute("class", "node-meta");
         meta.setAttribute("x", 14);
         meta.setAttribute("y", 64);
-        meta.textContent = (node.file || "").split("/").slice(-2).join("/");
+        meta.textContent = fitArchText((node.file || "").split("/").slice(-2).join("/"), maxCardTextW, "10px ui-monospace, Consolas, monospace");
 
         g.appendChild(rect);
         g.appendChild(tag);
@@ -1356,11 +1384,18 @@
         });
       });
 
-      // Keyboard shortcut Ctrl+K
+      // Keyboard shortcut Ctrl+K & studio view switching
       window.addEventListener("keydown", (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
           searchInput.focus();
+          return;
+        }
+        if (window.parent !== window && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+          if (e.key === "1" || e.key === "2" || e.key === "3") {
+            window.parent.postMessage({ type: "studio:switch-view", key: e.key }, "*");
+          }
         }
       });
 
@@ -1485,7 +1520,7 @@
       document.getElementById("btnZoomReset").addEventListener("click", resetView);
 
       document.getElementById("btnExportSvg").addEventListener("click", () => {
-        const svgEl = document.getElementById("archSvg");
+        const svgEl = document.getElementById("mapSvg");
         const cs = getComputedStyle(document.body);
         const bg = cs.getPropertyValue("--bg").trim() || "#090D16";
         const clone = svgEl.cloneNode(true);
@@ -1500,13 +1535,29 @@
         clone.setAttribute("height", String(vh));
         const vg = clone.querySelector("#viewportGroup");
         if (vg) vg.removeAttribute("transform");
+        const svgStyle = document.createElementNS("http://www.w3.org/2000/svg", "style");
+        svgStyle.textContent = [
+          ".zone-rect { stroke-width: 1.5; stroke-dasharray: 4 4; rx: 12px; }",
+          ".zone-header-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }",
+          ".zone-subtitle-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; fill: var(--text-dim); }",
+          ".node-card { fill: var(--bg-surface); stroke: var(--border); stroke-width: 1.5; rx: 8px; }",
+          ".node-group.selected .node-card { stroke-width: 2.5px; stroke: var(--accent-blue); fill: var(--bg-surface-elevated); }",
+          ".node-group.dimmed { opacity: 0.25; }",
+          ".node-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 600; fill: var(--text); }",
+          ".node-meta { font-family: ui-monospace, Consolas, monospace; font-size: 10px; fill: var(--text-dim); }",
+          ".node-tag { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }",
+          ".edge-line { fill: none; stroke: var(--border); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }",
+          ".edge-line.active-flow { stroke: var(--accent-blue); stroke-width: 2.5; stroke-dasharray: 6 4; }",
+          ".edge-line.dimmed { opacity: 0.15; }",
+        ].join("\n");
+        clone.insertBefore(svgStyle, clone.firstChild);
         const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         rect.setAttribute("x", String(vx)); rect.setAttribute("y", String(vy));
         rect.setAttribute("width", String(vw)); rect.setAttribute("height", String(vh));
         rect.setAttribute("fill", bg);
-        clone.insertBefore(rect, clone.firstChild);
+        clone.insertBefore(rect, svgStyle.nextSibling);
         let xml = new XMLSerializer().serializeToString(clone);
-        ["--bg","--bg-surface","--bg-surface-elevated","--border","--text","--text-muted","--text-dim",
+        ["--bg","--bg-surface","--bg-surface-elevated","--border","--border-subtle","--text","--text-muted","--text-dim",
          "--accent-blue","--accent-purple","--accent-green","--accent-amber","--accent-pink"].forEach(v => {
           const val = cs.getPropertyValue(v).trim();
           if (val) xml = xml.split(`var(${v})`).join(val);

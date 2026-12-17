@@ -210,5 +210,57 @@ class FlowTemplateTests(unittest.TestCase):
         self.assertIn("pill.textContent = text", html)
 
 
+class FalsePositiveReductionTests(unittest.TestCase):
+    @staticmethod
+    def codes(src):
+        return {f["code"] for fn in analyze_python_source(src)["functions"] for f in fn["findings"]}
+
+    def test_explicit_return_none_is_not_inconsistent_but_implicit_fallthrough_is(self):
+        explicit_none = "def find_item(x):\n    if x < 0:\n        return None\n    return x\n"
+        bare_return = "def find_item(x):\n    if x < 0:\n        return\n    return x\n"
+        fallthrough = "def find_item(x):\n    if x > 0:\n        return x\n"
+        self.assertNotIn("INCONSISTENT_RETURN", self.codes(explicit_none))
+        self.assertIn("INCONSISTENT_RETURN", self.codes(bare_return))
+        self.assertIn("INCONSISTENT_RETURN", self.codes(fallthrough))
+
+    def test_flat_elif_chain_does_not_inflate_nesting_depth(self):
+        elif_chain = (
+            "def route(x):\n"
+            "    if x == 1:\n        return 1\n"
+            "    elif x == 2:\n        return 2\n"
+            "    elif x == 3:\n        return 3\n"
+            "    elif x == 4:\n        return 4\n"
+            "    else:\n        return 0\n"
+        )
+        deep_nested = (
+            "def deep(a, b, c, d):\n"
+            "    if a:\n        if b:\n            if c:\n                if d:\n                    return 1\n    return 0\n"
+        )
+        self.assertNotIn("DEEP_NESTING", self.codes(elif_chain))
+        self.assertIn("DEEP_NESTING", self.codes(deep_nested))
+
+    def test_specific_except_continue_not_flagged_but_broad_or_pass_is(self):
+        specific_continue = (
+            "def read_all(paths):\n"
+            "    for p in paths:\n"
+            "        try:\n            p()\n"
+            "        except OSError:\n            continue\n"
+        )
+        tuple_continue = (
+            "def parse_all(items):\n"
+            "    for x in items:\n"
+            "        try:\n            x()\n"
+            "        except (OSError, ValueError):\n            continue\n"
+        )
+        specific_pass = "def f(x):\n    try:\n        x()\n    except TimeoutError:\n        pass\n"
+        broad_continue = "def g(xs):\n    for x in xs:\n        try:\n            x()\n        except Exception:\n            continue\n"
+        bare_continue = "def h(xs):\n    for x in xs:\n        try:\n            x()\n        except:\n            continue\n"
+        self.assertNotIn("SWALLOWED_EXCEPTION", self.codes(specific_continue))
+        self.assertNotIn("SWALLOWED_EXCEPTION", self.codes(tuple_continue))
+        self.assertIn("SWALLOWED_EXCEPTION", self.codes(specific_pass))
+        self.assertIn("SWALLOWED_EXCEPTION", self.codes(broad_continue))
+        self.assertIn("SWALLOWED_EXCEPTION", self.codes(bare_continue))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,7 @@ from typing import Any
 
 from . import __version__
 from .cli import main as cli_main
+from .flow import analyze_python_file
 
 PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
@@ -160,8 +161,8 @@ TOOLS: list[dict[str, Any]] = [
             "or high cyclomatic complexity (>= 10); for cross-file callers, imports, or "
             "non-Python files use mindmap_query or mindmap_build. Read-only and side-effect "
             "free (parses AST without executing code), enforces workspace-root confinement, "
-            "and returns JSON with per-function CFG nodes/edges, metrics, and findings "
-            "(truncated at 16,000 chars) or an error on missing/invalid files."
+            "and returns valid bounded JSON without raw source_lines (summarizing lower-priority "
+            "CFGs when needed to stay within 16,000 chars) or an error on missing/invalid files."
         ),
         "inputSchema": {
             "type": "object",
@@ -192,6 +193,65 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
 ]
+
+
+def _summarize_flow_fn(fn: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "name": fn["name"],
+        "line": fn["line"],
+        "end_line": fn["end_line"],
+        "complexity": fn["complexity"],
+        "max_depth": fn["max_depth"],
+        "node_count": len(fn.get("nodes") or []),
+        "edge_count": len(fn.get("edges") or []),
+        "findings": fn.get("findings") or [],
+        "cfg_omitted": True,
+    }
+
+
+def _format_flow_mcp(file_path: str, func_name: str | None = None, max_chars: int = MAX_OUTPUT_CHARS) -> str:
+    data = analyze_python_file(file_path, func_name=func_name)
+    funcs = data["functions"]
+    base: dict[str, Any] = {
+        "file": data["file"],
+        "lang": data["lang"],
+        "total_functions": len(funcs),
+        "functions": funcs,
+    }
+    text = json.dumps(base, ensure_ascii=False, separators=(",", ":"))
+    if len(text) <= max_chars:
+        return text
+
+    entries = [_summarize_flow_fn(fn) for fn in funcs]
+    for i, fn in enumerate(funcs):
+        candidate = list(entries)
+        candidate[i] = fn
+        trial = json.dumps({**base, "functions": candidate, "truncated": True}, ensure_ascii=False, separators=(",", ":"))
+        if len(trial) <= max_chars:
+            entries = candidate
+        else:
+            break
+
+    compact = json.dumps({**base, "functions": entries, "truncated": True}, ensure_ascii=False, separators=(",", ":"))
+    if len(compact) <= max_chars:
+        return compact
+
+    kept: list[dict[str, Any]] = []
+    for entry in entries:
+        trial_list = [*kept, entry]
+        trial = json.dumps(
+            {**base, "functions": trial_list, "truncated": True, "omitted_functions": len(funcs) - len(trial_list)},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        if len(trial) > max_chars:
+            break
+        kept = trial_list
+    return json.dumps(
+        {**base, "functions": kept, "truncated": True, "omitted_functions": len(funcs) - len(kept)},
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
 
 
 def _run_cli(argv: list[str], max_chars: int = MAX_OUTPUT_CHARS) -> str:
@@ -279,10 +339,8 @@ def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None
         if not args.get("file"):
             raise ValueError("'file' is required")
         file_path = _resolve_confined(str(args["file"]), workspace_root)
-        argv = ["flow", file_path]
-        if args.get("function"):
-            argv.append(str(args["function"]))
-        argv.append("--json")
+        func_name = str(args["function"]) if args.get("function") else None
+        return _format_flow_mcp(file_path, func_name=func_name)
     else:
         raise ValueError(f"unknown tool: {name}")
     return _run_cli(argv)

@@ -39,7 +39,7 @@ Point it at any code base and get an offline **3-tab HTML studio** (`index.html`
 
 It also renders **any Markdown outline** (research notes, whitepapers, plans) as a mind map.
 
-Supported code: Python (accurate AST), JavaScript / TypeScript (good), Go, Java, Kotlin, C#, Rust, PHP, Ruby (best effort). SQL `CREATE TABLE` files are used to show which modules touch which tables.
+Supported code: **Python-first** (deep AST symbols/imports/routes, Visustin-style control-flow graphs, static bug-risk findings, and MCP flow analysis), JavaScript / TypeScript (regex-based symbols, imports, and routes), and Go, Java, Kotlin, C#, Rust, PHP, Ruby (lightweight directory & symbol mapping). SQL `CREATE TABLE` files are used to show which modules touch which tables.
 
 ### Screenshots
 

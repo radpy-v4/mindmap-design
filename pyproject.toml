@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mindmap-design"
-version = "2.2.2"
+version = "2.2.3"
 description = "Turn any code base or Markdown outline into offline, interactive mind maps and architecture maps"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -43,6 +43,7 @@ mindmap_design = ["assets/*.html", "assets/skill/*.md", "assets/skill/references
 [tool.ruff]
 target-version = "py39"
 line-length = 120
+exclude = ["examples"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "SIM", "RUF"]

@@ -761,6 +761,56 @@ def trapped(xs):
             g = scan(base)
             self.assertEqual(g.callers["helper"], [{"file": "svc.ts", "line": 2, "caller": "OrderClient.add"}])
 
+    def test_cli_flow_json_omits_source_lines_by_default_and_supports_include_source(self):
+        import io
+        from contextlib import redirect_stdout
+        checkout = SAMPLE / "src" / "shop" / "services" / "orders.py"
+        buf_default = io.StringIO()
+        with redirect_stdout(buf_default):
+            self.assertEqual(cli_main(["flow", str(checkout), "--json"]), 0)
+        payload_default = json.loads(buf_default.getvalue())
+        self.assertNotIn("source_lines", payload_default)
+        self.assertTrue(payload_default["functions"])
+
+        buf_with_src = io.StringIO()
+        with redirect_stdout(buf_with_src):
+            self.assertEqual(cli_main(["flow", str(checkout), "--json", "--include-source"]), 0)
+        payload_with_src = json.loads(buf_with_src.getvalue())
+        self.assertIn("source_lines", payload_with_src)
+        self.assertTrue(payload_with_src["source_lines"])
+
+    def test_html_template_smoke_invariants_and_scanner_cjs_glob(self):
+        from mindmap_design.scanner import glob_match
+
+        assets = ROOT / "mindmap_design" / "assets"
+        arch_tpl = (assets / "archmap_template.html").read_text(encoding="utf-8")
+        mm_tpl = (assets / "mindmap_template.html").read_text(encoding="utf-8")
+        flow_tpl = (assets / "flow_template.html").read_text(encoding="utf-8")
+        uni_tpl = (assets / "unified_template.html").read_text(encoding="utf-8")
+
+        self.assertNotIn('getElementById("archSvg")', arch_tpl)
+        self.assertIn('getElementById("mapSvg")', arch_tpl)
+        for tpl in (arch_tpl, mm_tpl, flow_tpl):
+            self.assertIn('createElementNS("http://www.w3.org/2000/svg", "style")'
+                          if '"' in tpl and "createElementNS(\"http://www.w3.org/2000/svg\", \"style\")" in tpl
+                          else "createElementNS('http://www.w3.org/2000/svg', 'style')", tpl)
+            self.assertIn("studio:switch-view", tpl)
+        self.assertIn("studio:switch-view", uni_tpl)
+        self.assertIn("function layoutTree(root, resetCamera = false)", mm_tpl)
+        self.assertNotIn("function searchNode(", mm_tpl)
+        self.assertIn("jumpToNodeByQuery(e.target.value)", mm_tpl)
+
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            write(base, {
+                "web/entry.js": "const u = require('./util');\nu();\n",
+                "web/util.cjs": "function u() { return 1; }\n",
+            })
+            g = scan(base)
+            self.assertIn(("web/entry.js", "web/util.cjs"), g.edges)
+        self.assertTrue(glob_match("Src/App.py", ["Src/*"]))
+        self.assertFalse(glob_match("src/app.py", ["Src/*"]))
+
 
 if __name__ == "__main__":
     unittest.main()

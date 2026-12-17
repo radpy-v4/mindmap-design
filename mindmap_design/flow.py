@@ -16,7 +16,7 @@ TEXT = {
         "dead_prefix": "DEAD: ",
         "unreachable": "Unreachable code after return/raise/break/continue.",
         "swallowed": "Swallowed exception: except block does nothing.",
-        "inconsistent_return": "Inconsistent return: some paths return a value while others return None/fall through.",
+        "inconsistent_return": "Inconsistent return: some paths return a value while others use bare return or fall through.",
         "infinite_loop": "Possible infinite loop: 'while True' has no break, return, or raise.",
         "deep_nesting": "Deep control-flow nesting (depth {d} >= 4).",
         "high_complexity": "High cyclomatic complexity (CC = {cc} >= 10).",
@@ -27,7 +27,7 @@ TEXT = {
         "dead_prefix": "ÖLÜ KOD: ",
         "unreachable": "return/raise/break/continue sonrası erişilemeyen kod.",
         "swallowed": "Yutulmuş istisna: except bloğu hiçbir işlem yapmıyor.",
-        "inconsistent_return": "Tutarsız return: bazı dallar değer dönerken diğerleri None dönüyor veya düşüyor.",
+        "inconsistent_return": "Tutarsız return: bazı dallar değer dönerken diğerleri boş return yapıyor veya fonksiyon sonuna düşüyor.",
         "infinite_loop": "Sonsuz döngü riski: 'while True' içinde break, return veya raise yok.",
         "deep_nesting": "Derin iç içe dallanma (derinlik {d} >= 4).",
         "high_complexity": "Yüksek siklomatik karmaşıklık (CC = {cc} >= 10).",
@@ -46,13 +46,40 @@ def _short_expr(node: ast.AST, limit: int = 52) -> str:
 
 def _is_noop_body(stmts: list[ast.stmt]) -> bool:
     for s in stmts:
-        if isinstance(s, (ast.Pass, ast.Continue)):
+        if isinstance(s, ast.Pass):
             continue
         if (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
                 and (s.value.value is Ellipsis or isinstance(s.value.value, str))):
             continue
         return False
     return True
+
+
+def _is_broad_handler(handler: ast.ExceptHandler) -> bool:
+    if handler.type is None:
+        return True
+    if isinstance(handler.type, ast.Name):
+        return handler.type.id in ("Exception", "BaseException")
+    if isinstance(handler.type, ast.Tuple):
+        return any(isinstance(e, ast.Name) and e.id in ("Exception", "BaseException") for e in handler.type.elts)
+    return False
+
+
+def _is_swallowed_handler(handler: ast.ExceptHandler) -> bool:
+    if _is_noop_body(handler.body):
+        return True
+    has_continue = False
+    for s in handler.body:
+        if isinstance(s, ast.Continue):
+            has_continue = True
+            continue
+        if isinstance(s, ast.Pass):
+            continue
+        if (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
+                and (s.value.value is Ellipsis or isinstance(s.value.value, str))):
+            continue
+        return False
+    return has_continue and _is_broad_handler(handler)
 
 
 def _is_always_true(test: ast.AST) -> bool:
@@ -251,7 +278,8 @@ class _CFGBuilder:
             self._connect_all(incoming, dec_id)
             true_tails = self._process_block(stmt.body, [(dec_id, "true")], depth + 1)
             if stmt.orelse:
-                false_tails = self._process_block(stmt.orelse, [(dec_id, "false")], depth + 1)
+                is_elif = len(stmt.orelse) == 1 and isinstance(stmt.orelse[0], ast.If)
+                false_tails = self._process_block(stmt.orelse, [(dec_id, "false")], depth if is_elif else depth + 1)
             else:
                 false_tails = [(dec_id, "false")]
             return true_tails + false_tails
@@ -312,7 +340,7 @@ class _CFGBuilder:
                 hname = f" as {handler.name}" if handler.name else ""
                 hid = self._add_node("except", f"except {htype}{hname}:", hline, hline)
                 self._add_edge(try_id, hid, kind="except", label="except")
-                if _is_noop_body(handler.body):
+                if _is_swallowed_handler(handler):
                     self.findings.append({
                         "severity": "warn",
                         "code": "SWALLOWED_EXCEPTION",
@@ -351,9 +379,9 @@ class _CFGBuilder:
             return out_tails
 
         if isinstance(stmt, ast.Return):
-            if stmt.value is None or (isinstance(stmt.value, ast.Constant) and stmt.value.value is None):
+            if stmt.value is None:
                 self._has_none_return = True
-            else:
+            elif not (isinstance(stmt.value, ast.Constant) and stmt.value.value is None):
                 self._has_value_return = True
             lbl = f"return {_short_expr(stmt.value)}" if stmt.value is not None else "return"
             rid = self._add_node("return", lbl, sline, eline)

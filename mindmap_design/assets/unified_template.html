@@ -208,7 +208,8 @@
     tabFlow.addEventListener("click", () => showView("flow"));
 
     window.addEventListener("keydown", (e) => {
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
       if (e.key === "1") showView("mindmap");
       if (e.key === "2") showView("archmap");
       if (e.key === "3" && FLOW_HTML) showView("flow");
@@ -225,7 +226,14 @@
 
     window.addEventListener("message", (e) => {
       const msg = e.data;
-      if (!msg || typeof msg !== "object" || msg.type !== "studio:drill") return;
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "studio:switch-view") {
+        if (msg.key === "1") showView("mindmap");
+        else if (msg.key === "2") showView("archmap");
+        else if (msg.key === "3" && FLOW_HTML) showView("flow");
+        return;
+      }
+      if (msg.type !== "studio:drill") return;
       if (msg.target === "mindmap") {
         showView("mindmap");
         if (frameMindmap.contentWindow && msg.query) {

@@ -250,6 +250,44 @@ class McpServerTests(unittest.TestCase):
                 })
                 self.assertTrue(bad["result"]["isError"])
 
+    def test_flow_returns_valid_json_with_functions_on_large_files(self):
+        with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": str(ROOT)}):
+            r_scan = rpc("tools/call", {"name": "mindmap_flow", "arguments": {"file": "mindmap_design/scanner.py"}})
+            self.assertFalse(r_scan["result"]["isError"], r_scan)
+            text_scan = r_scan["result"]["content"][0]["text"]
+            self.assertLessEqual(len(text_scan), 16000)
+            payload_scan = json.loads(text_scan)
+            self.assertNotIn("source_lines", payload_scan)
+            self.assertGreaterEqual(len(payload_scan["functions"]), 5)
+
+            r_fn = rpc("tools/call", {
+                "name": "mindmap_flow",
+                "arguments": {"file": "mindmap_design/cli.py", "function": "cmd_build"},
+            })
+            self.assertFalse(r_fn["result"]["isError"], r_fn)
+            payload_fn = json.loads(r_fn["result"]["content"][0]["text"])
+            self.assertEqual(payload_fn["functions"][0]["name"], "cmd_build")
+            self.assertTrue(payload_fn["functions"][0]["nodes"])
+            self.assertTrue(payload_fn["functions"][0]["edges"])
+
+            with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+                big_py = Path(tmp) / "many.py"
+                big_py.write_text(
+                    "\n".join(
+                        f"def fn_{i}(x):\n    if x > {i}:\n        return x\n    return 0\n"
+                        for i in range(150)
+                    ),
+                    encoding="utf-8",
+                )
+                r_big = rpc("tools/call", {"name": "mindmap_flow", "arguments": {"file": str(big_py)}})
+                self.assertFalse(r_big["result"]["isError"], r_big)
+                text_big = r_big["result"]["content"][0]["text"]
+                self.assertLessEqual(len(text_big), 16000)
+                payload_big = json.loads(text_big)
+                self.assertTrue(payload_big["truncated"])
+                self.assertEqual(payload_big["total_functions"], 150)
+                self.assertTrue(any(f.get("cfg_omitted") for f in payload_big["functions"]))
+
 
 if __name__ == "__main__":
     unittest.main()

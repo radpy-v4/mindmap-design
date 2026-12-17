@@ -529,7 +529,7 @@ class CodeGraph:
             return None
         for base in bases:
             stem = base.as_posix()
-            for suffix in ("", ".ts", ".tsx", ".js", ".jsx", ".mjs", "/index.ts", "/index.tsx", "/index.js"):
+            for suffix in ("", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", "/index.ts", "/index.tsx", "/index.js", "/index.jsx", "/index.mjs"):
                 if stem + suffix in self.files:
                     return stem + suffix
         return None
@@ -614,5 +614,5 @@ def _python_route(deco: ast.expr) -> str:
 
 
 def glob_match(rel: str, patterns: list[str]) -> bool:
-    """fnmatch where ``*`` also crosses ``/`` (patterns are project-relative, ``/``-separated)."""
-    return any(fnmatch.fnmatch(rel, p) for p in patterns)
+    """fnmatchcase where ``*`` also crosses ``/`` (patterns are project-relative, ``/``-separated)."""
+    return any(fnmatch.fnmatchcase(rel, p) for p in patterns)

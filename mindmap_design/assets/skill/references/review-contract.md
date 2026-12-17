@@ -41,10 +41,10 @@ Schema (JSON array of objects):
 ```json
 [
   {
-    "code": "KILIT-01",
-    "target": "HizmetIciEgitimService.get_sertifika_detay",
-    "file": "app/services/personel/egitim/hizmet_ici_egitim_service.py",
-    "line": 3774,
+    "code": "PAY-01",
+    "target": "OrderService.process_checkout",
+    "file": "src/shop/services/orders.py",
+    "line": 54,
     "verdict": "bug",
     "title": "Short finding title",
     "explanation": "Why this is a bug or intentional design.",

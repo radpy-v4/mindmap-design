@@ -35,7 +35,7 @@ OTHER_LAYER = ("other", "Modules", "Project modules", "#38BDF8")
 
 WRAPPER_DIRS = {"src", "lib", "app", "source", "sources", "main", "pkg", "packages", "internal"}
 ACRONYMS = {"api", "ui", "ux", "db", "ml", "ai", "cli", "sql", "io", "id", "http", "url", "sdk", "css", "html",
-            "json", "xml", "orm", "rbac", "lms", "kvkk"}
+            "json", "xml", "orm", "rbac", "jwt", "rpc", "etl", "tls"}
 
 
 def prettify(name: str) -> str:

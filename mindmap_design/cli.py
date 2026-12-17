@@ -189,7 +189,14 @@ def cmd_merge(args: argparse.Namespace) -> int:
 def cmd_flow(args: argparse.Namespace) -> int:
     data = analyze_python_file(args.file, func_name=args.function, lang=args.lang)
     if args.json:
-        print(json.dumps(data, indent=2, ensure_ascii=False))
+        payload = {
+            "file": data["file"],
+            "lang": data["lang"],
+            "functions": data["functions"],
+        }
+        if getattr(args, "include_source", False):
+            payload["source_lines"] = data["source_lines"]
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
     reviews = load_reviews(getattr(args, "reviews", None))
     html, _ = render_flow_html(data, title=args.title, reviews=reviews)
@@ -323,6 +330,8 @@ def make_parser() -> argparse.ArgumentParser:
     f.add_argument("function", nargs="?", help="optional function or Class.method name")
     f.add_argument("-o", "--output", help="output HTML file (default: <file>_flow.html)")
     f.add_argument("--json", action="store_true", help="print CFG + findings as JSON instead of HTML")
+    f.add_argument("--include-source", action="store_true",
+                   help="include source_lines in --json output (omitted by default to keep JSON compact)")
     f.add_argument("-t", "--title")
     f.add_argument("--lang", default="en")
     f.add_argument("--reviews", help="optional JSON file of AI review verdicts")
