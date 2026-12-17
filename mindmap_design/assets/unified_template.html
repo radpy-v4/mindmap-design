@@ -179,17 +179,55 @@
     const tabArchmap = document.getElementById("tabArchmap");
     const tabFlow = document.getElementById("tabFlow");
 
+    const loaded = { mindmap: true, archmap: false, flow: false };
+    const pending = { archmap: [], flow: [] };
+    let currentTheme = "dark";
+
     frameMindmap.srcdoc = MINDMAP_HTML;
-    frameArchmap.srcdoc = ARCHMAP_HTML;
-    if (FLOW_HTML) {
-      frameFlow.srcdoc = FLOW_HTML;
-    } else {
+    if (!FLOW_HTML) {
       tabFlow.style.display = "none";
       frameFlow.style.display = "none";
     }
 
+    function ensureLoaded(which) {
+      if (loaded[which]) return;
+      if (which === "archmap") {
+        loaded.archmap = true;
+        frameArchmap.addEventListener("load", () => {
+          if (currentTheme !== "dark" && frameArchmap.contentWindow) {
+            frameArchmap.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
+          }
+          pending.archmap.splice(0).forEach(msg => {
+            if (frameArchmap.contentWindow) frameArchmap.contentWindow.postMessage(msg, "*");
+          });
+        }, { once: true });
+        frameArchmap.srcdoc = ARCHMAP_HTML;
+      } else if (which === "flow" && FLOW_HTML) {
+        loaded.flow = true;
+        frameFlow.addEventListener("load", () => {
+          if (currentTheme !== "dark" && frameFlow.contentWindow) {
+            frameFlow.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
+          }
+          pending.flow.splice(0).forEach(msg => {
+            if (frameFlow.contentWindow) frameFlow.contentWindow.postMessage(msg, "*");
+          });
+        }, { once: true });
+        frameFlow.srcdoc = FLOW_HTML;
+      }
+    }
+
+    function postToFrame(key, frame, msg) {
+      if (loaded[key] && frame.contentWindow) {
+        frame.contentWindow.postMessage(msg, "*");
+      } else {
+        pending[key].push(msg);
+        ensureLoaded(key);
+      }
+    }
+
     function showView(which) {
       if (which === "flow" && !FLOW_HTML) return;
+      ensureLoaded(which);
       const views = [
         ["mindmap", frameMindmap, tabMindmap],
         ["archmap", frameArchmap, tabArchmap],
@@ -215,12 +253,13 @@
       if (e.key === "3" && FLOW_HTML) showView("flow");
     });
 
-    let currentTheme = "dark";
     document.getElementById("btnStudioTheme").addEventListener("click", () => {
       currentTheme = currentTheme === "dark" ? "light" : "dark";
       document.documentElement.classList.toggle("light", currentTheme === "light");
-      [frameMindmap, frameArchmap, frameFlow].forEach(fr => {
-        if (fr.contentWindow) fr.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
+      [["mindmap", frameMindmap], ["archmap", frameArchmap], ["flow", frameFlow]].forEach(([key, fr]) => {
+        if (loaded[key] && fr.contentWindow) {
+          fr.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
+        }
       });
     });
 
@@ -241,13 +280,13 @@
         }
       } else if (msg.target === "archmap") {
         showView("archmap");
-        if (frameArchmap.contentWindow && msg.query) {
-          frameArchmap.contentWindow.postMessage({ type: "studio:open-arch", query: msg.query }, "*");
+        if (msg.query) {
+          postToFrame("archmap", frameArchmap, { type: "studio:open-arch", query: msg.query });
         }
       } else if (msg.target === "flow" && FLOW_HTML) {
         showView("flow");
-        if (frameFlow.contentWindow && msg.query) {
-          frameFlow.contentWindow.postMessage({ type: "studio:open-flow", query: msg.query }, "*");
+        if (msg.query) {
+          postToFrame("flow", frameFlow, { type: "studio:open-flow", query: msg.query });
         }
       }
     });

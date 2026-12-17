@@ -13,7 +13,7 @@ from .autospec import build_arch_spec
 from .config import CONFIG_NAMES, ConfigError, load_config
 from .docs import write_docs, write_review_report, write_static_findings
 from .flow import analyze_project, analyze_python_file
-from .modules import build_modules, unmatched_patterns
+from .modules import build_modules, flat_mega_warnings, unmatched_patterns
 from .outline import build_outline
 from .query import format_callers, format_deps, format_file, load_graph_data
 from .render import (
@@ -57,6 +57,8 @@ def _project(args: argparse.Namespace):
         cfg.name = args.name
     if getattr(args, "lang", None):
         cfg.lang = args.lang
+    if getattr(args, "include_tests", False):
+        cfg.include_tests = True
     return root, cfg
 
 
@@ -73,9 +75,14 @@ def cmd_build(args: argparse.Namespace) -> int:
     for warning in unmatched_patterns(graph, cfg):
         print(f"warning: {warning}", file=sys.stderr)
     modules = build_modules(graph, cfg)
+    if not cfg.modules:
+        for warning in flat_mega_warnings(modules, cfg.max_auto_module_files):
+            print(f"warning: {warning}", file=sys.stderr)
     cache_note = f" (cached: {graph.cache_hits})" if graph.cache_hits > 0 else ""
+    unparsed_n = len(graph.stats.get("unparsed_files") or [])
+    unparsed_note = f", {unparsed_n} unparsed" if unparsed_n else ""
     print(f"Scanned {len(graph.files)} files, {sum(len(f['symbols']) for f in graph.files.values())} symbols, "
-          f"{len(modules)} modules, {len(graph.edges)} file dependencies{cache_note}")
+          f"{len(modules)} modules, {len(graph.edges)} file dependencies{cache_note}{unparsed_note}")
 
     # 1. Markdown outline -> mind map (a hand-written outline can replace the generated one)
     if cfg.outline_markdown:
@@ -97,7 +104,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     archmap = build_archmap(spec, out_dir / "architecture.html", title=f"{cfg.display_name} — Architecture", reviews=reviews)
     print(f"Architecture map    -> {archmap}")
     max_hotspots = args.hotspots or cfg.max_hotspots
-    flow_data, static_findings = analyze_project(root, list(graph.files.keys()), max_functions=max_hotspots, lang=cfg.lang)
+    flow_files = [rel for rel, info in graph.files.items() if cfg.include_tests or info.get("role") != "test"]
+    flow_data, static_findings = analyze_project(root, flow_files, max_functions=max_hotspots, lang=cfg.lang)
     if flow_data["total_functions"]:
         findings_path = write_static_findings(
             static_findings, out_dir / "static_findings.md", title=cfg.display_name, lang=cfg.lang, reviews=reviews,
@@ -220,9 +228,10 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 
 def cmd_query(args: argparse.Namespace) -> int:
+    proj_arg = args.project if args.project is not None else ("." if args.graph is None else None)
     data = load_graph_data(
         Path(args.graph).resolve() if args.graph else None,
-        Path(args.project).resolve() if args.project else None,
+        Path(proj_arg).resolve() if proj_arg else None,
         Path(args.config).resolve() if args.config else None,
     )
     if args.kind == "callers":
@@ -287,11 +296,14 @@ def make_parser() -> argparse.ArgumentParser:
     b.add_argument("--hotspots", type=_positive_int, metavar="N",
                    help="functions shown in the Flow Map (default: max_hotspots from config, else 20); "
                         "static_findings.md always lists every flag")
+    b.add_argument("--include-tests", action="store_true",
+                   help="include test files in maps and static findings (hidden by default)")
     b.set_defaults(func=cmd_build)
 
     i = sub.add_parser("init", help="write a starter mindmap.config.json with auto-detected modules")
     project_opts(i)
     i.add_argument("--force", action="store_true")
+    i.add_argument("--include-tests", action="store_true")
     i.set_defaults(func=cmd_init)
 
     s = sub.add_parser("scan", help="scan only and write the code graph JSON")
@@ -349,7 +361,7 @@ def make_parser() -> argparse.ArgumentParser:
     q.add_argument("kind", choices=["callers", "deps", "file"])
     q.add_argument("target", help="symbol name or file path")
     q.add_argument("-g", "--graph", help="path to code_graph.json (default: <project>/mindmap-out/code_graph.json or live scan)")
-    q.add_argument("-p", "--project", default=".", help="project directory for live scan (default: .)")
+    q.add_argument("-p", "--project", default=None, help="project directory for live scan or staleness check (default: .)")
     q.add_argument("-c", "--config", help="path to mindmap.config.json")
     q.add_argument("--limit", type=int, default=40, help="max caller entries to show (default: 40)")
     q.set_defaults(func=cmd_query)

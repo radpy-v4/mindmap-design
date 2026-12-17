@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any
 
-from .config import Config
+from .config import Config, _legacy_slugify
 from .modules import module_edges
 from .scanner import CodeGraph
 
@@ -179,6 +180,24 @@ def write_docs(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config, out
             written.append(_write_schema_md(mod_dir, mod, tables, graph, t))
 
         readme_path = mod_dir / "README.md"
+        if not refresh_readmes and not readme_path.exists():
+            legacy_candidates = []
+            if mod.get("dir"):
+                legacy_candidates.append(_legacy_slugify(mod["dir"]))
+            legacy_candidates.append(_legacy_slugify(mod["title"]))
+            for old_slug in dict.fromkeys(legacy_candidates):
+                if old_slug == slug:
+                    continue
+                old_readme = out_dir / "modules" / old_slug / "README.md"
+                if old_readme.is_file():
+                    readme_path.write_text(old_readme.read_text(encoding="utf-8"), encoding="utf-8")
+                    written.append(readme_path)
+                    print(
+                        f"note: migrated README.md from '{old_slug}' to '{slug}' "
+                        "(pin \"id\" in mindmap.config.json to keep custom slugs).",
+                        file=sys.stderr,
+                    )
+                    break
         if refresh_readmes or not readme_path.exists():
             outgoing = sorted(((w, b) for (a, b), w in edges.items() if a == mod["id"]), reverse=True)
             incoming = sorted(((w, a) for (a, b), w in edges.items() if b == mod["id"]), reverse=True)

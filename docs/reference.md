@@ -10,14 +10,19 @@ Auto-detected in the project directory (also `.mindmap.json`) or passed with `-c
 | `version`, `description` | string | – | shown in the architecture header / outline |
 | `lang` | `"en"` \| `"tr"` | `en` | UI language of generated maps |
 | `include` | string[] | whole project | only scan these project-relative folders/files |
-| `exclude_dirs` | string[] | – | extra folder names to skip (added to `.git`, `node_modules`, `venv`, `dist`, `build`, …; dot-folders are always skipped) |
+| `exclude_dirs` | string[] | – | extra folder names to skip (prefix `!name` to unexclude a default such as `!build`; added to `.git`, `node_modules`, `venv`, `dist`, `build`, …; dot-folders are always skipped) |
+| `unexclude_dirs` | string[] | `[]` | *(v2.3.0+)* default `exclude_dirs` entries to re-include (e.g. `["env", "build"]`) |
+| `respect_gitignore` | bool | `false` | *(v2.3.0+)* honour project `.gitignore` rules during file discovery |
 | `extensions` | string[] | all supported | e.g. `[".py", ".ts"]` |
-| `modules` | object[] | auto | `{ "title", "desc", "include": [globs], "exclude": [globs], "rules": [strings] }` – `*` also matches `/`; a file may belong to several modules |
+| `modules` | object[] | auto | `{ "id"?, "title", "desc", "include": [globs], "exclude": [globs], "rules": [strings] }` – `*` also matches `/`; a file may belong to several modules |
 | `layers` | object[] | auto | `{ "name", "subtitle", "color", "match": [globs] }` – a module joins the layer matching most of its files |
 | `schema_files` | string[] | auto (`*schema*.sql`) | SQL files with `CREATE TABLE` used to detect table usage and populate `schema.md` |
 | `common_rules` | string[] | `[]` | project-wide rules appended to every module in `architecture.html` and `docs/` |
 | `max_files_per_module` / `max_symbols_per_file` / `max_edges` / `max_file_kb` | int | 30 / 12 / 90 / 2048 | size limits |
 | `max_hotspots` | int | 20 | functions shown in the Flow Map (CLI: `build --hotspots N`); `static_findings.md` always lists every flag |
+| `max_auto_module_files` | int | 40 | *(v2.3.0+)* recursive auto-split threshold for subdirectories when `modules` is omitted |
+| `include_tests` | bool | `false` | *(v2.3.0+)* include test files (`role: "test"`) in maps and `static_findings.md` (CLI: `--include-tests`) |
+| `test_patterns` | string[] | `[]` | *(v2.3.0+)* extra glob patterns treated as `role: "test"` |
 | `outline_markdown` | string | – | use this hand-written outline instead of the generated one |
 | `architecture_spec` | string | – | use this hand-written spec instead of the generated one |
 
@@ -25,8 +30,8 @@ All paths must be relative and stay inside the project.
 
 ## CLI extras
 
-- `mindmap build [dir] --docs [--refresh-readmes] [--cache]`: generates per-module `README.md`, `files.md`, `graph.md`, and `schema.md`. Existing `README.md` files are preserved unless `--refresh-readmes` is passed.
-- `mindmap query <callers|deps|file> <target> [-g code_graph.json] [-p project]`: instant lookup of symbol callers, file dependencies, or file summary.
+- `mindmap build [dir] --docs [--refresh-readmes] [--cache] [--include-tests]`: generates per-module `README.md`, `files.md`, `graph.md`, and `schema.md`. Existing `README.md` files are preserved unless `--refresh-readmes` is passed. `code_graph.json` is stored compactly while raw incremental parse state lives in `scan_cache.json`.
+- `mindmap query <callers|deps|file> <target> [-g code_graph.json] [-p project]`: instant lookup of symbol callers, file dependencies, or file summary. When `-g` is paired with `-p`, staleness against disk sources is checked and reported.
 - `mindmap install-skill [dir] [--agent agents|antigravity|claude|cursor] [--global]`: install the bundled `mindmap-design` AI agent skill (`SKILL.md` + `references/*.md`) into a workspace or global skills folder.
 - `mindmap build ... [--hotspots N]`: also writes `static_findings.md` (Python projects) - every static flag as a compact, unverified-candidate table, bug-risk flags first (`UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `SWALLOWED_EXCEPTION`, `INCONSISTENT_RETURN`), then at most 100 maintainability signals (`DEEP_NESTING`, `HIGH_COMPLEXITY`). With `--reviews`, rows in a function the AI already reviewed show that review's code.
 - `mindmap flow <file.py> --json [--include-source]`: emits compact AST control-flow & static findings JSON (`source_lines` is omitted by default; pass `--include-source` to include it).
@@ -36,7 +41,7 @@ All paths must be relative and stay inside the project.
 - Entry point: `python -m mindmap_design.mcp_server` (or `mindmap-mcp [--root <dir>]`).
 - Workspace root confinement: `project`, `output`, and `file` arguments are confined to the current working directory by default, or to `--root` / `MINDMAP_MCP_ROOT` if set. Pass `--root *` or set `MINDMAP_MCP_ROOT=*` to disable confinement.
 - Default build output: when `mindmap_build` omits `output` (or passes a relative path), it resolves relative to `<project>` (e.g. `<project>/mindmap-out`) rather than `MINDMAP_MCP_ROOT` / process CWD.
-- `mindmap_build` parameters: `project`, `output`, `lang` (`"en"` | `"tr"`), `hotspots` (positive int), `reviews` (confined `reviews.json` path), and `refresh_readmes` (`boolean`, default `false`).
+- `mindmap_build` parameters: `project`, `output`, `lang` (`"en"` | `"tr"`), `hotspots` (positive int), `reviews` (confined `reviews.json` path), `refresh_readmes` (`boolean`, default `false`), and `include_tests` (`boolean`, default `false`).
 - Protocol version negotiation: supports `2024-11-05`, `2025-03-26`, and `2025-06-18` (falls back to `2024-11-05`).
 
 ## Architecture spec (`mindmap archmap spec.json`)

@@ -54,13 +54,17 @@ def title_for(key: tuple[str, ...]) -> str:
     return prettify(key[-1])
 
 
-def auto_modules(graph: CodeGraph, target: int = 8, max_modules: int = 36) -> list[dict[str, Any]]:
+def auto_modules(graph: CodeGraph, target: int = 8, max_modules: int = 36,
+                 max_files: int = 40, include_tests: bool = False) -> list[dict[str, Any]]:
     """Group files by directory.
 
     Wrapper directories (``src/``, ``app/`` or any directory that holds a single sub-directory) are
-    descended automatically; the largest group is then split until there are ``target`` modules.
+    descended automatically; the largest group is split until there are ``target`` modules, and any
+    directory exceeding ``max_files`` with subdirectories is recursively split.
     """
-    rels = sorted(graph.files)
+    rels = sorted(rel for rel, info in graph.files.items() if include_tests or info.get("role") != "test")
+    if not rels:
+        rels = sorted(graph.files)
     if not rels:
         return []
     dirs = {rel: Path(rel).parts[:-1] for rel in rels}
@@ -96,40 +100,108 @@ def auto_modules(graph: CodeGraph, target: int = 8, max_modules: int = 36) -> li
         groups.update(split(key, files))
         descend_wrappers()
 
+    # Threshold-based recursive split for large subdirectories (> max_files)
+    while True:
+        oversized = [(len(f), k) for k, f in groups.items() if len(f) > max_files and len(split(k, f)) > 1]
+        if not oversized:
+            break
+        _, key = max(oversized)
+        files = groups.pop(key)
+        groups.update(split(key, files))
+        descend_wrappers()
+
     modules = []
     for key, files in sorted(groups.items(), key=lambda kv: "/".join(kv[0])):
         modules.append({"id": slugify("/".join(key) or "root"), "title": title_for(key), "desc": "",
                         "dir": "/".join(key), "files": sorted(files)})
-    return _merge_small(modules, max_modules)
+    return _merge_small(modules, max_modules=max_modules, max_files=max_files)
 
 
-def _merge_small(modules: list[dict[str, Any]], max_modules: int = 36) -> list[dict[str, Any]]:
+def _merge_small(modules: list[dict[str, Any]], max_modules: int = 36, max_files: int = 40) -> list[dict[str, Any]]:
     if len(modules) <= max_modules:
         return modules
-    modules = sorted(modules, key=lambda m: -len(m["files"]))
-    keep, rest = modules[: max_modules - 1], modules[max_modules - 1:]
-    keep.append({"id": "misc", "title": "Miscellaneous", "desc": "Small modules merged for readability",
-                 "dir": "", "files": sorted(f for m in rest for f in m["files"])})
-    return sorted(keep, key=lambda m: m["id"])
+    mods = list(modules)
+    while len(mods) > max_modules:
+        # 1. Prefer merging two sibling modules under the deepest common non-empty parent directory
+        by_parent: dict[str, list[int]] = defaultdict(list)
+        for idx, m in enumerate(mods):
+            d = m.get("dir", "")
+            if "/" in d:
+                by_parent[d.rsplit("/", 1)[0]].append(idx)
+        best_pair: tuple[int, int, str] | None = None
+        best_rank: tuple[int, int] | None = None
+        for parent, idxs in by_parent.items():
+            if len(idxs) < 2:
+                continue
+            idxs_sorted = sorted(idxs, key=lambda i: len(mods[i]["files"]))
+            i, j = idxs_sorted[0], idxs_sorted[1]
+            combined = len(mods[i]["files"]) + len(mods[j]["files"])
+            if combined <= max_files:
+                rank = (-parent.count("/"), combined)
+                if best_rank is None or rank < best_rank:
+                    best_rank = rank
+                    best_pair = (i, j, parent)
+        if best_pair is not None:
+            i, j, parent = best_pair
+            hi, lo = max(i, j), min(i, j)
+            m_hi = mods.pop(hi)
+            m_lo = mods.pop(lo)
+            key = tuple(parent.split("/"))
+            mods.append({
+                "id": slugify(parent),
+                "title": title_for(key),
+                "desc": "",
+                "dir": parent,
+                "files": sorted(m_lo["files"] + m_hi["files"]),
+            })
+            continue
+
+        # 2. Fallback: merge smallest two into a bounded Miscellaneous bucket (never exceeding max_files)
+        mods.sort(key=lambda m: (len(m["files"]), m["id"]))
+        if len(mods[0]["files"]) + len(mods[1]["files"]) > max_files:
+            break
+        a = mods.pop(0)
+        b = mods.pop(0)
+        mods.append({
+            "id": "misc",
+            "title": "Miscellaneous",
+            "desc": "Small modules merged for readability",
+            "dir": "",
+            "files": sorted(a["files"] + b["files"]),
+        })
+    return sorted(mods, key=lambda m: m["id"])
 
 
 def configured_modules(graph: CodeGraph, cfg: Config) -> list[dict[str, Any]]:
     """Modules declared in mindmap.config.json (a file may belong to several modules)."""
+    eligible = sorted(rel for rel, info in graph.files.items() if cfg.include_tests or info.get("role") != "test")
+    if not eligible:
+        eligible = sorted(graph.files)
     modules: list[dict[str, Any]] = []
     claimed: set[str] = set()
     for spec in cfg.modules:
         excludes = spec.get("exclude", [])
-        files = sorted(
-            rel for rel in graph.files
+        files = [
+            rel for rel in eligible
             if glob_match(rel, spec["include"]) and not (excludes and glob_match(rel, excludes))
-        )
+        ]
         claimed.update(files)
         modules.append({**spec, "desc": spec.get("desc", ""), "files": files})
-    rest = sorted(rel for rel in graph.files if rel not in claimed)
+    rest = [rel for rel in eligible if rel not in claimed]
     if rest:
         modules.append({"id": "shared", "title": SHARED_TITLE, "desc": "Files not claimed by any module",
                         "files": rest})
     return [m for m in modules if m["files"]]
+
+
+def flat_mega_warnings(modules: list[dict[str, Any]], max_files: int = 40) -> list[str]:
+    """Warn when an unsplit flat directory exceeds ``max_files``."""
+    return [
+        f"Module '{m['title']}' has {len(m['files'])} files (> {max_files}) with no subdirectories; "
+        "consider splitting it in mindmap.config.json."
+        for m in modules
+        if len(m["files"]) > max_files
+    ]
 
 
 def unmatched_patterns(graph: CodeGraph, cfg: Config) -> list[str]:
@@ -143,7 +215,9 @@ def unmatched_patterns(graph: CodeGraph, cfg: Config) -> list[str]:
 
 
 def build_modules(graph: CodeGraph, cfg: Config) -> list[dict[str, Any]]:
-    modules = configured_modules(graph, cfg) if cfg.modules else auto_modules(graph)
+    modules = configured_modules(graph, cfg) if cfg.modules else auto_modules(
+        graph, max_files=cfg.max_auto_module_files, include_tests=cfg.include_tests
+    )
     used: Counter[str] = Counter()
     for i, mod in enumerate(modules, 1):  # unique ids + stable numbering
         used[mod["id"]] += 1

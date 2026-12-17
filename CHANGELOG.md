@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.3.0] - 2026-12-17
+
+### Breaking / Behavior Changes
+- **One-time module ID transition (recursive splitting + Unicode/TR slugs):** auto-grouping now recursively splits subdirectories exceeding `max_auto_module_files` (default `40`), merges excess small modules back into common parent directories before falling back to `Miscellaneous`, and normalizes Unicode/Turkish characters (`ç, ğ, ö, ş, ü, İ, ß, æ, œ, ø, ł, đ, þ`) via NFKD transliteration. Hand-edited `docs/modules/<legacy_slug>/README.md` files are automatically migrated with a stderr notice; pin `"id"` in `mindmap.config.json` to keep custom slugs.
+- **Test files hidden from maps & static findings by default:** files matching test directories/patterns are tagged `role: "test"` in `code_graph.json` and excluded from default HTML maps and `static_findings.md` unless `--include-tests` / `include_tests: true` is passed.
+- **Compact `code_graph.json` & `CACHE_VERSION = 4`:** raw incremental parse state (`file_calls`, `file_idents`, `file_py_meta`) moved to sibling `scan_cache.json`, and `code_graph.json` is written compactly (`separators=(",", ":")`).
+
+### Added
+- **Qualified symbol IDs, `end_line` & Python call precision:** symbols carry `<file>::Class.method` IDs and `end_line`; Python AST resolves `self.method()`, `cls.method()`, `from x import y as z` / `import m as alias`, and `__init__` `self.attr` type/instantiation bindings with `confidence: "exact" | "name-only"` in `callers_by_id` and `callers`; `code_graph.json` includes a `stats` reliability block (`exact_calls`, `name_only_calls`, `unresolved_calls`, `unparsed_files`, `truncated_*`).
+- **Single-pass `os.scandir` discovery & MCP in-memory graph cache:** eliminates double `stat()` calls per file and avoids re-parsing unchanged `code_graph.json` across consecutive MCP `mindmap_query` calls; explicit `query -g` checks staleness when `-p` is provided.
+- **Flexible exclusions:** `unexclude_dirs`, `!dir` syntax in `exclude_dirs`, and opt-in `respect_gitignore: true` in `mindmap.config.json`.
+- **Lazy `srcdoc` tab loading in `unified_template.html`:** inactive `Architecture Map` and `Flow Map` iframes load on first tab activation or drill-down.
+- **Synthetic 1,000+ file CI scale fixture & tests** (`tests/synthetic_fixture.py`, `tests/test_scale_v230.py`).
+
+### Fixed
+- **`flow.py` CFG accuracy (4 fixes):** `finally` blocks are rendered and analyzed even when `try`/`except` branches `return`/`raise`; nested functions/closures are collected as `outer.inner`; `_has_loop_exit` ignores unreachable `if False: break` and statements after `continue`; `sys.exit()` / `os._exit()` are treated as terminal exits rather than `INFINITE_LOOP_RISK` or `INCONSISTENT_RETURN`.
+
 ## [2.2.3] - 2026-12-17
 
 ### Fixed

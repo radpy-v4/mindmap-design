@@ -41,11 +41,19 @@ Ayrıca **herhangi bir Markdown taslağını** (araştırma notu, makale, plan) 
 
 Desteklenen diller: **Python-öncelikli** (derin AST sembol/import/rota çıkarımı, Visustin tarzı kontrol akışı diyagramları, statik risk bulguları ve MCP akış analizi), JavaScript / TypeScript (regex tabanlı semboller, importlar ve rotalar) ve Go, Java, Kotlin, C#, Rust, PHP, Ruby (hafif dizin ve sembol haritalama). `CREATE TABLE` içeren SQL dosyaları, hangi modülün hangi tabloları kullandığını göstermek için kullanılır.
 
-### Ekran Görüntüleri
+### Demo ve Ekran Görüntüleri (1.000+ Dosyalık Sentetik Python + TypeScript Projesi)
 
-| Zihin Haritası | Mimari Harita | Kod Akış Diyagramı |
+<div align="center">
+
+![MindMap Design Tanıtım — 1.000+ Dosyalık Proje](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/demo.gif)
+
+*1.022 dosya ve 3.765 sembol içeren sentetik proje üzerinde çevrimdışı 3 sekmeli stüdyo turu (`1` Zihin Haritası → `2` Mimari Harita → `3` Kod Akışı → Tema Senkronizasyonu).*
+
+</div>
+
+| Zihin Haritası (`Ctrl+K` Arama ve Kaynak Paneli) | Mimari Harita (Bağımlılık Turu ve Çekmece) | Kod Akış Diyagramı (2.752 Fonksiyondan İlk 20) |
 | :---: | :---: | :---: |
-| ![Zihin Haritası](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/mindmap.png) | ![Mimari Harita](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/architecture.png) | ![Kod Akışı](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/flow.png) |
+| ![Zihin Haritası](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-mindmap.png) | ![Mimari Harita](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-architecture.png) | ![Kod Akışı](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-flow.png) |
 
 ## Hızlı başlangıç
 
@@ -76,7 +84,7 @@ mindmap build /projenizin/yolu --lang tr
 }
 ```
 
-Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer. Ayrıntılar: [`docs/reference.md`](docs/reference.md).
+Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer. Test dosyaları (`tests/`, `test_*.py`, `*.test.ts`, …) grafikte indekslenir ancak varsayılan olarak harita ve statik bulgulardan gizlenir (`--include-tests` ile açılır). `mindmap.config.json` içinde `"respect_gitignore": true` veya `"unexclude_dirs": ["env"]` kullanılabilir (eski sürümlerde bilinmeyen anahtarlar `unknown key` hatası verir). Ayrıntılar: [`docs/reference.md`](docs/reference.md).
 
 ## Komutlar
 

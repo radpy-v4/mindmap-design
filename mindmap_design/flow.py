@@ -86,16 +86,43 @@ def _is_always_true(test: ast.AST) -> bool:
     return isinstance(test, ast.Constant) and bool(test.value) is True
 
 
+def _is_always_false(test: ast.AST) -> bool:
+    return isinstance(test, ast.Constant) and bool(test.value) is False
+
+
+def _is_terminal_call(stmt: ast.stmt) -> bool:
+    if not (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)):
+        return False
+    fn = stmt.value.func
+    return (
+        isinstance(fn, ast.Attribute)
+        and isinstance(fn.value, ast.Name)
+        and (fn.value.id, fn.attr) in {("sys", "exit"), ("os", "_exit")}
+    )
+
+
 def _has_loop_exit(stmts: list[ast.stmt]) -> bool:
     """True if ``stmts`` can exit the enclosing loop (ignoring nested-loop breaks and inner defs)."""
     for node in stmts:
-        if isinstance(node, (ast.Break, ast.Return, ast.Raise)):
+        if isinstance(node, (ast.Break, ast.Return, ast.Raise)) or _is_terminal_call(node):
             return True
+        if isinstance(node, ast.Continue):
+            return False
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
         if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
             # Break inside a nested loop only exits that inner loop; return/raise still exits outer.
             if _has_non_break_exit(node.body) or _has_loop_exit(node.orelse):
+                return True
+            continue
+        if isinstance(node, ast.If):
+            if _is_always_false(node.test):
+                if _has_loop_exit(node.orelse):
+                    return True
+            elif _is_always_true(node.test):
+                if _has_loop_exit(node.body):
+                    return True
+            elif _has_loop_exit(node.body) or _has_loop_exit(node.orelse):
                 return True
             continue
         for child in ast.iter_child_nodes(node):
@@ -111,9 +138,19 @@ def _has_loop_exit(stmts: list[ast.stmt]) -> bool:
 def _has_non_break_exit(stmts: list[ast.stmt]) -> bool:
     """True if ``stmts`` contains a return/raise that exits an enclosing function (ignoring inner defs)."""
     for node in stmts:
-        if isinstance(node, (ast.Return, ast.Raise)):
+        if isinstance(node, (ast.Return, ast.Raise)) or _is_terminal_call(node):
             return True
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(node, ast.If):
+            if _is_always_false(node.test):
+                if _has_non_break_exit(node.orelse):
+                    return True
+            elif _is_always_true(node.test):
+                if _has_non_break_exit(node.body):
+                    return True
+            elif _has_non_break_exit(node.body) or _has_non_break_exit(node.orelse):
+                return True
             continue
         for child in ast.iter_child_nodes(node):
             if isinstance(child, ast.stmt) and _has_non_break_exit([child]):
@@ -228,7 +265,7 @@ class _CFGBuilder:
             compound = (*compound, _MATCH_TYPE)
         if _TRY_STAR_TYPE is not None:
             compound = (*compound, _TRY_STAR_TYPE)
-        return isinstance(stmt, compound)
+        return isinstance(stmt, compound) or _is_terminal_call(stmt)
 
     def _process_block(self, stmts: list[ast.stmt], incoming: list[tuple[str, str]], depth: int) -> list[tuple[str, str]]:
         self.max_depth = max(self.max_depth, depth)
@@ -350,8 +387,12 @@ class _CFGBuilder:
                     })
                 exc_tails.extend(self._process_block(handler.body, [(hid, "normal")], depth + 1))
             all_tails = ok_tails + exc_tails
-            if stmt.finalbody and all_tails:
-                all_tails = self._process_block(stmt.finalbody, all_tails, depth + 1)
+            if stmt.finalbody:
+                if all_tails:
+                    all_tails = self._process_block(stmt.finalbody, all_tails, depth + 1)
+                else:
+                    # All try/except paths exited; still render & analyze finally without reopening fallthrough.
+                    self._process_block(stmt.finalbody, [(try_id, "normal")], depth + 1)
             return all_tails
 
         if isinstance(stmt, (ast.With, ast.AsyncWith)):
@@ -388,8 +429,8 @@ class _CFGBuilder:
             self._connect_all(incoming, rid)
             return []
 
-        if isinstance(stmt, ast.Raise):
-            lbl = f"raise {_short_expr(stmt.exc)}" if stmt.exc is not None else "raise"
+        if isinstance(stmt, ast.Raise) or _is_terminal_call(stmt):
+            lbl = _short_expr(stmt) if _is_terminal_call(stmt) else (f"raise {_short_expr(stmt.exc)}" if stmt.exc is not None else "raise")
             rid = self._add_node("raise", lbl, sline, eline)
             self._connect_all(incoming, rid)
             return []
@@ -416,13 +457,15 @@ class _CFGBuilder:
 def _collect_functions(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
     found: list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]] = []
 
-    def visit(node: ast.AST, cls: str) -> None:
+    def visit(node: ast.AST, prefix: str) -> None:
         for child in ast.iter_child_nodes(node):
             if isinstance(child, ast.ClassDef):
-                visit(child, child.name)
+                cls_prefix = f"{prefix}.{child.name}" if prefix else child.name
+                visit(child, cls_prefix)
             elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                full = f"{cls}.{child.name}" if cls else child.name
+                full = f"{prefix}.{child.name}" if prefix else child.name
                 found.append((full, child))
+                visit(child, full)
 
     visit(tree, "")
     return found

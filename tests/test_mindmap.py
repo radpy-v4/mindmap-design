@@ -103,7 +103,11 @@ class ModuleTests(unittest.TestCase):
     def test_auto_grouping_descends_into_wrapper_directories(self):
         g = scan(SAMPLE)
         titles = {m["title"] for m in build_modules(g, g.cfg)}
-        self.assertTrue({"API", "Services", "Domain", "DB", "Web", "Tests"} <= titles, titles)
+        self.assertTrue({"API", "Services", "Domain", "DB", "Web"} <= titles, titles)
+        self.assertNotIn("Tests", titles)
+        g.cfg.include_tests = True
+        titles_with_tests = {m["title"] for m in build_modules(g, g.cfg)}
+        self.assertIn("Tests", titles_with_tests)
 
     def test_configured_modules_and_unclaimed_files(self):
         with tempfile.TemporaryDirectory() as d:
@@ -759,7 +763,10 @@ def trapped(xs):
                 ),
             })
             g = scan(base)
-            self.assertEqual(g.callers["helper"], [{"file": "svc.ts", "line": 2, "caller": "OrderClient.add"}])
+            self.assertEqual(
+                g.callers["helper"],
+                [{"file": "svc.ts", "line": 2, "caller": "OrderClient.add", "confidence": "name-only"}],
+            )
 
     def test_cli_flow_json_omits_source_lines_by_default_and_supports_include_source(self):
         import io

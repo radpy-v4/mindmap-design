@@ -90,6 +90,15 @@ TOOLS: list[dict[str, Any]] = [
                         "files.md, graph.md, and schema.md are regenerated."
                     ),
                 },
+                "include_tests": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Include test files (role='test') in generated maps and static_findings.md. "
+                        "When false (default), test files remain indexed in code_graph.json but are "
+                        "hidden from maps and static findings."
+                    ),
+                },
             },
         },
         "annotations": {
@@ -329,6 +338,12 @@ def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None
                 raise ValueError("'refresh_readmes' must be a boolean")
             if raw_refresh:
                 argv.append("--refresh-readmes")
+        if args.get("include_tests") is not None:
+            raw_tests = args["include_tests"]
+            if not isinstance(raw_tests, bool):
+                raise ValueError("'include_tests' must be a boolean")
+            if raw_tests:
+                argv.append("--include-tests")
     elif name == "mindmap_query":
         if args.get("kind") not in ("callers", "deps", "file") or not args.get("target"):
             raise ValueError("'kind' (callers|deps|file) and 'target' are required")

@@ -209,6 +209,8 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(build_props["hotspots"]["minimum"], 1)
         self.assertEqual(build_props["refresh_readmes"]["type"], "boolean")
         self.assertIs(build_props["refresh_readmes"]["default"], False)
+        self.assertEqual(build_props["include_tests"]["type"], "boolean")
+        self.assertIs(build_props["include_tests"]["default"], False)
 
         query_props = tools["mindmap_query"]["inputSchema"]["properties"]
         self.assertEqual(query_props["project"]["default"], ".")

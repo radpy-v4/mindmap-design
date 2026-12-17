@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -25,20 +26,34 @@ LANGUAGES = {
 }
 
 KNOWN_KEYS = {
-    "name", "version", "description", "lang", "include", "exclude_dirs", "extensions", "modules",
-    "layers", "schema_files", "common_rules", "max_files_per_module", "max_symbols_per_file", "max_edges",
-    "max_file_kb", "max_hotspots", "architecture_spec", "outline_markdown",
+    "name", "version", "description", "lang", "include", "exclude_dirs", "unexclude_dirs", "respect_gitignore",
+    "extensions", "modules", "layers", "schema_files", "common_rules", "max_files_per_module",
+    "max_symbols_per_file", "max_edges", "max_file_kb", "max_hotspots", "max_auto_module_files",
+    "include_tests", "test_patterns", "architecture_spec", "outline_markdown",
 }
 
 _LANG_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
+_SLUG_TRANS = str.maketrans({
+    "ı": "i", "İ": "i", "ß": "ss",
+    "æ": "ae", "Æ": "ae", "œ": "oe", "Œ": "oe",
+    "ø": "o", "Ø": "o", "ł": "l", "Ł": "l",
+    "đ": "d", "Đ": "d", "þ": "th", "Þ": "th",
+})
 
 
 class ConfigError(ValueError):
     """Raised for an invalid ``mindmap.config.json``."""
 
 
+def _legacy_slugify(text: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "_", str(text).lower().replace("ı", "i")).strip("_")
+    return slug or "module"
+
+
 def slugify(text: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "_", text.lower().replace("ı", "i")).strip("_")
+    norm = unicodedata.normalize("NFKD", str(text).translate(_SLUG_TRANS))
+    ascii_text = "".join(ch for ch in norm if not unicodedata.combining(ch)).lower()
+    slug = re.sub(r"[^a-z0-9]+", "_", ascii_text).strip("_")
     return slug or "module"
 
 
@@ -51,6 +66,8 @@ class Config:
     lang: str = "en"
     include: list[str] = field(default_factory=list)
     exclude_dirs: set[str] = field(default_factory=lambda: set(DEFAULT_EXCLUDE_DIRS))
+    unexclude_dirs: set[str] = field(default_factory=set)
+    respect_gitignore: bool = False
     extensions: set[str] = field(default_factory=lambda: set(LANGUAGES))
     modules: list[dict[str, Any]] = field(default_factory=list)
     layers: list[dict[str, Any]] = field(default_factory=list)
@@ -61,6 +78,9 @@ class Config:
     max_edges: int = 90
     max_file_kb: int = 2048
     max_hotspots: int = 20
+    max_auto_module_files: int = 40
+    include_tests: bool = False
+    test_patterns: list[str] = field(default_factory=list)
     architecture_spec: str = ""
     outline_markdown: str = ""
     config_path: Path | None = None
@@ -124,7 +144,31 @@ def load_config(root: Path, path: Path | None = None) -> Config:
     if "include" in raw:
         cfg.include = [_safe_relative(root, v, "include") for v in raw["include"]]
     if "exclude_dirs" in raw:
-        cfg.exclude_dirs |= {str(v) for v in raw["exclude_dirs"]}
+        if not isinstance(raw["exclude_dirs"], list):
+            raise ConfigError("exclude_dirs: expected a list of directory names")
+        for item in raw["exclude_dirs"]:
+            name = str(item).strip()
+            if not name:
+                continue
+            if name.startswith("!") and len(name) > 1:
+                cfg.exclude_dirs.discard(name[1:])
+                cfg.unexclude_dirs.add(name[1:])
+            else:
+                cfg.exclude_dirs.add(name)
+    if "unexclude_dirs" in raw:
+        if not isinstance(raw["unexclude_dirs"], list) or not all(isinstance(v, str) and v.strip() for v in raw["unexclude_dirs"]):
+            raise ConfigError("unexclude_dirs: expected a list of non-empty directory names")
+        cfg.unexclude_dirs |= {v.strip() for v in raw["unexclude_dirs"]}
+        cfg.exclude_dirs -= cfg.unexclude_dirs
+    for bool_key in ("include_tests", "respect_gitignore"):
+        if bool_key in raw:
+            if not isinstance(raw[bool_key], bool):
+                raise ConfigError(f"{bool_key}: expected a boolean")
+            setattr(cfg, bool_key, raw[bool_key])
+    if "test_patterns" in raw:
+        if not isinstance(raw["test_patterns"], list) or not all(isinstance(v, str) and v.strip() for v in raw["test_patterns"]):
+            raise ConfigError("test_patterns: expected a list of glob patterns")
+        cfg.test_patterns = [v.strip().replace("\\", "/") for v in raw["test_patterns"]]
     if "extensions" in raw:
         cfg.extensions = {("." + str(e).lstrip(".")).lower() for e in raw["extensions"]}
     if "schema_files" in raw:
@@ -133,9 +177,10 @@ def load_config(root: Path, path: Path | None = None) -> Config:
         if not isinstance(raw["common_rules"], list) or not all(isinstance(r, str) for r in raw["common_rules"]):
             raise ConfigError("common_rules: expected a list of strings")
         cfg.common_rules = [r.strip() for r in raw["common_rules"] if r.strip()]
-    for key in ("max_files_per_module", "max_symbols_per_file", "max_edges", "max_file_kb", "max_hotspots"):
+    for key in ("max_files_per_module", "max_symbols_per_file", "max_edges", "max_file_kb", "max_hotspots",
+                "max_auto_module_files"):
         if key in raw:
-            if not isinstance(raw[key], int) or raw[key] < 1:
+            if isinstance(raw[key], bool) or not isinstance(raw[key], int) or raw[key] < 1:
                 raise ConfigError(f"{key}: expected a positive integer")
             setattr(cfg, key, raw[key])
     for key in ("architecture_spec", "outline_markdown"):

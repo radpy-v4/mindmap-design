@@ -41,11 +41,19 @@ It also renders **any Markdown outline** (research notes, whitepapers, plans) as
 
 Supported code: **Python-first** (deep AST symbols/imports/routes, Visustin-style control-flow graphs, static bug-risk findings, and MCP flow analysis), JavaScript / TypeScript (regex-based symbols, imports, and routes), and Go, Java, Kotlin, C#, Rust, PHP, Ruby (lightweight directory & symbol mapping). SQL `CREATE TABLE` files are used to show which modules touch which tables.
 
-### Screenshots
+### Demo & Screenshots (1,000+ File Synthetic Python + TypeScript Project)
 
-| Mind Map | Architecture Map | Control-Flow Map |
+<div align="center">
+
+![MindMap Design Walkthrough — 1,000+ File Project](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/demo.gif)
+
+*15-second walkthrough of the offline 3-tab studio (`1` Mind Map → `2` Architecture Map → `3` Flow Map → Theme Sync) on a 1,022-file, 3,765-symbol synthetic project.*
+
+</div>
+
+| Mind Map (`Ctrl+K` Search & Grounded Panel) | Architecture Map (Dependency Tour & Drawer) | Control-Flow Map (Top 20 of 2,752 Functions) |
 | :---: | :---: | :---: |
-| ![Mind Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/mindmap.png) | ![Architecture Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/architecture.png) | ![Flow Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/flow.png) |
+| ![Mind Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-mindmap.png) | ![Architecture Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-architecture.png) | ![Flow Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-flow.png) |
 
 ## Quick start
 
@@ -114,7 +122,7 @@ mindmap build /path/to/project
 }
 ```
 
-Files that no module claims land in *Shared & Unassigned*. Note: `.gitignore` is not parsed, and default `exclude_dirs` matches directory names (`build`, `out`, `target`, `env`, etc.), so source folders with those names are skipped. Full reference (layers, excludes, hand-written outline and architecture spec): [`docs/reference.md`](docs/reference.md).
+Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`, `test_*.py`, `*.test.ts`, …) are indexed in the graph but hidden from maps/findings by default unless `--include-tests` is passed. Set `"respect_gitignore": true` or `"unexclude_dirs": ["env"]` in `mindmap.config.json` (unknown keys on older versions raise an `unknown key` error). Full reference (layers, excludes, hand-written outline and architecture spec): [`docs/reference.md`](docs/reference.md).
 
 ## Commands
 

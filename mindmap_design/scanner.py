@@ -24,7 +24,15 @@ from .config import LANGUAGES, Config
 
 MAX_CALLS_PER_FILE = 4000
 MAX_CALLERS_PER_SYMBOL = 40
-CACHE_VERSION = 3
+CACHE_VERSION = 4
+
+_TEST_DIR_NAMES = {"tests", "test", "__tests__", "spec", "specs", "e2e"}
+_TEST_FILE_PATTERNS = (
+    "test_*.py", "*_test.py", "conftest.py",
+    "*.test.js", "*.test.jsx", "*.test.ts", "*.test.tsx",
+    "*.spec.js", "*.spec.jsx", "*.spec.ts", "*.spec.tsx",
+    "*_test.go", "*Test.java",
+)
 
 # --------------------------------------------------------------------------- helpers
 
@@ -53,42 +61,137 @@ def leading_comment(lines: list[str], index: int) -> str:
     return first_doc_line("\n".join(reversed(collected)))
 
 
+def is_test_file(rel: str, extra_patterns: list[str] | None = None) -> bool:
+    """True if ``rel`` is a test file by directory convention, filename pattern, or ``extra_patterns``."""
+    parts = Path(rel).parts
+    if any(p.lower() in _TEST_DIR_NAMES for p in parts[:-1]):
+        return True
+    name = parts[-1] if parts else rel
+    if any(fnmatch.fnmatchcase(name, pat) for pat in _TEST_FILE_PATTERNS):
+        return True
+    return bool(extra_patterns and glob_match(rel, extra_patterns))
+
+
+def _load_gitignore(root: Path) -> list[tuple[bool, bool, bool, str]]:
+    """Parse ``.gitignore`` rules into ``(negated, dir_only, anchored, pattern)`` tuples."""
+    gi = root / ".gitignore"
+    try:
+        if gi.is_symlink() or not gi.is_file():
+            return []
+        lines = gi.read_text(encoding="utf-8", errors="ignore").splitlines()
+    except OSError:
+        return []
+    rules: list[tuple[bool, bool, bool, str]] = []
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        negated = line.startswith("!")
+        if negated:
+            line = line[1:].strip()
+        dir_only = line.endswith("/")
+        if dir_only:
+            line = line.rstrip("/")
+        anchored = "/" in line
+        line = line.lstrip("/")
+        if line:
+            rules.append((negated, dir_only, anchored, line))
+    return rules
+
+
+def _is_gitignored(rel: str, is_dir: bool, rules: list[tuple[bool, bool, bool, str]]) -> bool:
+    if not rules:
+        return False
+    name = rel.rsplit("/", 1)[-1]
+    ignored = False
+    for negated, dir_only, anchored, pat in rules:
+        if dir_only and not is_dir:
+            continue
+        matched = (
+            fnmatch.fnmatchcase(rel, pat) or fnmatch.fnmatchcase(rel, pat + "/*")
+            if anchored else fnmatch.fnmatchcase(name, pat)
+        )
+        if matched:
+            ignored = not negated
+    return ignored
+
+
 # --------------------------------------------------------------------------- file discovery
 
 
-def iter_source_files(cfg: Config) -> Iterator[Path]:
-    """Yield source files under the project root, honouring include/exclude settings."""
+def iter_source_file_stats(cfg: Config) -> Iterator[tuple[Path, str, os.stat_result]]:
+    """Single-pass ``os.scandir`` discovery yielding ``(path, rel_posix, stat_result)``."""
     root = cfg.root
     starts = [root / inc for inc in cfg.include] if cfg.include else [root]
     seen: set[Path] = set()
     max_bytes = cfg.max_file_kb * 1024
+    gi_rules = _load_gitignore(root) if cfg.respect_gitignore else []
+
     for start in starts:
-        if not start.exists():
+        try:
+            if start.is_symlink() or not start.exists():
+                continue
+        except OSError:
             continue
         if start.is_file():
-            candidates = [start]
-            walker: list[tuple[str, list[str], list[str]]] = []
-        else:
-            candidates = []
-            walker = os.walk(start, followlinks=False)  # type: ignore[assignment]
-        for dirpath, dirnames, filenames in walker:
-            dirnames[:] = sorted(
-                d for d in dirnames
-                if d not in cfg.exclude_dirs and not d.startswith(".") and not (Path(dirpath) / d).is_symlink()
-            )
-            candidates.extend(Path(dirpath) / f for f in sorted(filenames))
-        for path in candidates:
-            if path in seen or path.suffix.lower() not in cfg.extensions:
-                continue
-            if path.name.endswith((".d.ts", ".min.js")) or path.is_symlink():
-                continue
             try:
-                if path.stat().st_size > max_bytes:
-                    continue
+                st = start.stat()
+                rel = start.relative_to(root).as_posix()
+            except (OSError, ValueError):
+                continue
+            if (start not in seen and start.suffix.lower() in cfg.extensions
+                    and not start.name.endswith((".d.ts", ".min.js"))
+                    and st.st_size <= max_bytes
+                    and not _is_gitignored(rel, False, gi_rules)):
+                seen.add(start)
+                yield start, rel, st
+            continue
+
+        stack: list[Path] = [start]
+        while stack:
+            cur = stack.pop()
+            try:
+                with os.scandir(cur) as it:
+                    entries = sorted(it, key=lambda e: e.name)
             except OSError:
                 continue
-            seen.add(path)
-            yield path
+            subdirs: list[Path] = []
+            for entry in entries:
+                name = entry.name
+                try:
+                    if entry.is_symlink():
+                        continue
+                    epath = Path(entry.path)
+                    if entry.is_dir(follow_symlinks=False):
+                        if name in cfg.exclude_dirs or name.startswith("."):
+                            continue
+                        rel_dir = epath.relative_to(root).as_posix()
+                        if gi_rules and _is_gitignored(rel_dir, True, gi_rules):
+                            continue
+                        subdirs.append(epath)
+                    elif entry.is_file(follow_symlinks=False):
+                        if epath in seen or epath.suffix.lower() not in cfg.extensions:
+                            continue
+                        if name.endswith((".d.ts", ".min.js")):
+                            continue
+                        st = entry.stat(follow_symlinks=False)
+                        if st.st_size > max_bytes:
+                            continue
+                        rel = epath.relative_to(root).as_posix()
+                        if gi_rules and _is_gitignored(rel, False, gi_rules):
+                            continue
+                        seen.add(epath)
+                        yield epath, rel, st
+                except (OSError, ValueError):
+                    continue
+            for sd in reversed(subdirs):
+                stack.append(sd)
+
+
+def iter_source_files(cfg: Config) -> Iterator[Path]:
+    """Yield source files under the project root, honouring include/exclude settings."""
+    for path, _, _ in iter_source_file_stats(cfg):
+        yield path
 
 
 # --------------------------------------------------------------------------- language rules
@@ -163,13 +266,20 @@ class CodeGraph:
         self.files: dict[str, dict[str, Any]] = {}
         self.definitions: dict[str, list[dict[str, Any]]] = defaultdict(list)
         self.callers: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        self.callers_by_id: dict[str, list[dict[str, Any]]] = defaultdict(list)
         self.edges: dict[tuple[str, str], int] = {}
         self.known_tables: set[str] = set()
         self.table_schemas: dict[str, str] = {}
         self.truncated_callers: dict[str, int] = {}
+        self.truncated_callers_by_id: dict[str, int] = {}
         self.truncated_files: set[str] = set()
+        self.unparsed_files: list[str] = []
+        self.stats: dict[str, Any] = {}
         self.cache_hits: int = 0
         self._raw_calls: dict[str, list[list[Any]]] = {}
+        self._raw_idents: dict[str, list[str]] = {}
+        self._raw_py_meta: dict[str, dict[str, Any]] = {}
+        self._exact_edge_targets: dict[str, set[str]] = defaultdict(set)
 
     # ---- scanning
 
@@ -178,50 +288,63 @@ class CodeGraph:
         self._table_lookup = {t.lower() for t in self.known_tables}
         cached_files: dict[str, Any] = {}
         cached_calls: dict[str, Any] = {}
+        cached_idents: dict[str, Any] = {}
+        cached_py_meta: dict[str, Any] = {}
         cached_truncated: set[str] = set()
+        cached_unparsed: set[str] = set()
         if cache_path is not None and cache_path.is_file():
-            try:
-                payload = json.loads(cache_path.read_text(encoding="utf-8"))
-                if (isinstance(payload, dict)
-                        and payload.get("version") == CACHE_VERSION
-                        and set(payload.get("tables") or []) == self.known_tables):
-                    cached_files = payload.get("files") or {}
-                    cached_calls = payload.get("file_calls") or {}
-                    cached_truncated = set((payload.get("truncated") or {}).get("files") or [])
-            except (OSError, ValueError, TypeError):
-                cached_files, cached_calls, cached_truncated = {}, {}, set()
+            scan_cache = cache_path.with_name("scan_cache.json")
+            if scan_cache.is_file():
+                try:
+                    payload = json.loads(cache_path.read_text(encoding="utf-8"))
+                    sc_payload = json.loads(scan_cache.read_text(encoding="utf-8"))
+                    if (isinstance(payload, dict) and isinstance(sc_payload, dict)
+                            and payload.get("version") == CACHE_VERSION
+                            and sc_payload.get("version") == CACHE_VERSION
+                            and set(payload.get("tables") or []) == self.known_tables
+                            and set(sc_payload.get("tables") or []) == self.known_tables):
+                        cached_files = payload.get("files") or {}
+                        cached_calls = sc_payload.get("file_calls") or {}
+                        cached_idents = sc_payload.get("file_idents") or {}
+                        cached_py_meta = sc_payload.get("file_py_meta") or {}
+                        cached_truncated = set(sc_payload.get("truncated_files") or [])
+                        cached_unparsed = set(sc_payload.get("unparsed_files") or [])
+                except (OSError, ValueError, TypeError):
+                    cached_files, cached_calls, cached_idents, cached_py_meta = {}, {}, {}, {}
+                    cached_truncated, cached_unparsed = set(), set()
 
-        for path in iter_source_files(self.cfg):
-            rel = path.relative_to(self.root).as_posix()
+        for path, rel, st in iter_source_file_stats(self.cfg):
             lang = LANGUAGES.get(path.suffix.lower())
-            try:
-                st = path.stat()
-            except OSError:
-                continue
             prev = cached_files.get(rel)
             if (isinstance(prev, dict)
                     and prev.get("mtime_ns") == st.st_mtime_ns
                     and prev.get("size") == st.st_size
                     and prev.get("lang") == lang
                     and rel in cached_calls):
-                info = {**prev, "calls": list(cached_calls[rel])}
+                info = {**prev, "calls": list(cached_calls[rel]), "idents": list(cached_idents.get(rel) or [])}
+                if rel in cached_py_meta:
+                    self._raw_py_meta[rel] = cached_py_meta[rel]
                 if rel in cached_truncated:
                     self.truncated_files.add(rel)
+                if rel in cached_unparsed:
+                    self.unparsed_files.append(rel)
                 self.cache_hits += 1
             else:
                 try:
                     text = path.read_text(encoding="utf-8", errors="ignore")
                 except OSError:
+                    self.unparsed_files.append(rel)
                     continue
-                info = {"lang": lang, "lines": text.count("\n") + 1, "doc": "", "symbols": [], "imports": [],
-                        "calls": [], "tables": self._tables_in(text), "routes": [], "idents": [],
+                role = "test" if is_test_file(rel, self.cfg.test_patterns) else "code"
+                info = {"lang": lang, "role": role, "lines": text.count("\n") + 1, "doc": "", "symbols": [],
+                        "imports": [], "calls": [], "tables": self._tables_in(text), "routes": [], "idents": [],
                         "mtime_ns": st.st_mtime_ns, "size": st.st_size}
                 if lang == "python":
                     self._parse_python(text, rel, info)
                 elif lang in ("javascript", "typescript"):
                     self._parse_js(text, rel, info)
                 elif lang in GENERIC_RULES:
-                    self._parse_generic(text, lang, info)
+                    self._parse_generic(text, lang, info, rel)
             self.files[rel] = info
             for sym in info["symbols"]:
                 self.definitions[sym["name"]].append({**sym, "file": rel})
@@ -303,49 +426,122 @@ class CodeGraph:
         try:
             tree = ast.parse(text)
         except Exception:  # noqa: BLE001 — SyntaxError, RecursionError, ValueError (null bytes) ...
+            self.unparsed_files.append(rel)
             return
         info["doc"] = first_doc_line(ast.get_docstring(tree))
         symbols, calls, imports, routes = info["symbols"], info["calls"], info["imports"], info["routes"]
+        import_modules: dict[str, str] = {}
+        import_symbols: dict[str, list[str]] = {}
+        class_attrs: dict[str, dict[str, str]] = {}
 
-        def visit(node: ast.AST, cls: str, func: str) -> None:
+        def extract_class_attrs(cls_node: ast.ClassDef) -> dict[str, str]:
+            attrs: dict[str, str] = {}
+            for item in cls_node.body:
+                if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+                    tname = _extract_type_name(item.annotation)
+                    if tname:
+                        attrs[item.target.id] = tname
+                elif isinstance(item, ast.FunctionDef) and item.name == "__init__":
+                    param_types: dict[str, str] = {}
+                    for arg in (*item.args.posonlyargs, *item.args.args, *item.args.kwonlyargs):
+                        if arg.annotation is not None:
+                            tname = _extract_type_name(arg.annotation)
+                            if tname:
+                                param_types[arg.arg] = tname
+                    for stmt in item.body:
+                        if (isinstance(stmt, ast.AnnAssign)
+                                and isinstance(stmt.target, ast.Attribute)
+                                and isinstance(stmt.target.value, ast.Name)
+                                and stmt.target.value.id == "self"):
+                            tname = _extract_type_name(stmt.annotation)
+                            if tname:
+                                attrs[stmt.target.attr] = tname
+                        elif isinstance(stmt, ast.Assign):
+                            inferred = _infer_value_type(stmt.value, param_types)
+                            if inferred:
+                                for tgt in stmt.targets:
+                                    if (isinstance(tgt, ast.Attribute)
+                                            and isinstance(tgt.value, ast.Name)
+                                            and tgt.value.id == "self"):
+                                        attrs[tgt.attr] = inferred
+            return attrs
+
+        def visit(node: ast.AST, cls: str, func: str, locals_map: dict[str, str]) -> None:
             for child in ast.iter_child_nodes(node):
                 if isinstance(child, ast.ClassDef):
                     bases = [b.id if isinstance(b, ast.Name) else b.attr for b in child.bases
                              if isinstance(b, (ast.Name, ast.Attribute))]
-                    symbols.append({"name": child.name, "kind": "class", "line": child.lineno, "parent": "",
+                    end_ln = getattr(child, "end_lineno", child.lineno) or child.lineno
+                    symbols.append({"id": f"{rel}::{child.name}", "name": child.name, "kind": "class",
+                                    "line": child.lineno, "end_line": end_ln, "parent": "",
                                     "doc": first_doc_line(ast.get_docstring(child)), "bases": bases})
-                    visit(child, child.name, "")
+                    attrs = extract_class_attrs(child)
+                    if attrs:
+                        class_attrs[child.name] = attrs
+                    visit(child, child.name, "", {})
                 elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     full = f"{cls}.{child.name}" if cls else child.name
+                    end_ln = getattr(child, "end_lineno", child.lineno) or child.lineno
                     if not func:  # skip nested helper functions
-                        symbols.append({"name": child.name, "kind": "method" if cls else "function",
-                                        "line": child.lineno, "parent": cls,
+                        symbols.append({"id": f"{rel}::{full}", "name": child.name,
+                                        "kind": "method" if cls else "function",
+                                        "line": child.lineno, "end_line": end_ln, "parent": cls,
                                         "doc": first_doc_line(ast.get_docstring(child))})
                     for deco in child.decorator_list:
                         route = _python_route(deco)
                         if route:
                             routes.append({"route": route, "line": child.lineno, "handler": full})
-                    visit(child, cls, func or full)
+                    fn_locals: dict[str, str] = {}
+                    for arg in (*child.args.posonlyargs, *child.args.args, *child.args.kwonlyargs):
+                        if arg.annotation is not None:
+                            tname = _extract_type_name(arg.annotation)
+                            if tname:
+                                fn_locals[arg.arg] = tname
+                    visit(child, cls, func or full, fn_locals)
                 elif isinstance(child, ast.Import):
-                    imports.extend(alias.name for alias in child.names)
+                    for alias in child.names:
+                        imports.append(alias.name)
+                        if alias.asname:
+                            import_modules[alias.asname] = alias.name
+                        else:
+                            top = alias.name.split(".", 1)[0]
+                            import_modules.setdefault(top, top)
+                            import_modules[alias.name] = alias.name
                 elif isinstance(child, ast.ImportFrom):
                     prefix = "." * child.level + (child.module or "")
                     imports.append(prefix)
-                    imports.extend(f"{prefix}.{a.name}" if prefix and not prefix.endswith(".") else f"{prefix}{a.name}"
-                                   for a in child.names if a.name != "*")
+                    for a in child.names:
+                        if a.name == "*":
+                            continue
+                        imports.append(f"{prefix}.{a.name}" if prefix and not prefix.endswith(".") else f"{prefix}{a.name}")
+                        import_symbols[a.asname or a.name] = [prefix, a.name]
                 else:
-                    if isinstance(child, ast.Call):
+                    if isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
+                        tname = _extract_type_name(child.annotation)
+                        if tname:
+                            locals_map[child.target.id] = tname
+                    elif isinstance(child, ast.Assign):
+                        inferred = _infer_value_type(child.value, locals_map)
+                        if inferred:
+                            for tgt in child.targets:
+                                if isinstance(tgt, ast.Name):
+                                    locals_map[tgt.id] = inferred
+                    elif isinstance(child, ast.Call):
                         if len(calls) < MAX_CALLS_PER_FILE:
-                            name = (child.func.id if isinstance(child.func, ast.Name)
-                                    else child.func.attr if isinstance(child.func, ast.Attribute) else "")
-                            if name and not name.startswith("__"):
-                                calls.append([name, child.lineno, func or cls or "<module>"])
+                            rec = _encode_python_call(child, func or cls or "<module>", cls, locals_map)
+                            if rec is not None:
+                                calls.append(rec)
                         else:
                             self.truncated_files.add(rel)
-                    visit(child, cls, func)
+                    visit(child, cls, func, locals_map)
 
         with contextlib.suppress(RecursionError):  # pathological, deeply nested source
-            visit(tree, "", "")
+            visit(tree, "", "", {})
+        self._raw_py_meta[rel] = {
+            "import_modules": import_modules,
+            "import_symbols": import_symbols,
+            "class_attrs": class_attrs,
+        }
 
     # ---- JavaScript / TypeScript (regex)
 
@@ -396,8 +592,9 @@ class CodeGraph:
             m = _JS_CLASS.match(code)
             if m:
                 cls = m.group(1)
-                symbols.append({"name": cls, "kind": "class", "line": lineno, "parent": "",
-                                "doc": leading_comment(lines, idx), "bases": [m.group(2)] if m.group(2) else []})
+                symbols.append({"id": f"{rel}::{cls}", "name": cls, "kind": "class", "line": lineno,
+                                "end_line": lineno, "parent": "", "doc": leading_comment(lines, idx),
+                                "bases": [m.group(2)] if m.group(2) else []})
                 class_stack.append((cls, brace_depth))
                 func_scope = None
                 advance_braces(no_str)
@@ -405,8 +602,8 @@ class CodeGraph:
             m = _JS_FUNC.match(code) or _JS_ARROW.match(code)
             if m:
                 fn = m.group(1)
-                symbols.append({"name": fn, "kind": "function", "line": lineno, "parent": "",
-                                "doc": leading_comment(lines, idx)})
+                symbols.append({"id": f"{rel}::{fn}", "name": fn, "kind": "function", "line": lineno,
+                                "end_line": lineno, "parent": "", "doc": leading_comment(lines, idx)})
                 func_scope = (fn, brace_depth)
                 if "{" in no_str:
                     scan_calls(no_str.split("{", 1)[1], lineno, fn)
@@ -419,8 +616,8 @@ class CodeGraph:
                 if m and m.group(1) not in _JS_METHOD_STOP:
                     cls = class_stack[-1][0]
                     meth = m.group(1)
-                    symbols.append({"name": meth, "kind": "method", "line": lineno, "parent": cls,
-                                    "doc": leading_comment(lines, idx)})
+                    symbols.append({"id": f"{rel}::{cls}.{meth}", "name": meth, "kind": "method", "line": lineno,
+                                    "end_line": lineno, "parent": cls, "doc": leading_comment(lines, idx)})
                     func_scope = (f"{cls}.{meth}", brace_depth)
                     if "{" in no_str:
                         scan_calls(no_str.split("{", 1)[1], lineno, f"{cls}.{meth}")
@@ -434,7 +631,7 @@ class CodeGraph:
 
     # ---- Go / Java / Kotlin / C# / Rust / PHP / Ruby (best effort)
 
-    def _parse_generic(self, text: str, lang: str, info: dict[str, Any]) -> None:
+    def _parse_generic(self, text: str, lang: str, info: dict[str, Any], rel: str = "") -> None:
         lines = text.splitlines()
         for idx, line in enumerate(lines):
             if line.lstrip().startswith(("//", "*", "/*", "#")):
@@ -442,26 +639,165 @@ class CodeGraph:
             for kind, rule in GENERIC_RULES[lang]:
                 m = rule.match(line)
                 if m:
-                    info["symbols"].append({"name": m.group(1), "kind": kind, "line": idx + 1, "parent": "",
-                                            "doc": leading_comment(lines, idx)})
+                    name = m.group(1)
+                    sid = f"{rel}::{name}" if rel else name
+                    info["symbols"].append({"id": sid, "name": name, "kind": kind, "line": idx + 1,
+                                            "end_line": idx + 1, "parent": "", "doc": leading_comment(lines, idx)})
                     break
         info["idents"] = list(dict.fromkeys(_IDENT.findall(text)))[:2000]
 
     # ---- relationships
 
     def _collect_callers(self) -> None:
-        total_counts: dict[str, int] = defaultdict(int)
+        module_index = self._python_module_index()
+        sym_by_id: dict[str, dict[str, Any]] = {}
+        file_defs: dict[str, dict[str, str]] = defaultdict(dict)
+        class_methods: dict[tuple[str, str], dict[str, str]] = defaultdict(dict)
+        class_bases: dict[tuple[str, str], list[str]] = {}
+        classes_by_name: dict[str, list[str]] = defaultdict(list)
+
         for rel, info in self.files.items():
-            for name, line, scope in info["calls"]:
-                if name in self.definitions:
-                    total_counts[name] += 1
-                    if len(self.callers[name]) < MAX_CALLERS_PER_SYMBOL:
-                        self.callers[name].append({"file": rel, "line": line, "caller": scope})
-            # drop raw calls from memory after stashing for cache: callers/edges are all we keep
+            for sym in info["symbols"]:
+                sid = sym.get("id") or f"{rel}::{sym['name']}"
+                sym_by_id[sid] = sym
+                if sym["kind"] == "class":
+                    file_defs[rel][sym["name"]] = sid
+                    class_bases[(rel, sym["name"])] = list(sym.get("bases") or [])
+                    classes_by_name[sym["name"]].append(rel)
+                elif sym["kind"] == "method" and sym.get("parent"):
+                    class_methods[(rel, sym["parent"])][sym["name"]] = sid
+                else:
+                    file_defs[rel][sym["name"]] = sid
+
+        def resolve_class(from_file: str, type_name: str) -> tuple[str, str] | None:
+            if not type_name:
+                return None
+            if (from_file, type_name) in class_bases:
+                return (from_file, type_name)
+            meta = self._raw_py_meta.get(from_file) or {}
+            imp_syms = meta.get("import_symbols") or {}
+            if type_name in imp_syms:
+                mod_spec, orig = imp_syms[type_name]
+                tfile = self._resolve_python(from_file, mod_spec, module_index)
+                if tfile and (tfile, orig) in class_bases:
+                    return (tfile, orig)
+            hits = classes_by_name.get(type_name) or []
+            if len(hits) == 1:
+                return (hits[0], type_name)
+            return None
+
+        def lookup_method(cls_file: str, cls_name: str, meth: str, depth: int = 0) -> str | None:
+            if depth > 5:
+                return None
+            direct = class_methods.get((cls_file, cls_name), {}).get(meth)
+            if direct:
+                return direct
+            for base_name in class_bases.get((cls_file, cls_name), []):
+                resolved_base = resolve_class(cls_file, base_name)
+                if resolved_base:
+                    found = lookup_method(resolved_base[0], resolved_base[1], meth, depth + 1)
+                    if found:
+                        return found
+            return None
+
+        total_counts: dict[str, int] = defaultdict(int)
+        total_id_counts: dict[str, int] = defaultdict(int)
+        exact_calls = name_only_calls = unresolved_calls = 0
+
+        for rel, info in self.files.items():
+            meta = self._raw_py_meta.get(rel) or {}
+            imp_mods = meta.get("import_modules") or {}
+            imp_syms = meta.get("import_symbols") or {}
+            cls_attrs = meta.get("class_attrs") or {}
+            called_names: set[str] = set()
+
+            for rec in info["calls"]:
+                if len(rec) == 3:
+                    bare, line, scope = rec
+                    if bare in self.definitions:
+                        name_only_calls += 1
+                        called_names.add(bare)
+                        total_counts[bare] += 1
+                        if len(self.callers[bare]) < MAX_CALLERS_PER_SYMBOL:
+                            self.callers[bare].append({"file": rel, "line": line, "caller": scope, "confidence": "name-only"})
+                    else:
+                        unresolved_calls += 1
+                    continue
+
+                kind, target, attr, line, scope, cur_cls, local_type = rec
+                bare = attr or target
+                target_id: str | None = None
+
+                if kind == "self" and cur_cls:
+                    target_id = lookup_method(rel, cur_cls, attr)
+                elif kind == "self_attr" and cur_cls:
+                    attr_type = (cls_attrs.get(cur_cls) or {}).get(target, "")
+                    resolved_cls = resolve_class(rel, attr_type)
+                    if resolved_cls:
+                        target_id = lookup_method(resolved_cls[0], resolved_cls[1], attr)
+                elif kind == "name":
+                    if target in file_defs.get(rel, {}):
+                        target_id = file_defs[rel][target]
+                    elif target in imp_syms:
+                        mod_spec, orig = imp_syms[target]
+                        tfile = self._resolve_python(rel, mod_spec, module_index)
+                        if tfile and orig in file_defs.get(tfile, {}):
+                            target_id = file_defs[tfile][orig]
+                elif kind == "attr":
+                    if target in imp_mods:
+                        tfile = self._resolve_python(rel, imp_mods[target], module_index)
+                        if tfile and attr in file_defs.get(tfile, {}):
+                            target_id = file_defs[tfile][attr]
+                    elif local_type:
+                        resolved_cls = resolve_class(rel, local_type)
+                        if resolved_cls:
+                            target_id = lookup_method(resolved_cls[0], resolved_cls[1], attr)
+
+                if target_id and target_id in sym_by_id:
+                    exact_calls += 1
+                    tfile = target_id.split("::", 1)[0]
+                    if tfile != rel:
+                        self._exact_edge_targets[rel].add(tfile)
+                    sym_name = sym_by_id[target_id]["name"]
+                    called_names.add(sym_name)
+                    total_id_counts[target_id] += 1
+                    if len(self.callers_by_id[target_id]) < MAX_CALLERS_PER_SYMBOL:
+                        self.callers_by_id[target_id].append({
+                            "file": rel, "line": line, "caller": scope, "confidence": "exact",
+                        })
+                    total_counts[sym_name] += 1
+                    if len(self.callers[sym_name]) < MAX_CALLERS_PER_SYMBOL:
+                        self.callers[sym_name].append({
+                            "file": rel, "line": line, "caller": scope,
+                            "confidence": "exact", "target_id": target_id,
+                        })
+                elif bare in self.definitions:
+                    name_only_calls += 1
+                    called_names.add(bare)
+                    total_counts[bare] += 1
+                    if len(self.callers[bare]) < MAX_CALLERS_PER_SYMBOL:
+                        self.callers[bare].append({
+                            "file": rel, "line": line, "caller": scope, "confidence": "name-only",
+                        })
+                else:
+                    unresolved_calls += 1
+
+            # Drop raw calls from files map after stashing for scan_cache.json (save() strips idents too)
             self._raw_calls[rel] = info["calls"]
-            info["called"] = sorted({c[0] for c in info["calls"] if c[0] in self.definitions})[:300]
+            self._raw_idents[rel] = list(info.get("idents") or [])
+            info["called"] = sorted(called_names)[:300]
             info["calls"] = []
+
         self.truncated_callers = {n: tot for n, tot in total_counts.items() if tot > MAX_CALLERS_PER_SYMBOL}
+        self.truncated_callers_by_id = {sid: tot for sid, tot in total_id_counts.items() if tot > MAX_CALLERS_PER_SYMBOL}
+        self.stats = {
+            "exact_calls": exact_calls,
+            "name_only_calls": name_only_calls,
+            "unresolved_calls": unresolved_calls,
+            "unparsed_files": sorted(set(self.unparsed_files)),
+            "truncated_callers": len(self.truncated_callers),
+            "truncated_files": len(self.truncated_files),
+        }
 
     def _resolve_edges(self) -> None:
         module_index = self._python_module_index()
@@ -469,7 +805,7 @@ class CodeGraph:
                        if len(defs) == 1 and defs[0]["kind"] == "class"}
         edges: dict[tuple[str, str], int] = defaultdict(int)
         for rel, info in self.files.items():
-            targets: set[str] = set()
+            targets: set[str] = set(self._exact_edge_targets.get(rel, ()))
             lang = info["lang"]
             if lang == "python":
                 for imp in info["imports"]:
@@ -482,7 +818,8 @@ class CodeGraph:
                     if t:
                         targets.add(t)
             else:
-                targets.update(class_owner[i] for i in info["idents"] if i in class_owner)
+                idents = self._raw_idents.get(rel) or info.get("idents") or []
+                targets.update(class_owner[i] for i in idents if i in class_owner)
             # symbol use: calling a uniquely defined class/function in another file (ignore methods to avoid d.get() false edges)
             for name in info.get("called", []):
                 defs = self.definitions.get(name, [])
@@ -547,21 +884,101 @@ class CodeGraph:
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
+        compact_files = {
+            rel: {k: v for k, v in info.items() if k not in ("calls", "idents")}
+            for rel, info in self.files.items()
+        }
         payload = {
             "version": CACHE_VERSION,
             "root": self.root.name,
-            "files": self.files,
+            "files": compact_files,
             "edges": [[a, b, n] for (a, b), n in sorted(self.edges.items())],
             "callers": self.callers,
+            "callers_by_id": self.callers_by_id,
             "tables": sorted(self.known_tables),
             "table_schemas": self.table_schemas,
-            "file_calls": self._raw_calls,
+            "stats": self.stats,
             "truncated": {
                 "callers": self.truncated_callers,
+                "callers_by_id": self.truncated_callers_by_id,
                 "files": sorted(set(self.truncated_files)),
             },
         }
-        path.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+        path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        scan_cache_payload = {
+            "version": CACHE_VERSION,
+            "tables": sorted(self.known_tables),
+            "file_calls": self._raw_calls,
+            "file_idents": self._raw_idents,
+            "file_py_meta": self._raw_py_meta,
+            "unparsed_files": sorted(set(self.unparsed_files)),
+            "truncated_files": sorted(set(self.truncated_files)),
+        }
+        path.with_name("scan_cache.json").write_text(
+            json.dumps(scan_cache_payload, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+
+
+def _extract_type_name(ann: ast.AST | None) -> str:
+    """Extract a class/type name from simple annotations like ``Repo``, ``Repo | None``, or ``Optional[Repo]``."""
+    if ann is None:
+        return ""
+    if isinstance(ann, ast.Name):
+        return "" if ann.id in ("None", "Any", "object", "str", "int", "float", "bool", "list", "dict", "set", "tuple") else ann.id
+    if isinstance(ann, ast.Attribute):
+        return ann.attr
+    if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
+        return _extract_type_name(ann.left) or _extract_type_name(ann.right)
+    if isinstance(ann, ast.Subscript):
+        base = ann.value.id if isinstance(ann.value, ast.Name) else (ann.value.attr if isinstance(ann.value, ast.Attribute) else "")
+        if base in ("Optional", "Union"):
+            if isinstance(ann.slice, ast.Tuple):
+                for elt in ann.slice.elts:
+                    t = _extract_type_name(elt)
+                    if t:
+                        return t
+            else:
+                return _extract_type_name(ann.slice)
+    return ""
+
+
+def _infer_value_type(val: ast.AST, locals_map: dict[str, str]) -> str:
+    """Infer a class name from ``ClassName(...)``, ``param``, or ``param or ClassName(...)``."""
+    if isinstance(val, ast.Name):
+        return locals_map.get(val.id, "")
+    if isinstance(val, ast.Call):
+        if isinstance(val.func, ast.Name) and val.func.id[:1].isupper():
+            return val.func.id
+        if isinstance(val.func, ast.Attribute) and val.func.attr[:1].isupper():
+            return val.func.attr
+    if isinstance(val, ast.BoolOp) and isinstance(val.op, ast.Or):
+        for item in val.values:
+            t = _infer_value_type(item, locals_map)
+            if t:
+                return t
+    return ""
+
+
+def _encode_python_call(node: ast.Call, scope: str, cur_cls: str, locals_map: dict[str, str]) -> list[Any] | None:
+    fn = node.func
+    if isinstance(fn, ast.Name):
+        if fn.id.startswith("__"):
+            return None
+        return ["name", fn.id, "", node.lineno, scope, cur_cls, ""]
+    if isinstance(fn, ast.Attribute):
+        if fn.attr.startswith("__"):
+            return None
+        if isinstance(fn.value, ast.Name):
+            if fn.value.id in ("self", "cls"):
+                return ["self", "", fn.attr, node.lineno, scope, cur_cls, ""]
+            return ["attr", fn.value.id, fn.attr, node.lineno, scope, cur_cls, locals_map.get(fn.value.id, "")]
+        if (isinstance(fn.value, ast.Attribute)
+                and isinstance(fn.value.value, ast.Name)
+                and fn.value.value.id == "self"):
+            return ["self_attr", fn.value.attr, fn.attr, node.lineno, scope, cur_cls, ""]
+        return ["other", "", fn.attr, node.lineno, scope, cur_cls, ""]
+    return None
 
 
 def _strip_js_comments(line: str, in_block: bool) -> tuple[str, bool]:
