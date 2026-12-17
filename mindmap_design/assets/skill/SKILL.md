@@ -3,7 +3,7 @@ name: mindmap-design
 description: Turn any code base or Markdown notes into an offline 3-tab HTML studio (NotebookLM-style mind map, Archify-style layered architecture map, Visustin-style control-flow flowchart), module-first Markdown docs, instant code-graph queries (callers/deps/file), and AI code-review verdicts embedded into HTML. Use when the user asks to map a codebase, visualize architecture or execution flows, find bugs or inspect complex functions, analyze impact before editing, or turn notes/documents into a mind map.
 license: MIT
 metadata:
-  version: "2.3.2"
+  version: "2.3.3"
 ---
 
 # MindMap Design
@@ -43,8 +43,8 @@ All three views share one offline HTML studio (`index.html`), support 3-way dril
 ## 3. Quick CLI & MCP Reference
 
 ```bash
-# 1. Full project scan (3-tab index.html + standalone HTMLs + 4-file module docs + code_graph.json)
-mindmap build <project> -o mindmap-out --docs --cache [--lang tr] [--reviews reviews.json]
+# 1. Full or scoped project scan (3-tab index.html + standalone HTMLs + 4-file module docs + code_graph.json)
+mindmap build <project> -o mindmap-out --docs --cache [--scope <module|glob>] [--lang tr] [--reviews reviews.json|reviews/]
 
 # 2. Instant impact, search, overview & relationship queries
 mindmap query overview [-p <project>]

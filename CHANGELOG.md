@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.3.3] - 2026-12-17
+
+### Added
+
+- **Modular `--scope <module|glob>` slicing (`mindmap build` & `mindmap_build`):** keeps the full project `code_graph.json` at `<output>/code_graph.json` while writing sliced HTML, docs (with cross-module dependencies preserved), and Flow/static findings into non-overwriting `<output>/scopes/<slug>/` or `<output>/scopes/glob_<slug>_<sha1[:8]>/` folders.
+- **Read-only `reviews/` directory merging:** `--reviews` / `load_reviews` now accepts a directory of `*.json` review files, merging entries read-only and namespacing colliding finding codes as `<stem>:<code>`.
+- **Collision-free review matching (`flag` & `occurrence`):** `reviews.json` entries support optional `flag` and 1-based `occurrence` fields plus line-level disambiguation so multiple flags of the same type inside one function (e.g. `L54` vs `L60`) match independently.
+
 ## [2.3.2] - 2026-12-17
 
 ### Added

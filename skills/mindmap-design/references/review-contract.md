@@ -63,6 +63,7 @@ Rules for `reviews.json`:
 - `target`: exact function/class/node name so Mind Map, Architecture Map, and Flow Map can match and display the card.
 - `file`: project-relative `/` path.
 - `line`: 1-based integer line number (or `null` for module-level notes).
+- `flag` / `occurrence` (optional): static flag code (e.g. `"SWALLOWED_EXCEPTION"`) and 1-based occurrence index inside the function. Use `flag` + `line` (or `occurrence`) when a single function contains multiple flags of the same type on different lines (e.g. L54 vs L60) so verdicts never collide.
 - `verdict`: strictly one of `"bug"`, `"risk"`, `"ok"`, `"info"`.
 - `before` / `after` (optional): short code snippets rendered inside the Markdown audit report.
 - Keep `title` ≤ 80 chars, `explanation` 1–2 crisp sentences, `suggestion` concrete and actionable.
@@ -72,8 +73,8 @@ Render the interactive HTML and/or Markdown audit report:
 mindmap flow <file.py> -o flow.html --reviews reviews.json --report audit_report.md [--lang tr]
 # or standalone Markdown report from reviews.json:
 mindmap report reviews.json -o audit_report.md --title "Module Name" [--lang tr]
-# or 3-tab studio + report:
-mindmap build <project> -o mindmap-out --docs --cache --reviews reviews.json --report audit_report.md [--lang tr]
+# or 3-tab studio + report (or modular reviews/ folder + --scope slice):
+mindmap build <project> -o mindmap-out --docs --cache --reviews reviews/ --report audit_report.md [--scope <module|glob>] [--lang tr]
 ```
 
 ### Verified vs. candidate findings

@@ -147,12 +147,13 @@ def _write_schema_md(mod_dir: Path, mod: dict[str, Any], tables: list[str],
 
 
 def write_docs(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config, out_dir: Path,
-               refresh_readmes: bool = False) -> list[Path]:
+               refresh_readmes: bool = False, all_modules: list[dict[str, Any]] | None = None) -> list[Path]:
     t = TEXT.get(cfg.lang, TEXT["en"])
     out_dir.mkdir(parents=True, exist_ok=True)
-    titles = {m["id"]: m["title"] for m in modules}
+    edge_modules = all_modules or modules
+    titles = {m["id"]: m["title"] for m in edge_modules}
     dependents = graph.dependents()
-    edges = module_edges(graph, modules)
+    edges = module_edges(graph, edge_modules)
     written: list[Path] = []
 
     hub = [
@@ -417,16 +418,66 @@ def _norm_rel(path: Any) -> str:
     return text
 
 
-def _review_matches(finding: dict[str, Any], review: dict[str, Any]) -> bool:
-    """Same file, and the review targets this function (by name) or cites a line inside it."""
+def _build_finding_occ_map(findings: list[dict[str, Any]]) -> dict[tuple[str, str, str], list[int]]:
+    """Map ``(file, function, FLAG_CODE)`` to sorted line numbers for collision-free review matching."""
+    occ: dict[tuple[str, str, str], list[int]] = {}
+    for f in findings:
+        key = (str(f.get("file") or ""), str(f.get("function") or ""), str(f.get("code") or "").strip().upper())
+        occ.setdefault(key, []).append(int(f.get("line") or 0))
+    for lines in occ.values():
+        lines.sort()
+    return occ
+
+
+def _review_matches(
+    finding: dict[str, Any],
+    review: dict[str, Any],
+    *,
+    occ_map: dict[tuple[str, str, str], list[int]] | None = None,
+) -> bool:
+    """Match a review to a finding by file + target/line, optionally narrowed by ``flag``, ``line``, and ``occurrence``."""
     rf, ff = _norm_rel(review.get("file")), finding["file"]
     if not rf or not (rf == ff or rf.endswith("/" + ff) or ff.endswith("/" + rf)):
         return False
+
+    rflag = str(review.get("flag") or "").strip().upper()
+    fflag = str(finding.get("code") or "").strip().upper()
+    if rflag and rflag != fflag:
+        return False
+
     target, fn = str(review.get("target") or ""), finding["function"]
-    if target and (target == fn or target.endswith("." + fn) or fn.endswith("." + target)):
-        return True
-    line = review.get("line")
-    return isinstance(line, int) and finding["fn_line"] <= line <= finding["fn_end"]
+    target_ok = bool(target) and (target == fn or target.endswith("." + fn) or fn.endswith("." + target))
+    rline = review.get("line")
+    rline_int = rline if isinstance(rline, int) and not isinstance(rline, bool) else None
+    line_in_fn = rline_int is not None and finding["fn_line"] <= rline_int <= finding["fn_end"]
+    if not (target_ok or line_in_fn):
+        return False
+
+    lines_for_code = (occ_map or {}).get((finding["file"], fn, fflag)) or [int(finding["line"])]
+    fline = int(finding["line"])
+    fn_line = int(finding["fn_line"])
+
+    rocc = review.get("occurrence")
+    if isinstance(rocc, int) and not isinstance(rocc, bool) and rocc >= 1:
+        if fline in lines_for_code:
+            occ_idx = lines_for_code.index(fline) + 1
+        else:
+            occ_idx = sum(1 for ln in lines_for_code if ln <= fline) or 1
+        return occ_idx == rocc
+
+    if rline_int is not None:
+        if rflag:
+            if rline_int == fline:
+                return True
+            if len(lines_for_code) > 1:
+                best = min(lines_for_code, key=lambda ln: abs(ln - rline_int))
+                return abs(best - rline_int) <= 2 and fline == best
+            return abs(fline - rline_int) <= 2 or rline_int == fn_line
+        if len(lines_for_code) > 1 and rline_int != fn_line:
+            best = min(lines_for_code, key=lambda ln: abs(ln - rline_int))
+            if abs(best - rline_int) <= 2:
+                return fline == best
+    return True
 
 
 def write_static_findings(findings: list[dict[str, Any]], output_path: str | Path, title: str | None = None,
@@ -437,6 +488,7 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
     top-N is lost. Rows whose function was already reviewed by the AI carry that review's code."""
     t = STATIC_TEXT.get(lang, STATIC_TEXT["en"])
     reviews = [r for r in (reviews or []) if r.get("file")]
+    occ_map = _build_finding_occ_map(findings)
     if flagged_functions is None:
         flagged_functions = len({(f["file"], f["function"]) for f in findings})
 
@@ -446,7 +498,7 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
     def related(f: dict[str, Any]) -> str:
         tags = []
         for r in reviews:
-            if _review_matches(f, r):
+            if _review_matches(f, r, occ_map=occ_map):
                 code = r.get("code") or r.get("title") or r.get("verdict", "info")
                 icon = _VERDICT_ICON.get(r.get("verdict", "info"), "")
                 at = f" (L{r['line']})" if isinstance(r.get("line"), int) else ""  # lets the reader see which flag it is
@@ -614,6 +666,7 @@ def query_findings(
 
     filtered: list[dict[str, Any]] = []
     all_findings = payload.get("findings") or []
+    occ_map = _build_finding_occ_map(all_findings) if reviews else None
     for raw_f in all_findings:
         if scope_norm:
             mod_slug = str(raw_f.get("module") or "").lower()
@@ -632,7 +685,7 @@ def query_findings(
         related = []
         if reviews:
             for r in reviews:
-                if _review_matches(raw_f, r):
+                if _review_matches(raw_f, r, occ_map=occ_map):
                     code = r.get("code") or r.get("title") or r.get("verdict", "info")
                     related.append(str(code))
         if unreviewed_only and related:

@@ -13,7 +13,7 @@ from .autospec import build_arch_spec
 from .config import CONFIG_NAMES, ConfigError, load_config
 from .docs import write_docs, write_review_report, write_static_findings, write_static_findings_json
 from .flow import analyze_project, analyze_python_file
-from .modules import build_modules, flat_mega_warnings, module_of_file, unmatched_patterns
+from .modules import build_modules, flat_mega_warnings, module_of_file, resolve_scope, unmatched_patterns
 from .outline import build_outline
 from .query import QUERY_KINDS, format_query_result, load_graph_data, run_query
 from .render import (
@@ -64,56 +64,70 @@ def _project(args: argparse.Namespace):
 
 def cmd_build(args: argparse.Namespace) -> int:
     root, cfg = _project(args)
-    out_dir = Path(args.output).resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
+    root_out_dir = Path(args.output).resolve()
+    root_out_dir.mkdir(parents=True, exist_ok=True)
+    scope_arg = getattr(args, "scope", None)
+    write_root_cache = bool(args.cache or scope_arg)
 
-    cache_path = (out_dir / "code_graph.json") if args.cache else None
+    cache_path = (root_out_dir / "code_graph.json") if write_root_cache else None
     graph = CodeGraph(cfg).scan(cache_path=cache_path)
     if not graph.files:
         print(f"error: no source files found in {root} (extensions: {', '.join(sorted(cfg.extensions))})", file=sys.stderr)
         return 1
     for warning in unmatched_patterns(graph, cfg):
         print(f"warning: {warning}", file=sys.stderr)
-    modules = build_modules(graph, cfg)
+    all_modules = build_modules(graph, cfg)
     if not cfg.modules:
-        for warning in flat_mega_warnings(modules, cfg.max_auto_module_files):
+        for warning in flat_mega_warnings(all_modules, cfg.max_auto_module_files):
             print(f"warning: {warning}", file=sys.stderr)
     cache_note = f" (cached: {graph.cache_hits})" if graph.cache_hits > 0 else ""
     unparsed_n = len(graph.stats.get("unparsed_files") or [])
     unparsed_note = f", {unparsed_n} unparsed" if unparsed_n else ""
     print(f"Scanned {len(graph.files)} files, {sum(len(f['symbols']) for f in graph.files.values())} symbols, "
-          f"{len(modules)} modules, {len(graph.edges)} file dependencies{cache_note}{unparsed_note}")
+          f"{len(all_modules)} modules, {len(graph.edges)} file dependencies{cache_note}{unparsed_note}")
+
+    if scope_arg:
+        scope_dir_name, render_modules, scoped_files, scope_label = resolve_scope(scope_arg, graph, all_modules, cfg)
+        render_out_dir = root_out_dir / "scopes" / scope_dir_name
+        render_out_dir.mkdir(parents=True, exist_ok=True)
+        render_title = f"{cfg.display_name} — {scope_label}"
+        flow_files = [rel for rel in sorted(scoped_files) if rel in graph.files]
+        print(f"Scoped output       -> {render_out_dir} ({len(flow_files)} file(s) in '{scope_label}')")
+    else:
+        render_modules = all_modules
+        render_out_dir = root_out_dir
+        render_title = cfg.display_name
+        flow_files = [rel for rel, info in graph.files.items() if cfg.include_tests or info.get("role") != "test"]
 
     # 1. Markdown outline -> mind map (a hand-written outline can replace the generated one)
-    if cfg.outline_markdown:
+    if cfg.outline_markdown and not scope_arg:
         outline_path = root / cfg.outline_markdown
         print(f"Using hand-written outline: {outline_path}")
     else:
-        outline_path = out_dir / "mindmap.md"
-        outline_path.write_text(build_outline(graph, modules, cfg), encoding="utf-8")
+        outline_path = render_out_dir / "mindmap.md"
+        outline_path.write_text(build_outline(graph, render_modules, cfg), encoding="utf-8")
     reviews = load_reviews(getattr(args, "reviews", None))
-    mindmap = build_mindmap(outline_path, out_dir / "mindmap.html", title=cfg.display_name, lang=cfg.lang, reviews=reviews)
+    mindmap = build_mindmap(outline_path, render_out_dir / "mindmap.html", title=render_title, lang=cfg.lang, reviews=reviews)
     print(f"Mind map            -> {mindmap}")
 
     # 2. Architecture map (auto-generated, or a hand-written spec)
-    if cfg.architecture_spec:
+    if cfg.architecture_spec and not scope_arg:
         spec = json.loads((root / cfg.architecture_spec).read_text(encoding="utf-8"))
         print(f"Using hand-written architecture spec: {root / cfg.architecture_spec}")
     else:
-        spec = build_arch_spec(graph, modules, cfg)
-    archmap = build_archmap(spec, out_dir / "architecture.html", title=f"{cfg.display_name} — Architecture", reviews=reviews)
+        spec = build_arch_spec(graph, render_modules, cfg, all_modules=all_modules)
+    archmap = build_archmap(spec, render_out_dir / "architecture.html", title=f"{render_title} — Architecture", reviews=reviews)
     print(f"Architecture map    -> {archmap}")
     max_hotspots = args.hotspots or cfg.max_hotspots
-    flow_files = [rel for rel, info in graph.files.items() if cfg.include_tests or info.get("role") != "test"]
     flow_data, static_findings = analyze_project(root, flow_files, max_functions=max_hotspots, lang=cfg.lang)
     if flow_data["total_functions"]:
         findings_path = write_static_findings(
-            static_findings, out_dir / "static_findings.md", title=cfg.display_name, lang=cfg.lang, reviews=reviews,
+            static_findings, render_out_dir / "static_findings.md", title=render_title, lang=cfg.lang, reviews=reviews,
             total_functions=flow_data["total_functions"], flagged_functions=flow_data["flagged_functions"],
             shown=len(flow_data["functions"]))
         write_static_findings_json(
             static_findings,
-            out_dir / "static_findings.json",
+            render_out_dir / "static_findings.json",
             root_name=root.name,
             lang=cfg.lang,
             file_stamps={
@@ -121,8 +135,8 @@ def cmd_build(args: argparse.Namespace) -> int:
                 for rel in flow_files
                 if rel.lower().endswith((".py", ".pyw")) and rel in graph.files
             },
-            module_by_file=module_of_file(modules),
-            role_by_file={rel: info.get("role", "code") for rel, info in graph.files.items()},
+            module_by_file=module_of_file(render_modules),
+            role_by_file={rel: info.get("role", "code") for rel, info in graph.files.items() if rel in flow_files},
             total_functions=flow_data["total_functions"],
             flagged_functions=flow_data["flagged_functions"],
             shown=len(flow_data["functions"]),
@@ -131,18 +145,21 @@ def cmd_build(args: argparse.Namespace) -> int:
         flow_data["findings_file"] = findings_path.name
         print(f"Static findings     -> {findings_path} ({len(static_findings)} unverified flag(s) in "
               f"{flow_data['flagged_functions']} function(s))")
-    unified = build_unified(outline_path, spec, out_dir / "index.html", title=cfg.display_name, lang=cfg.lang,
+    unified = build_unified(outline_path, spec, render_out_dir / "index.html", title=render_title, lang=cfg.lang,
                             flow_data=flow_data, reviews=reviews)
     print(f"Unified studio      -> {unified}")
 
     if args.docs:
-        written = write_docs(graph, modules, cfg, out_dir / "docs", refresh_readmes=args.refresh_readmes)
-        print(f"Markdown docs       -> {out_dir / 'docs'} ({len(written)} files)")
-    if args.cache:
-        graph.save(out_dir / "code_graph.json")
-        print(f"Code graph          -> {out_dir / 'code_graph.json'}")
+        written = write_docs(
+            graph, render_modules, cfg, render_out_dir / "docs",
+            refresh_readmes=args.refresh_readmes, all_modules=all_modules,
+        )
+        print(f"Markdown docs       -> {render_out_dir / 'docs'} ({len(written)} files)")
+    if write_root_cache:
+        graph.save(root_out_dir / "code_graph.json")
+        print(f"Code graph          -> {root_out_dir / 'code_graph.json'}")
     if getattr(args, "report", None):
-        rep = write_review_report(reviews, args.report, title=cfg.display_name, lang=cfg.lang)
+        rep = write_review_report(reviews, args.report, title=render_title, lang=cfg.lang)
         print(f"Audit report        -> {rep.resolve()}")
     return 0
 
@@ -308,8 +325,9 @@ def make_parser() -> argparse.ArgumentParser:
     b.add_argument("--docs", action="store_true", help="also write Markdown docs per module")
     b.add_argument("--refresh-readmes", action="store_true", help="overwrite existing module README.md files when using --docs")
     b.add_argument("--cache", action="store_true", help="also write the raw code graph as JSON")
-    b.add_argument("--reviews", help="optional JSON file of AI review verdicts to embed in HTML")
+    b.add_argument("--reviews", help="optional JSON file or directory of JSON files of AI review verdicts to embed in HTML")
     b.add_argument("--report", help="also write a Markdown audit report from --reviews")
+    b.add_argument("--scope", help="slice HTML, docs, and static findings to a module slug or file glob while keeping the full root code_graph.json")
     b.add_argument("--hotspots", type=_positive_int, metavar="N",
                    help="functions shown in the Flow Map (default: max_hotspots from config, else 20); "
                         "static_findings.md always lists every flag")

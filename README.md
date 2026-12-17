@@ -1,7 +1,9 @@
 <div align="center">
 
 # 🧠 MindMap Design
+
 ### Interactive mind maps & architecture maps of **your** project
+
 **One command. Self-contained HTML. No server, no cloud, no dependencies.**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Live Demo](https://radpy-v4.github.io/mindmap-design/)
@@ -79,13 +81,16 @@ mindmap build . -o mindmap-out --docs --cache   # run in your project root
 
 * Open `mindmap-out/index.html` in the IDE's browser preview.
 * AI agents: [`AGENTS.md`](AGENTS.md) explains the repo and the commands. Install the bundled [`skills/mindmap-design/`](skills/mindmap-design/SKILL.md) skill with one command so your agent can run the 2-stage workflow itself:
+
   ```bash
   mindmap install-skill                              # -> ./.agents/skills/mindmap-design
   mindmap install-skill --agent antigravity --global # -> ~/.gemini/config/skills/mindmap-design (also: claude, cursor)
   # Or without cloning/installing globally:
   uvx --from mindmap-design mindmap install-skill --agent antigravity --global
   ```
+
 * **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` (or `uvx --from mindmap-design mindmap-mcp` once on PyPI) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`, `mindmap_findings`, and `mindmap_review_context`. For global IDE MCP configs (where the server does not start inside your project folder), set `MINDMAP_MCP_ROOT` or pass `--root /path/to/your/projects`:
+
   ```json
   {
     "mcpServers": {
@@ -97,6 +102,7 @@ mindmap build . -o mindmap-out --docs --cache   # run in your project root
     }
   }
   ```
+
   (You can also pass `"--root", "/path/to/your/projects"` in `args` instead of `env`.)
 * Ground an agent before it edits code: `mindmap query callers <Symbol> -g mindmap-out/code_graph.json`.
 * Add `mindmap-out/` to your project's `.gitignore`.
@@ -128,7 +134,7 @@ Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`,
 
 | Command | Purpose |
 | :-- | :-- |
-| `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--hotspots N] [--lang tr]` | scan → outline → `index.html` (unified) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4-file docs, + JSON). `--hotspots N` / config `max_hotspots` sets how many functions the Flow Map shows (default 20); `static_findings.md` always lists every flag |
+| `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--hotspots N] [--lang tr]` | scan → outline → `index.html` (unified) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4-file docs, + JSON). `--scope` writes non-overwriting slices under `scopes/` while keeping the full `code_graph.json`; `--reviews` merges a file or `reviews/` folder read-only |
 | `mindmap merge outline.md spec.json [--flow file.py] -o studio.html` | combine Mind Map + Architecture Map (+ optional Flow Map) into one unified HTML |
 | `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
 | `mindmap report reviews.json -o report.md` | structured Markdown audit report (summary table + findings + code fixes) |

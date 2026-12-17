@@ -72,14 +72,22 @@ def _tour(modules: list[dict[str, Any]], edges: dict[tuple[str, str], int], star
             "description": t["tour_desc"], "steps": steps}
 
 
-def build_arch_spec(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config) -> dict[str, Any]:
+def build_arch_spec(
+    graph: CodeGraph,
+    modules: list[dict[str, Any]],
+    cfg: Config,
+    *,
+    all_modules: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     t = TEXT.get(cfg.lang, TEXT["en"])
     dependents = graph.dependents()
     edges = module_edges(graph, modules)
-    titles = {m["id"]: m["title"] for m in modules}
+    full_modules = all_modules or modules
+    full_edges = module_edges(graph, full_modules) if all_modules is not None else edges
+    titles = {m["id"]: m["title"] for m in full_modules}
     deps_out: dict[str, list[tuple[int, str]]] = defaultdict(list)
     deps_in: dict[str, list[tuple[int, str]]] = defaultdict(list)
-    for (a, b), w in edges.items():
+    for (a, b), w in full_edges.items():
         deps_out[a].append((w, b))
         deps_in[b].append((w, a))
 

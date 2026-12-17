@@ -218,6 +218,7 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(build_props["include_tests"]["type"], "boolean")
         self.assertIs(build_props["include_tests"]["default"], False)
         self.assertIn("report", build_props)
+        self.assertIn("scope", build_props)
 
         find_props = tools["mindmap_findings"]["inputSchema"]["properties"]
         self.assertEqual(find_props["limit"]["default"], 50)
@@ -484,6 +485,67 @@ class McpServerTests(unittest.TestCase):
                     "arguments": {"project": str(proj), "symbols": ["compute"], "output": "../../outside"},
                 })
                 self.assertTrue(esc["result"]["isError"])
+
+    def test_mindmap_build_scope_and_reviews_directory(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            proj = Path(tmp) / "proj"
+            (proj / "mod_a").mkdir(parents=True)
+            (proj / "mod_b").mkdir(parents=True)
+            (proj / "mod_a" / "alpha.py").write_text(
+                "def alpha_fn():\n"
+                "    try:\n"
+                "        return 1\n"
+                "    except Exception:\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            (proj / "mod_b" / "beta.py").write_text("def beta_fn():\n    return 2\n", encoding="utf-8")
+            rev_dir = proj / "reviews"
+            rev_dir.mkdir()
+            (rev_dir / "mod_a.json").write_text(json.dumps([{
+                "code": "F-01", "file": "mod_a/alpha.py", "target": "alpha_fn",
+                "flag": "SWALLOWED_EXCEPTION", "line": 4, "verdict": "bug", "title": "Swallowed",
+            }]), encoding="utf-8")
+            (rev_dir / "mod_b.json").write_text(json.dumps([{
+                "code": "F-01", "file": "mod_b/beta.py", "target": "beta_fn",
+                "verdict": "ok", "title": "Safe",
+            }]), encoding="utf-8")
+
+            with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": tmp}):
+                scoped = rpc("tools/call", {
+                    "name": "mindmap_build",
+                    "arguments": {"project": str(proj), "scope": "mod_a", "reviews": "reviews"},
+                })
+                self.assertFalse(scoped["result"]["isError"], scoped)
+                self.assertTrue((proj / "mindmap-out" / "code_graph.json").is_file())
+                self.assertTrue((proj / "mindmap-out" / "scopes" / "mod_a" / "index.html").is_file())
+                sf_md = (proj / "mindmap-out" / "scopes" / "mod_a" / "static_findings.md").read_text(encoding="utf-8")
+                self.assertIn("mod_a:F-01", sf_md)
+
+                f_res = rpc("tools/call", {
+                    "name": "mindmap_findings",
+                    "arguments": {
+                        "project": str(proj),
+                        "output": "mindmap-out/scopes/mod_a",
+                        "flag": "SWALLOWED_EXCEPTION",
+                        "reviews": "reviews",
+                        "unreviewed_only": True,
+                    },
+                })
+                self.assertFalse(f_res["result"]["isError"], f_res)
+                self.assertIn("No matching static findings", f_res["result"]["content"][0]["text"])
+
+                f_unrev = rpc("tools/call", {
+                    "name": "mindmap_findings",
+                    "arguments": {
+                        "project": str(proj),
+                        "output": "mindmap-out/scopes/mod_a",
+                        "reviews": "reviews",
+                        "unreviewed_only": True,
+                    },
+                })
+                self.assertFalse(f_unrev["result"]["isError"], f_unrev)
+                self.assertIn("INCONSISTENT_RETURN", f_unrev["result"]["content"][0]["text"])
 
 
 if __name__ == "__main__":

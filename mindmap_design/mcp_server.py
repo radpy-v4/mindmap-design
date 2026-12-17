@@ -88,8 +88,16 @@ TOOLS: list[dict[str, Any]] = [
                 "reviews": {
                     "type": "string",
                     "description": (
-                        "Optional path to a reviews.json file of AI code-review verdicts to embed "
-                        "into HTML and static_findings.md. Relative paths resolve inside 'project'."
+                        "Optional path to a reviews.json file or directory of module *.json review "
+                        "files to embed into HTML and static_findings.md. Relative paths resolve inside 'project'."
+                    ),
+                },
+                "scope": {
+                    "type": "string",
+                    "description": (
+                        "Optional module slug (e.g. 'services') or file glob (e.g. 'src/shop/services/*') "
+                        "to write sliced HTML, docs, and static_findings into <output>/scopes/<slug>/ "
+                        "while keeping the full project code_graph.json at <output>/code_graph.json."
                     ),
                 },
                 "report": {
@@ -284,8 +292,8 @@ TOOLS: list[dict[str, Any]] = [
                 "reviews": {
                     "type": "string",
                     "description": (
-                        "Optional path to reviews.json for matching reviewed functions. "
-                        "Relative paths resolve inside 'project'."
+                        "Optional path to reviews.json or a directory of module *.json review files for matching "
+                        "reviewed functions. Relative paths resolve inside 'project'."
                     ),
                 },
                 "limit": {
@@ -514,6 +522,11 @@ def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None
             except ValueError:
                 raise ValueError(f"path escapes workspace root: {raw_report}") from None
             argv.extend(["--report", report_path])
+        if args.get("scope") is not None:
+            scope_val = str(args["scope"]).strip()
+            if not scope_val:
+                raise ValueError("'scope' must not be empty")
+            argv.extend(["--scope", scope_val])
         if args.get("refresh_readmes") is not None:
             raw_refresh = args["refresh_readmes"]
             if not isinstance(raw_refresh, bool):

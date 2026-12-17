@@ -90,7 +90,7 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 
 | Komut | Amaç |
 | :-- | :-- |
-| `mindmap build [dizin] -o çıktı [--docs] [--refresh-readmes] [--cache] [--hotspots N] [--lang tr]` | tara → taslak → `index.html` (birleşik) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4 dosyalı doküman, + JSON). `--hotspots N` / config `max_hotspots` Kod Akışı haritasında kaç fonksiyon gösterileceğini belirler (varsayılan 20); `static_findings.md` her zaman tüm bayrakları listeler |
+| `mindmap build [dizin] -o çıktı [--docs] [--refresh-readmes] [--cache] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--hotspots N] [--lang tr]` | tara → taslak → `index.html` (birleşik) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4 dosyalı doküman, + JSON). `--scope` tam `code_graph.json` grafiğini koruyup dilimi `scopes/` altına yazar; `--reviews` tek dosya veya `reviews/` klasörünü salt-okunur birleştirir |
 | `mindmap merge taslak.md spec.json [--flow dosya.py] -o studio.html` | Zihin Haritası + Mimari Harita (+ isteğe bağlı Kod Akışı) tek birleşik HTML'de |
 | `mindmap flow dosya.py [fn] -o flow.html [--json]` | Visustin tarzı akış diyagramı + statik hata bayrakları + AI hata analizi promptu |
 | `mindmap report reviews.json -o rapor.md` | yapılandırılmış Markdown denetim raporu (özet tablo + bulgular + çözüm kodları) |

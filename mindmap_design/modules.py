@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -269,6 +270,56 @@ def module_edges(graph: CodeGraph, modules: list[dict[str, Any]]) -> dict[tuple[
         if a and b and a != b:
             agg[(a, b)] += n
     return dict(agg)
+
+
+def resolve_scope(
+    scope: str,
+    graph: CodeGraph,
+    all_modules: list[dict[str, Any]],
+    cfg: Config,
+) -> tuple[str, list[dict[str, Any]], set[str], str]:
+    """Resolve a module slug or directory/glob into ``(scope_dir_name, scoped_modules, scoped_files, label)``."""
+    raw = str(scope or "").strip()
+    if not raw:
+        raise ValueError("scope must not be empty")
+    raw_lower = raw.lower()
+    if not any(ch in raw for ch in "*?["):
+        raw_slug = slugify(raw) if "/" not in raw else raw_lower
+        for mod in all_modules:
+            if mod["id"].lower() in (raw_lower, raw_slug):
+                return mod["id"], [mod], set(mod["files"]), mod["title"]
+
+    norm = raw.replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    prefix = norm.rstrip("/")
+    scoped_files = {
+        rel for rel, info in graph.files.items()
+        if (cfg.include_tests or info.get("role") != "test")
+        and (rel == norm or rel.startswith(prefix + "/") or glob_match(rel, [norm]))
+    }
+    if not scoped_files:
+        avail = ", ".join(m["id"] for m in all_modules[:12])
+        raise ValueError(f"Scope '{scope}' matched no modules or files (available modules: {avail})")
+
+    scoped_modules: list[dict[str, Any]] = []
+    for mod in all_modules:
+        kept = [f for f in mod["files"] if f in scoped_files]
+        if kept:
+            scoped_modules.append({**mod, "files": kept})
+    if not scoped_modules:
+        scoped_modules = [{
+            "id": slugify(norm)[:32] or "slice",
+            "no": "01",
+            "title": norm,
+            "desc": "",
+            "dir": prefix,
+            "files": sorted(scoped_files),
+            "rules": [],
+        }]
+    digest = hashlib.sha1(norm.encode("utf-8")).hexdigest()[:8]
+    slug_part = slugify(norm)[:32] or "slice"
+    return f"glob_{slug_part}_{digest}", scoped_modules, scoped_files, norm
 
 
 def plural(n: int, one: str, many: str) -> str:

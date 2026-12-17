@@ -35,19 +35,9 @@ def _lang(lang: str) -> str:
     return lang if _LANG_RE.match(lang or "") else "en"
 
 
-def load_reviews(reviews: list[dict[str, Any]] | str | Path | None) -> list[dict[str, Any]]:
-    """Load and normalize AI review verdict entries from a list or JSON file."""
-    if not reviews:
-        return []
-    if isinstance(reviews, (str, Path)):
-        path = Path(reviews)
-        if not path.is_file():
-            raise FileNotFoundError(f"Reviews file not found: {reviews}")
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    else:
-        raw = reviews
+def _normalize_review_items(raw: Any, source: str | Path) -> list[dict[str, Any]]:
     if not isinstance(raw, list):
-        raise ValueError("Reviews payload must be a JSON array of objects")
+        raise ValueError(f"Reviews payload must be a JSON array of objects ({source})")
     normalized: list[dict[str, Any]] = []
     for item in raw:
         if not isinstance(item, dict):
@@ -55,11 +45,17 @@ def load_reviews(reviews: list[dict[str, Any]] | str | Path | None) -> list[dict
         verdict = str(item.get("verdict", "info")).lower()
         if verdict not in ("bug", "risk", "ok", "info"):
             verdict = "info"
+        raw_line = item.get("line")
+        line_val = int(raw_line) if isinstance(raw_line, int) and not isinstance(raw_line, bool) else None
+        raw_occ = item.get("occurrence")
+        occ_val = int(raw_occ) if isinstance(raw_occ, int) and not isinstance(raw_occ, bool) and raw_occ >= 1 else None
         normalized.append({
             "code": str(item.get("code", "")),
             "target": str(item.get("target", "")),
             "file": str(item.get("file", "")),
-            "line": int(item["line"]) if isinstance(item.get("line"), int) else None,
+            "line": line_val,
+            "flag": str(item.get("flag") or "").strip().upper(),
+            "occurrence": occ_val,
             "verdict": verdict,
             "title": str(item.get("title", "")),
             "explanation": str(item.get("explanation", "")),
@@ -68,6 +64,43 @@ def load_reviews(reviews: list[dict[str, Any]] | str | Path | None) -> list[dict
             "after": str(item.get("after", "")),
         })
     return normalized
+
+
+def load_reviews(reviews: list[dict[str, Any]] | str | Path | None) -> list[dict[str, Any]]:
+    """Load and normalize AI review verdict entries from a list, JSON file, or directory of JSON files."""
+    if not reviews:
+        return []
+    if isinstance(reviews, (str, Path)):
+        path = Path(reviews)
+        if path.is_symlink() or not path.exists():
+            raise FileNotFoundError(f"Reviews path not found: {reviews}")
+        if path.is_dir():
+            json_files = sorted(
+                p for p in path.iterdir()
+                if p.suffix.lower() == ".json" and not p.is_symlink() and p.is_file()
+            )
+            if not json_files:
+                return []
+            per_file: list[tuple[str, list[dict[str, Any]]]] = []
+            code_sources: dict[str, set[str]] = {}
+            for jf in json_files:
+                items = _normalize_review_items(json.loads(jf.read_text(encoding="utf-8")), jf)
+                per_file.append((jf.stem, items))
+                for entry in items:
+                    if entry["code"]:
+                        code_sources.setdefault(entry["code"], set()).add(jf.stem)
+            colliding = {code for code, stems in code_sources.items() if len(stems) > 1}
+            merged: list[dict[str, Any]] = []
+            for stem, items in per_file:
+                for entry in items:
+                    if entry["code"] in colliding:
+                        entry["code"] = f"{stem}:{entry['code']}"
+                    merged.append(entry)
+            return merged
+        if not path.is_file():
+            raise FileNotFoundError(f"Reviews file not found: {reviews}")
+        return _normalize_review_items(json.loads(path.read_text(encoding="utf-8")), path)
+    return _normalize_review_items(reviews, "<in-memory>")
 
 
 def render_mindmap_html(input_path: str | Path, title: str | None = None, lang: str = "en",
