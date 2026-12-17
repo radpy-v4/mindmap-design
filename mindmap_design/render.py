@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .flow import analyze_python_file
-from .parser import MarkdownMindMapParser
+from .parser import MarkdownMindMapParser, MindMapNode
 
 _LANG_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
 
@@ -103,14 +103,18 @@ def load_reviews(reviews: list[dict[str, Any]] | str | Path | None) -> list[dict
     return _normalize_review_items(reviews, "<in-memory>")
 
 
-def render_mindmap_html(input_path: str | Path, title: str | None = None, lang: str = "en",
+def render_mindmap_html(input_path: str | Path | MindMapNode, title: str | None = None, lang: str = "en",
                         reviews: list[dict[str, Any]] | None = None) -> tuple[str, str]:
-    """Return ``(html, resolved_title)`` for a Markdown outline."""
-    in_file = Path(input_path)
-    if not in_file.exists():
-        raise FileNotFoundError(f"Input file not found: {input_path}")
-    tree = MarkdownMindMapParser().parse_markdown(in_file.read_text(encoding="utf-8"))
-    map_title = str(title or tree.label or in_file.stem.replace("_", " ").title())
+    """Return ``(html, resolved_title)`` for a Markdown outline or direct ``MindMapNode`` IR."""
+    if isinstance(input_path, MindMapNode):
+        tree = input_path
+        map_title = str(title or tree.label or "MindMap")
+    else:
+        in_file = Path(input_path)
+        if not in_file.exists():
+            raise FileNotFoundError(f"Input file not found: {input_path}")
+        tree = MarkdownMindMapParser().parse_markdown(in_file.read_text(encoding="utf-8"))
+        map_title = str(title or tree.label or in_file.stem.replace("_", " ").title())
     html = _fill(_asset("mindmap_template.html"), r"\{\{(TITLE|LANG|DATA_JSON|REVIEWS_JSON)\}\}", {
         "TITLE": escape(map_title, quote=True),
         "LANG": _lang(lang),
@@ -120,13 +124,17 @@ def render_mindmap_html(input_path: str | Path, title: str | None = None, lang: 
     return html, map_title
 
 
-def build_mindmap(input_path: str | Path, output_path: str | Path | None = None,
+def build_mindmap(input_path: str | Path | MindMapNode, output_path: str | Path | None = None,
                   title: str | None = None, lang: str = "en",
                   reviews: list[dict[str, Any]] | None = None) -> Path:
-    """Markdown outline -> standalone interactive mind map HTML."""
-    in_file = Path(input_path)
-    html, _ = render_mindmap_html(in_file, title=title, lang=lang, reviews=reviews)
-    out = Path(output_path) if output_path else in_file.with_suffix(".html")
+    """Markdown outline or ``MindMapNode`` IR -> standalone interactive mind map HTML."""
+    html, _ = render_mindmap_html(input_path, title=title, lang=lang, reviews=reviews)
+    if output_path is not None:
+        out = Path(output_path)
+    elif isinstance(input_path, MindMapNode):
+        raise ValueError("output_path is required when rendering a MindMapNode directly")
+    else:
+        out = Path(input_path).with_suffix(".html")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
     return out
@@ -215,7 +223,7 @@ def build_flowmap(file_path: str | Path, output_path: str | Path | None = None,
     return out
 
 
-def build_unified(input_path: str | Path, spec: dict[str, Any], output_path: str | Path,
+def build_unified(input_path: str | Path | MindMapNode, spec: dict[str, Any], output_path: str | Path,
                   title: str | None = None, lang: str = "en",
                   flow_data: dict[str, Any] | None = None,
                   reviews: list[dict[str, Any]] | None = None) -> Path:

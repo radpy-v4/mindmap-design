@@ -33,6 +33,11 @@ class MindMapNode:
     relations: list[str] = field(default_factory=list)
     accent: bool = False
     collapsed: bool = False
+    file: str | None = None
+    line: int | None = None
+    end_line: int | None = None
+    symbol_id: str | None = None
+    module_id: str | None = None
 
 
 class MarkdownMindMapParser:

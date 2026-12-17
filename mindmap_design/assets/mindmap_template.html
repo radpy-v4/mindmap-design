@@ -787,6 +787,9 @@
     }
 
     function extractNodePath(node) {
+      if (node.file) {
+        return node.line ? `${node.file}:${node.line}` : node.file;
+      }
       const candidates = [node.details || '', node.citation || '', node.label || ''];
       for (const text of candidates) {
         const m = text.match(/\b([A-Za-z0-9_.\-/]+\.[A-Za-z0-9]{1,8}(?::\d+)?)\b/);
@@ -813,6 +816,8 @@
     function buildNodeAiContext(node) {
       const crumb = findNodeBreadcrumb(RAW_DATA, node, []) || [node.label];
       const lines = [`## ${node.label}`, `Path: ${crumb.join(' > ')}`];
+      if (node.symbol_id) lines.push(`Symbol ID: ${node.symbol_id}`);
+      if (node.file) lines.push(`Location: ${node.file}${node.line ? ':' + node.line : ''}`);
       if (node.details) lines.push(`Details: ${node.details}`);
       if (node.citation) lines.push(`Source / Notes:\n${node.citation}`);
       if (node.relations && node.relations.length) lines.push(`Related: ${node.relations.join(', ')}`);
@@ -836,13 +841,30 @@
     btnOpenArch.addEventListener('click', () => {
       if (!currentPanelNode || window.parent === window) return;
       const q = (currentPanelPath ? currentPanelPath.split(':')[0] : '') || (currentPanelNode.label || '').replace(/\(\)$/, '');
-      if (q) window.parent.postMessage({ type: 'studio:drill', target: 'archmap', query: q }, '*');
+      if (q || currentPanelNode.module_id) {
+        window.parent.postMessage({
+          type: 'studio:drill',
+          target: 'archmap',
+          query: q,
+          module_id: currentPanelNode.module_id || '',
+          file: currentPanelNode.file || '',
+        }, '*');
+      }
     });
 
     btnOpenFlow.addEventListener('click', () => {
       if (!currentPanelNode || window.parent === window) return;
-      const q = (currentPanelPath ? currentPanelPath.split(':')[0] : '') || (currentPanelNode.label || '').replace(/\(\)$/, '');
-      if (q) window.parent.postMessage({ type: 'studio:drill', target: 'flow', query: q }, '*');
+      const symShort = currentPanelNode.symbol_id ? currentPanelNode.symbol_id.split('::').slice(1).join('::') : '';
+      const q = symShort || (currentPanelPath ? currentPanelPath.split(':')[0] : '') || (currentPanelNode.label || '').replace(/\(\)$/, '');
+      if (q || currentPanelNode.symbol_id || currentPanelNode.file) {
+        window.parent.postMessage({
+          type: 'studio:drill',
+          target: 'flow',
+          query: q,
+          symbol_id: currentPanelNode.symbol_id || '',
+          file: currentPanelNode.file || '',
+        }, '*');
+      }
     });
 
     window.addEventListener('message', (e) => {
@@ -863,6 +885,21 @@
       }
       const hay = `${node.label || ''} ${pathStr || ''} ${node.citation || ''}`.toLowerCase();
       const hits = REVIEWS_DATA.filter(r => {
+        if (node.file) {
+          const nf = String(node.file).replace(/\\/g, '/').toLowerCase();
+          const rf = String(r.file || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+          if (!rf || !(nf === rf || nf.endsWith('/' + rf) || rf.endsWith('/' + nf))) return false;
+          if (node.symbol_id) {
+            const rt = String(r.target || '').toLowerCase();
+            const symShort = String(node.symbol_id).split('::').slice(1).join('::').toLowerCase();
+            const bare = (node.label || '').replace(/\(\)$/, '').toLowerCase();
+            const targetMatch = rt && (rt === symShort || rt === bare || symShort.endsWith('.' + rt));
+            const lineInSym = typeof r.line === 'number' && typeof node.line === 'number'
+              && r.line >= node.line && r.line <= (node.end_line || node.line);
+            return targetMatch || lineInSym;
+          }
+          return true;
+        }
         const t = (r.target || '').toLowerCase();
         const f = (r.file || '').toLowerCase();
         return (t && hay.includes(t)) || (f && hay.includes(f));
@@ -907,7 +944,7 @@
       btnCopyPath.style.display = currentPanelPath ? 'inline-block' : 'none';
       const inStudio = window.parent !== window;
       btnOpenArch.style.display = (inStudio && node.depth >= 1) ? 'inline-block' : 'none';
-      const canFlow = inStudio && (Boolean(currentPanelPath) || (node.label || '').endsWith('()'));
+      const canFlow = inStudio && (Boolean(node.symbol_id || node.file || currentPanelPath) || (node.label || '').endsWith('()'));
       btnOpenFlow.style.display = canFlow ? 'inline-block' : 'none';
       btnCopyContext.textContent = L.copy_ai;
       btnCopyPath.textContent = L.copy_path;
@@ -963,10 +1000,15 @@
       const q = String(query || '').toLowerCase().trim();
       if (!q) return;
 
-      function findAndExpand(node, path, matchDetails) {
-        const labelMatch = (node.label || '').toLowerCase().includes(q);
-        const detailMatch = matchDetails && (node.details || '').toLowerCase().includes(q);
-        if (labelMatch || detailMatch) {
+      function findAndExpand(node, path, mode) {
+        const structuralMatch = mode === 'struct' && (
+          (node.symbol_id && node.symbol_id.toLowerCase() === q) ||
+          (node.file && node.file.toLowerCase() === q) ||
+          (node.module_id && node.module_id.toLowerCase() === q)
+        );
+        const labelMatch = mode !== 'struct' && (node.label || '').toLowerCase().includes(q);
+        const detailMatch = mode === 'details' && (node.details || '').toLowerCase().includes(q);
+        if (structuralMatch || labelMatch || detailMatch) {
           // Uncollapse all ancestors
           path.forEach(p => { p._collapsed = false; });
           node._collapsed = false;
@@ -989,14 +1031,14 @@
 
         if (node.children) {
           for (let child of node.children) {
-            if (findAndExpand(child, [...path, node], matchDetails)) return true;
+            if (findAndExpand(child, [...path, node], mode)) return true;
           }
         }
         return false;
       }
 
-      if (!findAndExpand(RAW_DATA, [], false)) {
-        findAndExpand(RAW_DATA, [], true);
+      if (!findAndExpand(RAW_DATA, [], 'struct') && !findAndExpand(RAW_DATA, [], 'label')) {
+        findAndExpand(RAW_DATA, [], 'details');
       }
     }
 

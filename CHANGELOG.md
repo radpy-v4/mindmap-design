@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.3.5] - 2026-12-17
+
+### Changed
+- **Direct `MindMapNode` intermediate representation for code mode:** `mindmap build` now constructs the Mind Map tree directly from `CodeGraph` + `modules` via `build_mindmap_tree` instead of round-tripping through Markdown text (`outline` -> `parser`). Nodes carry structural `file`, `line`, `end_line`, `symbol_id`, and `module_id` fields, preserve exact `file:line` even when docstrings exist, and keep `#` / `[` / `]` verbatim in citations. Human-readable `mindmap.md` export and `mindmap render` remain intact.
+- **Structural Mind Map -> Architecture/Flow drill-down & review matching:** `mindmap_template.html`, `unified_template.html`, `archmap_template.html`, and `flow_template.html` route drill-downs and symbol review cards using `module_id`, `symbol_id`, `file`, and `[line, end_line]` before falling back to text matching.
+
 ## [2.3.4] - 2026-12-17
 
 ### Added

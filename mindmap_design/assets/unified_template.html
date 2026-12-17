@@ -280,13 +280,23 @@
         }
       } else if (msg.target === "archmap") {
         showView("archmap");
-        if (msg.query) {
-          postToFrame("archmap", frameArchmap, { type: "studio:open-arch", query: msg.query });
+        if (msg.query || msg.module_id || msg.file) {
+          postToFrame("archmap", frameArchmap, {
+            type: "studio:open-arch",
+            query: msg.query || "",
+            module_id: msg.module_id || "",
+            file: msg.file || "",
+          });
         }
       } else if (msg.target === "flow" && FLOW_HTML) {
         showView("flow");
-        if (msg.query) {
-          postToFrame("flow", frameFlow, { type: "studio:open-flow", query: msg.query });
+        if (msg.query || msg.symbol_id || msg.file) {
+          postToFrame("flow", frameFlow, {
+            type: "studio:open-flow",
+            query: msg.query || "",
+            symbol_id: msg.symbol_id || "",
+            file: msg.file || "",
+          });
         }
       }
     });

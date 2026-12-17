@@ -23,7 +23,7 @@ from .modules import (
     resolve_scope,
     unmatched_patterns,
 )
-from .outline import build_outline
+from .outline import build_mindmap_tree, build_outline
 from .query import QUERY_KINDS, format_query_result, load_graph_data, run_query
 from .render import (
     build_archmap,
@@ -108,15 +108,16 @@ def cmd_build(args: argparse.Namespace) -> int:
         render_title = cfg.display_name
         flow_files = [rel for rel, info in graph.files.items() if cfg.include_tests or info.get("role") != "test"]
 
-    # 1. Markdown outline -> mind map (a hand-written outline can replace the generated one)
+    # 1. Mind map IR (direct MindMapNode in code mode; hand-written Markdown outline when configured)
     if cfg.outline_markdown and not scope_arg:
-        outline_path = root / cfg.outline_markdown
-        print(f"Using hand-written outline: {outline_path}")
+        mindmap_source = root / cfg.outline_markdown
+        print(f"Using hand-written outline: {mindmap_source}")
     else:
         outline_path = render_out_dir / "mindmap.md"
         outline_path.write_text(build_outline(graph, render_modules, cfg), encoding="utf-8")
+        mindmap_source = build_mindmap_tree(graph, render_modules, cfg)
     reviews = load_reviews(getattr(args, "reviews", None))
-    mindmap = build_mindmap(outline_path, render_out_dir / "mindmap.html", title=render_title, lang=cfg.lang, reviews=reviews)
+    mindmap = build_mindmap(mindmap_source, render_out_dir / "mindmap.html", title=render_title, lang=cfg.lang, reviews=reviews)
     print(f"Mind map            -> {mindmap}")
 
     # 2. Architecture map (auto-generated, or a hand-written spec)
@@ -160,7 +161,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         flow_data["findings_file"] = findings_path.name
         print(f"Static findings     -> {findings_path} ({len(static_findings)} unverified flag(s) in "
               f"{flow_data['flagged_functions']} function(s))")
-    unified = build_unified(outline_path, spec, render_out_dir / "index.html", title=render_title, lang=cfg.lang,
+    unified = build_unified(mindmap_source, spec, render_out_dir / "index.html", title=render_title, lang=cfg.lang,
                             flow_data=flow_data, reviews=reviews)
     print(f"Unified studio      -> {unified}")
 

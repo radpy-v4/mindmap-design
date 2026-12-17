@@ -1481,13 +1481,17 @@
         if (!msg || typeof msg !== "object") return;
         if (msg.type === "studio:theme") {
           document.body.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
-        } else if (msg.type === "studio:open-arch" && msg.query) {
-          const q = String(msg.query).toLowerCase();
-          const hit = ARCH_DATA.nodes.find(n =>
-            (n.title && n.title.toLowerCase().includes(q)) ||
-            (n.file && n.file.toLowerCase().includes(q)) ||
-            (n.methods && n.methods.some(m => m.toLowerCase().includes(q)))
-          );
+        } else if (msg.type === "studio:open-arch" && (msg.query || msg.module_id || msg.file)) {
+          const modId = msg.module_id ? `mod_${msg.module_id}` : "";
+          const fpath = String(msg.file || "").toLowerCase();
+          const q = String(msg.query || "").toLowerCase();
+          const hit = (modId && ARCH_DATA.nodes.find(n => n.id === modId))
+            || (fpath && ARCH_DATA.nodes.find(n => n.file && n.file.toLowerCase() === fpath))
+            || (q && ARCH_DATA.nodes.find(n =>
+              (n.title && n.title.toLowerCase().includes(q)) ||
+              (n.file && n.file.toLowerCase().includes(q)) ||
+              (n.methods && n.methods.some(m => m.toLowerCase().includes(q)))
+            ));
           if (hit) {
             selectNode(hit.id);
             centerOnNode(hit.id);
