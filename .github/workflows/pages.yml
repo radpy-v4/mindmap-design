@@ -39,7 +39,7 @@ jobs:
           python -c "from pathlib import Path; from tests.synthetic_fixture import generate_synthetic_project; generate_synthetic_project(Path('/tmp/synthetic-demo'))"
           python mindmap.py build /tmp/synthetic-demo -o _site/synthetic --docs
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
         with:
           enablement: true
       - name: Upload artifact
