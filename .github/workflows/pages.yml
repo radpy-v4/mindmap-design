@@ -5,6 +5,8 @@ on:
     branches: ["master"]
     paths:
       - "examples/sample-shop-out/**"
+      - "mindmap_design/**"
+      - "tests/synthetic_fixture.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -26,6 +28,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build GitHub Pages site (sample-shop + 1,000+ file synthetic demo)
+        run: |
+          mkdir -p _site
+          cp -r examples/sample-shop-out/. _site/
+          python -c "from pathlib import Path; from tests.synthetic_fixture import generate_synthetic_project; generate_synthetic_project(Path('/tmp/synthetic-demo'))"
+          python mindmap.py build /tmp/synthetic-demo -o _site/synthetic --docs
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
@@ -33,7 +45,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "examples/sample-shop-out"
+          path: "_site"
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

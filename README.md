@@ -6,7 +6,7 @@
 
 **One command. Self-contained HTML. No server, no cloud, no dependencies.**
 
-[English](README.md) · [Türkçe](README.tr.md) · [Live Demo](https://radpy-v4.github.io/mindmap-design/)
+[English](README.md) · [Türkçe](README.tr.md) · [Live Demo](https://radpy-v4.github.io/mindmap-design/) · [1,000+ File Live Demo](https://radpy-v4.github.io/mindmap-design/synthetic/)
 
 [![PyPI](https://img.shields.io/pypi/v/mindmap-design)](https://pypi.org/project/mindmap-design/)
 [![Python 3.9+](https://img.shields.io/pypi/pyversions/mindmap-design)](https://pypi.org/project/mindmap-design/)
