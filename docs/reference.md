@@ -33,7 +33,7 @@ All paths must be relative and stay inside the project.
 - `mindmap build [dir] --docs [--refresh-readmes] [--cache] [--include-tests]`: generates per-module `README.md`, `files.md`, `graph.md`, and `schema.md`. Existing `README.md` files are preserved unless `--refresh-readmes` is passed. `code_graph.json` is stored compactly while raw incremental parse state lives in `scan_cache.json`.
 - `mindmap query <callers|deps|file> <target> [-g code_graph.json] [-p project]`: instant lookup of symbol callers, file dependencies, or file summary. When `-g` is paired with `-p`, staleness against disk sources is checked and reported.
 - `mindmap install-skill [dir] [--agent agents|antigravity|claude|cursor] [--global]`: install the bundled `mindmap-design` AI agent skill (`SKILL.md` + `references/*.md`) into a workspace or global skills folder.
-- `mindmap build ... [--hotspots N]`: also writes `static_findings.md` (Python projects) - every static flag as a compact, unverified-candidate table, bug-risk flags first (`UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `SWALLOWED_EXCEPTION`, `INCONSISTENT_RETURN`), then at most 100 maintainability signals (`DEEP_NESTING`, `HIGH_COMPLEXITY`). With `--reviews`, rows in a function the AI already reviewed show that review's code.
+- `mindmap build ... [--hotspots N]`: also writes `static_findings.md` and `static_findings.json` (Python projects) - every static flag as a compact, unverified-candidate table/index, bug-risk flags first ordered by descending cyclomatic complexity (`UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `SWALLOWED_EXCEPTION`, `INCONSISTENT_RETURN`), then at most 100 maintainability signals (`DEEP_NESTING`, `HIGH_COMPLEXITY`). With `--reviews`, rows in a function the AI already reviewed show that review's code.
 - `mindmap flow <file.py> --json [--include-source]`: emits compact AST control-flow & static findings JSON (`source_lines` is omitted by default; pass `--include-source` to include it).
 
 ## MCP server
@@ -41,7 +41,8 @@ All paths must be relative and stay inside the project.
 - Entry point: `python -m mindmap_design.mcp_server` (or `mindmap-mcp [--root <dir>]`).
 - Workspace root confinement: `project`, `output`, and `file` arguments are confined to the current working directory by default, or to `--root` / `MINDMAP_MCP_ROOT` if set. Pass `--root *` or set `MINDMAP_MCP_ROOT=*` to disable confinement.
 - Default build output: when `mindmap_build` omits `output` (or passes a relative path), it resolves relative to `<project>` (e.g. `<project>/mindmap-out`) rather than `MINDMAP_MCP_ROOT` / process CWD.
-- `mindmap_build` parameters: `project`, `output`, `lang` (`"en"` | `"tr"`), `hotspots` (positive int), `reviews` (confined `reviews.json` path), `refresh_readmes` (`boolean`, default `false`), and `include_tests` (`boolean`, default `false`).
+- `mindmap_build` parameters: `project`, `output`, `lang` (`"en"` | `"tr"`), `hotspots` (positive int), `reviews` (confined `reviews.json` path), `report` (confined Markdown audit report output path, requires `reviews`), `refresh_readmes` (`boolean`, default `false`), and `include_tests` (`boolean`, default `false`).
+- `mindmap_findings` tool (read-only): filters precomputed `static_findings.json` by `scope` (module slug/prefix/glob), `flag`, `min_cc`, `unreviewed_only` (with optional `reviews`), and `limit` without re-parsing AST, checking per-file freshness stamps.
 - Protocol version negotiation: supports `2024-11-05`, `2025-03-26`, and `2025-06-18` (falls back to `2024-11-05`).
 
 ## Architecture spec (`mindmap archmap spec.json`)

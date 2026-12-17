@@ -550,7 +550,8 @@ def analyze_project(root: Path, rel_files: list[str], max_functions: int = 20,
                 flagged_functions += 1
                 findings.extend({
                     "severity": f["severity"], "code": f["code"], "file": rel, "line": f["line"],
-                    "function": fn["name"], "fn_line": fn["line"], "fn_end": fn["end_line"],
+                    "function": fn["name"], "symbol_id": f"{rel}::{fn['name']}",
+                    "fn_line": fn["line"], "fn_end": fn["end_line"],
                     "complexity": fn["complexity"], "max_depth": fn["max_depth"],
                 } for f in fn["findings"])
             fn["file"] = rel

@@ -11,9 +11,9 @@ from pathlib import Path
 from . import __version__
 from .autospec import build_arch_spec
 from .config import CONFIG_NAMES, ConfigError, load_config
-from .docs import write_docs, write_review_report, write_static_findings
+from .docs import write_docs, write_review_report, write_static_findings, write_static_findings_json
 from .flow import analyze_project, analyze_python_file
-from .modules import build_modules, flat_mega_warnings, unmatched_patterns
+from .modules import build_modules, flat_mega_warnings, module_of_file, unmatched_patterns
 from .outline import build_outline
 from .query import format_callers, format_deps, format_file, load_graph_data
 from .render import (
@@ -111,6 +111,23 @@ def cmd_build(args: argparse.Namespace) -> int:
             static_findings, out_dir / "static_findings.md", title=cfg.display_name, lang=cfg.lang, reviews=reviews,
             total_functions=flow_data["total_functions"], flagged_functions=flow_data["flagged_functions"],
             shown=len(flow_data["functions"]))
+        write_static_findings_json(
+            static_findings,
+            out_dir / "static_findings.json",
+            root_name=root.name,
+            lang=cfg.lang,
+            file_stamps={
+                rel: [graph.files[rel]["mtime_ns"], graph.files[rel]["size"]]
+                for rel in flow_files
+                if rel.lower().endswith((".py", ".pyw")) and rel in graph.files
+            },
+            module_by_file=module_of_file(modules),
+            role_by_file={rel: info.get("role", "code") for rel, info in graph.files.items()},
+            total_functions=flow_data["total_functions"],
+            flagged_functions=flow_data["flagged_functions"],
+            shown=len(flow_data["functions"]),
+            include_tests=cfg.include_tests,
+        )
         flow_data["findings_file"] = findings_path.name
         print(f"Static findings     -> {findings_path} ({len(static_findings)} unverified flag(s) in "
               f"{flow_data['flagged_functions']} function(s))")

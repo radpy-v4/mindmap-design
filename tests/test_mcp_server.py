@@ -23,7 +23,7 @@ class McpServerTests(unittest.TestCase):
     def test_initialize_and_list(self):
         self.assertEqual(rpc("initialize")["result"]["serverInfo"]["name"], "mindmap-design")
         names = {t["name"] for t in rpc("tools/list")["result"]["tools"]}
-        self.assertEqual(names, {"mindmap_build", "mindmap_query", "mindmap_flow"})
+        self.assertEqual(names, {"mindmap_build", "mindmap_query", "mindmap_flow", "mindmap_findings"})
 
     def test_notification_has_no_response(self):
         self.assertIsNone(handle({"jsonrpc": "2.0", "method": "notifications/initialized"}))
@@ -200,6 +200,7 @@ class McpServerTests(unittest.TestCase):
         self.assertFalse(tools["mindmap_build"]["annotations"]["readOnlyHint"])
         self.assertTrue(tools["mindmap_query"]["annotations"]["readOnlyHint"])
         self.assertTrue(tools["mindmap_flow"]["annotations"]["readOnlyHint"])
+        self.assertTrue(tools["mindmap_findings"]["annotations"]["readOnlyHint"])
 
         build_props = tools["mindmap_build"]["inputSchema"]["properties"]
         self.assertEqual(build_props["project"]["default"], ".")
@@ -211,6 +212,13 @@ class McpServerTests(unittest.TestCase):
         self.assertIs(build_props["refresh_readmes"]["default"], False)
         self.assertEqual(build_props["include_tests"]["type"], "boolean")
         self.assertIs(build_props["include_tests"]["default"], False)
+        self.assertIn("report", build_props)
+
+        find_props = tools["mindmap_findings"]["inputSchema"]["properties"]
+        self.assertEqual(find_props["limit"]["default"], 50)
+        self.assertEqual(find_props["limit"]["minimum"], 1)
+        self.assertEqual(find_props["limit"]["maximum"], 200)
+        self.assertIs(find_props["unreviewed_only"]["default"], False)
 
         query_props = tools["mindmap_query"]["inputSchema"]["properties"]
         self.assertEqual(query_props["project"]["default"], ".")
@@ -289,6 +297,90 @@ class McpServerTests(unittest.TestCase):
                 self.assertTrue(payload_big["truncated"])
                 self.assertEqual(payload_big["total_functions"], 150)
                 self.assertTrue(any(f.get("cfg_omitted") for f in payload_big["functions"]))
+
+    def test_mindmap_findings_tool_filters_freshness_and_missing_error(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            proj = Path(tmp) / "proj"
+            (proj / "services").mkdir(parents=True)
+            (proj / "services" / "worker.py").write_text(
+                "def risky(x):\n"
+                "    try:\n"
+                "        return x + 1\n"
+                "    except Exception:\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            (proj / "reviews.json").write_text(json.dumps([{
+                "code": "AUD-1", "verdict": "bug", "file": "services/worker.py", "target": "risky", "title": "bug",
+            }]), encoding="utf-8")
+
+            with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": tmp}):
+                missing = rpc("tools/call", {"name": "mindmap_findings", "arguments": {"project": str(proj)}})
+                self.assertTrue(missing["result"]["isError"])
+                self.assertIn("mindmap_build", missing["result"]["content"][0]["text"])
+
+                built = rpc("tools/call", {"name": "mindmap_build", "arguments": {"project": str(proj)}})
+                self.assertFalse(built["result"]["isError"], built)
+                self.assertTrue((proj / "mindmap-out" / "static_findings.json").is_file())
+
+                with mock.patch("mindmap_design.flow.analyze_python_source", side_effect=AssertionError("must not re-parse")):
+                    res = rpc("tools/call", {
+                        "name": "mindmap_findings",
+                        "arguments": {"project": str(proj), "scope": "services", "flag": "SWALLOWED_EXCEPTION"},
+                    })
+                self.assertFalse(res["result"]["isError"], res)
+                txt = res["result"]["content"][0]["text"]
+                self.assertIn("SWALLOWED_EXCEPTION", txt)
+                self.assertIn("services/worker.py", txt)
+
+                unrev = rpc("tools/call", {
+                    "name": "mindmap_findings",
+                    "arguments": {"project": str(proj), "unreviewed_only": True, "reviews": "reviews.json"},
+                })
+                self.assertFalse(unrev["result"]["isError"], unrev)
+                self.assertIn("0/", unrev["result"]["content"][0]["text"])
+
+                (proj / "services" / "worker.py").write_text("def risky(x):\n    return x\n", encoding="utf-8")
+                stale = rpc("tools/call", {"name": "mindmap_findings", "arguments": {"project": str(proj)}})
+                self.assertFalse(stale["result"]["isError"], stale)
+                self.assertIn("WARNING:", stale["result"]["content"][0]["text"])
+
+                esc = rpc("tools/call", {
+                    "name": "mindmap_findings",
+                    "arguments": {"project": str(proj), "output": "../../outside"},
+                })
+                self.assertTrue(esc["result"]["isError"])
+                self.assertIn("escapes workspace root", esc["result"]["content"][0]["text"])
+
+    def test_mindmap_build_report_parameter(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "app.py").write_text("def run():\n    return 1\n", encoding="utf-8")
+            (proj / "reviews.json").write_text(json.dumps([{
+                "code": "F-01", "verdict": "risk", "file": "app.py", "target": "run", "title": "Check edge",
+            }]), encoding="utf-8")
+
+            with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": tmp}):
+                no_rev = rpc("tools/call", {
+                    "name": "mindmap_build",
+                    "arguments": {"project": str(proj), "report": "audit.md"},
+                })
+                self.assertTrue(no_rev["result"]["isError"])
+
+                esc_rep = rpc("tools/call", {
+                    "name": "mindmap_build",
+                    "arguments": {"project": str(proj), "reviews": "reviews.json", "report": "../../audit.md"},
+                })
+                self.assertTrue(esc_rep["result"]["isError"])
+
+                ok_rep = rpc("tools/call", {
+                    "name": "mindmap_build",
+                    "arguments": {"project": str(proj), "reviews": "reviews.json", "report": "mindmap-out/audit.md"},
+                })
+                self.assertFalse(ok_rep["result"]["isError"], ok_rep)
+                self.assertTrue((proj / "mindmap-out" / "audit.md").is_file())
+                self.assertIn("F-01", (proj / "mindmap-out" / "audit.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

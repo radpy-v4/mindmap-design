@@ -85,7 +85,7 @@ mindmap build . -o mindmap-out --docs --cache   # run in your project root
   # Or without cloning/installing globally:
   uvx --from mindmap-design mindmap install-skill --agent antigravity --global
   ```
-* **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` (or `uvx --from mindmap-design mindmap-mcp` once on PyPI) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`. For global IDE MCP configs (where the server does not start inside your project folder), set `MINDMAP_MCP_ROOT` or pass `--root /path/to/your/projects`:
+* **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` (or `uvx --from mindmap-design mindmap-mcp` once on PyPI) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`, and `mindmap_findings`. For global IDE MCP configs (where the server does not start inside your project folder), set `MINDMAP_MCP_ROOT` or pass `--root /path/to/your/projects`:
   ```json
   {
     "mcpServers": {

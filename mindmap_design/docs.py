@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
 
 from .config import Config, _legacy_slugify
 from .modules import module_edges
-from .scanner import CodeGraph
+from .render import load_reviews
+from .scanner import CodeGraph, glob_match
 
 TEXT = {
     "en": {
@@ -164,6 +166,7 @@ def write_docs(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config, out
         f"| # | {t['col_mod']} | {t['col_files']} | {t['col_syms']} |",
         "| :-- | :-- | --: | --: |",
     ]
+    current_slugs = {m["id"] for m in modules}
     for mod in modules:
         slug = mod["id"]
         mod_dir = out_dir / "modules" / slug
@@ -186,7 +189,7 @@ def write_docs(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config, out
                 legacy_candidates.append(_legacy_slugify(mod["dir"]))
             legacy_candidates.append(_legacy_slugify(mod["title"]))
             for old_slug in dict.fromkeys(legacy_candidates):
-                if old_slug == slug:
+                if old_slug == slug or old_slug in current_slugs:
                     continue
                 old_readme = out_dir / "modules" / old_slug / "README.md"
                 if old_readme.is_file():
@@ -471,7 +474,7 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
         lines.append("")
 
         risks = sorted((f for f in findings if f["code"] not in _MAINTAINABILITY),
-                       key=lambda f: (f["severity"] != "error", code_rank(f), f["file"], f["line"]))
+                       key=lambda f: (f["severity"] != "error", -f["complexity"], code_rank(f), f["file"], f["line"]))
         maint = sorted((f for f in findings if f["code"] in _MAINTAINABILITY),
                        key=lambda f: (-f["complexity"], -f["max_depth"], f["file"], f["line"]))
         shown_maint = maint[:MAINTAINABILITY_ROW_CAP]
@@ -497,3 +500,223 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
     return out
+
+
+FINDINGS_SCHEMA_VERSION = 1
+_FINDINGS_MEM_CACHE: dict[Path, tuple[int, int, dict[str, Any]]] = {}
+
+
+def _load_findings_json_cached(path: Path) -> dict[str, Any]:
+    resolved = path.resolve()
+    st = resolved.stat()
+    cached = _FINDINGS_MEM_CACHE.get(resolved)
+    if cached is not None and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+        return cached[2]
+    payload = json.loads(resolved.read_text(encoding="utf-8"))
+    if isinstance(payload, dict):
+        _FINDINGS_MEM_CACHE[resolved] = (st.st_mtime_ns, st.st_size, payload)
+    return payload
+
+
+def write_static_findings_json(
+    findings: list[dict[str, Any]],
+    output_path: str | Path,
+    *,
+    root_name: str = "Project",
+    lang: str = "en",
+    file_stamps: dict[str, list[int]] | None = None,
+    module_by_file: dict[str, str] | None = None,
+    role_by_file: dict[str, str] | None = None,
+    total_functions: int = 0,
+    flagged_functions: int | None = None,
+    shown: int = 0,
+    include_tests: bool = False,
+) -> Path:
+    """Write machine-readable ``static_findings.json`` with module, role, and per-file freshness stamps."""
+    mod_map = module_by_file or {}
+    role_map = role_by_file or {}
+    if flagged_functions is None:
+        flagged_functions = len({(f["file"], f["function"]) for f in findings})
+    enriched = [
+        {
+            **f,
+            "symbol_id": f.get("symbol_id") or f"{f['file']}::{f['function']}",
+            "module": f.get("module") or mod_map.get(f["file"], ""),
+            "role": f.get("role") or role_map.get(f["file"], "code"),
+        }
+        for f in findings
+    ]
+    payload = {
+        "version": FINDINGS_SCHEMA_VERSION,
+        "root": root_name,
+        "lang": lang,
+        "total_functions": total_functions,
+        "flagged_functions": flagged_functions,
+        "shown_hotspots": shown,
+        "include_tests": include_tests,
+        "file_stamps": file_stamps or {},
+        "findings": enriched,
+    }
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return out
+
+
+def query_findings(
+    project_root: Path,
+    output: Path | str = "mindmap-out",
+    *,
+    scope: str | None = None,
+    flag: str | None = None,
+    min_cc: int | None = None,
+    unreviewed_only: bool = False,
+    reviews_path: Path | None = None,
+    limit: int = 50,
+    lang: str | None = None,
+) -> dict[str, Any]:
+    """Filter precomputed ``static_findings.json`` and check per-file freshness (never re-parses AST)."""
+    root = project_root.resolve()
+    out_path = Path(output)
+    out_dir = out_path if out_path.is_absolute() else (root / out_path)
+    findings_path = out_dir / "static_findings.json"
+    if not findings_path.is_file():
+        raise FileNotFoundError(
+            f"static_findings.json not found at {findings_path}; "
+            "run mindmap_build (or 'mindmap build') first to generate static findings."
+        )
+    payload = _load_findings_json_cached(findings_path)
+    if not isinstance(payload, dict) or payload.get("version") != FINDINGS_SCHEMA_VERSION:
+        raise ValueError(f"Unsupported or corrupt static_findings.json at {findings_path}; re-run mindmap_build.")
+
+    stamps = payload.get("file_stamps") or {}
+    stale_files: list[str] = []
+    for rel, stamp in stamps.items():
+        if not isinstance(stamp, list) or len(stamp) != 2:
+            stale_files.append(rel)
+            continue
+        try:
+            st = (root / rel).stat()
+        except OSError:
+            stale_files.append(rel)
+            continue
+        if st.st_mtime_ns != stamp[0] or st.st_size != stamp[1]:
+            stale_files.append(rel)
+
+    reviews = [r for r in load_reviews(reviews_path) if r.get("file")] if reviews_path else []
+    scope_norm = _norm_rel(scope).strip() if scope else ""
+    scope_lower = scope_norm.lower()
+    flag_upper = flag.strip().upper() if flag else ""
+
+    def code_rank(f: dict[str, Any]) -> int:
+        c = f.get("code", "")
+        return _CODE_ORDER.index(c) if c in _CODE_ORDER else len(_CODE_ORDER)
+
+    filtered: list[dict[str, Any]] = []
+    all_findings = payload.get("findings") or []
+    for raw_f in all_findings:
+        if scope_norm:
+            mod_slug = str(raw_f.get("module") or "").lower()
+            fpath = str(raw_f.get("file") or "")
+            if not (
+                mod_slug == scope_lower
+                or fpath == scope_norm
+                or fpath.startswith(scope_norm.rstrip("/") + "/")
+                or glob_match(fpath, [scope_norm])
+            ):
+                continue
+        if flag_upper and str(raw_f.get("code") or "").upper() != flag_upper:
+            continue
+        if min_cc is not None and int(raw_f.get("complexity") or 0) < min_cc:
+            continue
+        related = []
+        if reviews:
+            for r in reviews:
+                if _review_matches(raw_f, r):
+                    code = r.get("code") or r.get("title") or r.get("verdict", "info")
+                    related.append(str(code))
+        if unreviewed_only and related:
+            continue
+        filtered.append({**raw_f, "related_reviews": list(dict.fromkeys(related))})
+
+    filtered.sort(key=lambda f: (
+        f.get("code") in _MAINTAINABILITY,
+        f.get("severity") != "error",
+        -int(f.get("complexity") or 0),
+        code_rank(f),
+        str(f.get("file") or ""),
+        int(f.get("line") or 0),
+    ))
+    capped = filtered[: max(1, limit)]
+    return {
+        "file": str(findings_path),
+        "lang": lang or str(payload.get("lang") or "en"),
+        "total_functions": int(payload.get("total_functions") or 0),
+        "flagged_functions": int(payload.get("flagged_functions") or 0),
+        "total_findings": len(all_findings),
+        "matched": len(filtered),
+        "shown": len(capped),
+        "truncated": len(filtered) > len(capped),
+        "stale_count": len(stale_files),
+        "stale_files": stale_files[:10],
+        "unreviewed_note": bool(unreviewed_only and not reviews_path),
+        "filters": {"scope": scope_norm or None, "flag": flag_upper or None, "min_cc": min_cc, "unreviewed_only": unreviewed_only},
+        "findings": capped,
+    }
+
+
+def format_findings(result: dict[str, Any]) -> str:
+    """Render structured ``query_findings`` dict into compact EN/TR plain text."""
+    lang = result.get("lang") if result.get("lang") in ("en", "tr") else "en"
+    if lang == "tr":
+        lines = [
+            f"Statik Bulgular (doğrulanmamış adaylar): {result['matched']}/{result['total_findings']} eşleşme "
+            f"({result['flagged_functions']}/{result['total_functions']} fonksiyon bayraklı)"
+        ]
+        if result["stale_count"]:
+            sample = ", ".join(result["stale_files"][:5])
+            lines.append(
+                f"UYARI: {result['stale_count']} kaynak dosya son taramadan sonra değişmiş ({sample}); "
+                "güncel bulgular için mindmap_build çalıştırın."
+            )
+        if result.get("unreviewed_note"):
+            lines.append("Not: reviews verilmediği için tüm adaylar incelenmemiş olarak döndürüldü.")
+        if not result["findings"]:
+            lines.append("Eşleşen statik bulgu yok.")
+            return "\n".join(lines)
+        for i, f in enumerate(result["findings"], 1):
+            mod = f" mod={f['module']}" if f.get("module") else ""
+            rev = f" [incelendi: {', '.join(f['related_reviews'])}]" if f.get("related_reviews") else ""
+            lines.append(
+                f"{i}. [{f['severity']}] {f['code']} @ {f['file']}:{f['line']} "
+                f"({f['function']},{mod} KK={f['complexity']}){rev}"
+            )
+        if result["truncated"]:
+            lines.append(f"... [kırpıldı: {result['matched']} bulgunun {result['shown']} tanesi gösteriliyor]")
+        return "\n".join(lines)
+
+    lines = [
+        f"Static Findings (unverified candidates): {result['matched']}/{result['total_findings']} matched "
+        f"({result['flagged_functions']}/{result['total_functions']} functions flagged)"
+    ]
+    if result["stale_count"]:
+        sample = ", ".join(result["stale_files"][:5])
+        lines.append(
+            f"WARNING: {result['stale_count']} source file(s) changed since last build ({sample}); "
+            "re-run mindmap_build to refresh."
+        )
+    if result.get("unreviewed_note"):
+        lines.append("Note: no reviews file provided; all matching candidates are treated as unreviewed.")
+    if not result["findings"]:
+        lines.append("No matching static findings.")
+        return "\n".join(lines)
+    for i, f in enumerate(result["findings"], 1):
+        mod = f" mod={f['module']}" if f.get("module") else ""
+        rev = f" [reviewed: {', '.join(f['related_reviews'])}]" if f.get("related_reviews") else ""
+        lines.append(
+            f"{i}. [{f['severity']}] {f['code']} @ {f['file']}:{f['line']} "
+            f"({f['function']},{mod} CC={f['complexity']}){rev}"
+        )
+    if result["truncated"]:
+        lines.append(f"... [truncated: showing {result['shown']} of {result['matched']} findings]")
+    return "\n".join(lines)

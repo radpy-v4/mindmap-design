@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.3.1] - 2026-12-17
+
+### Added
+- **Machine-readable `static_findings.json` & `mindmap_findings` MCP tool:** `mindmap build` now writes `static_findings.json` with `module` slug, `role`, `symbol_id`, and per-file `mtime_ns`/`size` freshness stamps; the new read-only `mindmap_findings` MCP tool filters findings by `scope`, `flag`, `min_cc`, `unreviewed_only`, and `reviews` without re-parsing AST and warns on stale files.
+- **MCP `mindmap_build.report` parameter:** exposes `--report` directly on `mindmap_build` (workspace-root confined, requires `reviews`).
+
+### Changed
+- **Complexity-prioritized `static_findings.md`:** bug-risk candidates of equal severity are now ordered by descending cyclomatic complexity (`CC`), so high-complexity risks surface before trivial functions.
+
+### Fixed
+- **Sibling-module README migration guard:** `write_docs` no longer emits false legacy-README migration notices when numbered sibling modules (e.g. `src_app_services_2`) share a base slug with an active module.
+
 ## [2.3.0] - 2026-12-17
 
 ### Breaking / Behavior Changes

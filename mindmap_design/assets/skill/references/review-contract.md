@@ -75,7 +75,7 @@ mindmap build <project> -o mindmap-out --docs --cache --reviews reviews.json --r
 
 ### Verified vs. candidate findings
 
-`mindmap build` also writes `static_findings.md`: **every** static flag in the project (the Flow Map shows only the top 20 functions; `--hotspots N` / `max_hotspots` changes that). It is deterministic and costs no tokens to generate.
+`mindmap build` also writes `static_findings.md` and machine-readable `static_findings.json`: **every** static flag in the project (the Flow Map shows only the top 20 functions; `--hotspots N` / `max_hotspots` changes that). It is deterministic and costs no tokens to generate; use MCP `mindmap_findings` (`scope`, `flag`, `min_cc`, `unreviewed_only`, `reviews`) to filter `static_findings.json` without re-parsing AST.
 
 - `audit_report.md` = AI-verified findings with evidence and fixes. `static_findings.md` = **unverified candidates**. Never present a static flag as a confirmed bug.
 - The "Related AI review" column links a row to your `reviews.json` entry when it is in the same function (by `target`, or a `line` inside the function). That means the function was examined, not that this exact flag was confirmed.

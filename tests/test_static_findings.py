@@ -15,7 +15,12 @@ sys.path.insert(0, str(ROOT))
 from mindmap_design import docs  # noqa: E402
 from mindmap_design.cli import main as cli_main  # noqa: E402
 from mindmap_design.config import ConfigError, load_config  # noqa: E402
-from mindmap_design.docs import write_static_findings  # noqa: E402
+from mindmap_design.docs import (  # noqa: E402
+    format_findings,
+    query_findings,
+    write_static_findings,
+    write_static_findings_json,
+)
 from mindmap_design.flow import analyze_project, analyze_project_hotspots, analyze_python_source  # noqa: E402
 from mindmap_design.render import render_flow_html  # noqa: E402
 
@@ -84,6 +89,65 @@ class StaticFindingsReportTests(unittest.TestCase):
         self.assertLess(text.index("`swallow`"), text.index("`big`"))
         self.assertIn("3 flag(s) in 3 function(s) (10 functions analyzed)", text)
         self.assertIn("top 2", text)
+
+    def test_same_severity_risks_sorted_by_descending_complexity(self):
+        text = self.render([
+            finding("INCONSISTENT_RETURN", "warn", function="low_cc", complexity=2, line=10),
+            finding("SWALLOWED_EXCEPTION", "warn", function="high_cc", complexity=53, line=20),
+            finding("UNREACHABLE_CODE", "error", function="err_low", complexity=3, line=30),
+        ])
+        self.assertLess(text.index("`err_low`"), text.index("`high_cc`"))
+        self.assertLess(text.index("`high_cc`"), text.index("`low_cc`"))
+
+    def test_static_findings_json_query_filters_and_staleness(self):
+        with tempfile.TemporaryDirectory() as d:
+            proj = Path(d)
+            (proj / "svc.py").write_text("def run():\n    return 1\n", encoding="utf-8")
+            (proj / "api.py").write_text("def ep():\n    return 2\n", encoding="utf-8")
+
+            with self.assertRaises(FileNotFoundError):
+                query_findings(proj)
+
+            st_svc = (proj / "svc.py").stat()
+            st_api = (proj / "api.py").stat()
+            rows = [
+                finding("SWALLOWED_EXCEPTION", "warn", file="svc.py", line=2, function="run", complexity=12),
+                finding("HIGH_COMPLEXITY", "warn", file="svc.py", line=1, function="run", complexity=12),
+                finding("INCONSISTENT_RETURN", "warn", file="api.py", line=2, function="ep", complexity=4),
+            ]
+            out_dir = proj / "mindmap-out"
+            write_static_findings_json(
+                rows,
+                out_dir / "static_findings.json",
+                root_name=proj.name,
+                lang="en",
+                file_stamps={"svc.py": [st_svc.st_mtime_ns, st_svc.st_size], "api.py": [st_api.st_mtime_ns, st_api.st_size]},
+                module_by_file={"svc.py": "services", "api.py": "api"},
+                total_functions=2,
+                flagged_functions=2,
+            )
+            reviews_file = proj / "reviews.json"
+            reviews_file.write_text(json.dumps([{"code": "R-1", "file": "svc.py", "target": "run", "verdict": "ok"}]),
+                                    encoding="utf-8")
+
+            with mock.patch("mindmap_design.flow.analyze_python_source", side_effect=AssertionError("must not re-parse")):
+                res_scope = query_findings(proj, scope="services", min_cc=10)
+                self.assertEqual(res_scope["matched"], 2)
+                self.assertEqual(res_scope["stale_count"], 0)
+                self.assertEqual(res_scope["findings"][0]["code"], "SWALLOWED_EXCEPTION")
+
+                res_flag = query_findings(proj, flag="INCONSISTENT_RETURN")
+                self.assertEqual(res_flag["matched"], 1)
+                self.assertEqual(res_flag["findings"][0]["module"], "api")
+
+                res_unrev = query_findings(proj, unreviewed_only=True, reviews_path=reviews_file)
+                self.assertEqual(res_unrev["matched"], 1)
+                self.assertEqual(res_unrev["findings"][0]["file"], "api.py")
+
+            (proj / "svc.py").write_text("def run():\n    return 99\n", encoding="utf-8")
+            stale_res = query_findings(proj, lang="tr")
+            self.assertEqual(stale_res["stale_count"], 1)
+            self.assertIn("UYARI:", format_findings(stale_res))
 
     def test_maintainability_rows_are_capped_with_explicit_notice(self):
         many = [finding("HIGH_COMPLEXITY", function=f"g{i}", complexity=10 + i) for i in range(5)]

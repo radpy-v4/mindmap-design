@@ -17,6 +17,7 @@ from typing import Any
 
 from . import __version__
 from .cli import main as cli_main
+from .docs import format_findings, query_findings
 from .flow import analyze_python_file
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -35,11 +36,12 @@ TOOLS: list[dict[str, Any]] = [
         "description": (
             "Statically scan a project and write the offline 3-tab HTML studio "
             "(mindmap, architecture, flow), module-first Markdown docs, static_findings.md, "
-            "and code_graph.json. Use only when you need generated HTML/docs artifacts, want "
+            "static_findings.json, and code_graph.json (plus optional Markdown audit report via "
+            "'report'). Use only when you need generated HTML/docs artifacts, want "
             "to refresh docs (set refresh_readmes=true to overwrite module README.md files), "
-            "or want to persist code_graph.json for repeated queries; mindmap_query works "
-            "standalone without running mindmap_build first, and mindmap_flow handles "
-            "single-file Python CFG JSON. Reads files as text only (never executes code or "
+            "or want to persist code_graph.json / static_findings.json for repeated queries; "
+            "mindmap_query works standalone without running mindmap_build first, and mindmap_flow "
+            "handles single-file Python CFG JSON. Reads files as text only (never executes code or "
             "follows symlinks), writes/overwrites files inside output (idempotent, cached), "
             "enforces workspace-root confinement, and returns a plain-text build summary "
             "(truncated at 16,000 chars)."
@@ -79,6 +81,14 @@ TOOLS: list[dict[str, Any]] = [
                     "description": (
                         "Optional path to a reviews.json file of AI code-review verdicts to embed "
                         "into HTML and static_findings.md. Relative paths resolve inside 'project'."
+                    ),
+                },
+                "report": {
+                    "type": "string",
+                    "description": (
+                        "Optional output path to write a structured Markdown audit report (--report) "
+                        "from 'reviews'. Relative paths resolve inside 'project' (workspace-root "
+                        "confined). Requires 'reviews' to be provided."
                     ),
                 },
                 "refresh_readmes": {
@@ -195,6 +205,89 @@ TOOLS: list[dict[str, Any]] = [
         },
         "annotations": {
             "title": "Analyze Python Control Flow",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+    {
+        "name": "mindmap_findings",
+        "description": (
+            "Filter precomputed static bug-risk and maintainability candidates from "
+            "static_findings.json without re-parsing Python AST. Requires a prior mindmap_build "
+            "(returns a clear error if static_findings.json is missing). Checks per-file freshness "
+            "and warns when source files changed since the last build, enforces workspace-root "
+            "confinement, and returns compact plain text sorted by severity and cyclomatic "
+            "complexity (truncated at 16,000 chars)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": _PROJECT,
+                "output": {
+                    "type": "string",
+                    "default": "mindmap-out",
+                    "description": (
+                        "Build output directory containing static_findings.json. "
+                        "Relative paths resolve inside 'project'."
+                    ),
+                },
+                "scope": {
+                    "type": "string",
+                    "description": (
+                        "Optional filter by module slug (e.g. 'services'), directory prefix, "
+                        "or file glob (e.g. 'src/shop/*')."
+                    ),
+                },
+                "flag": {
+                    "type": "string",
+                    "enum": [
+                        "UNREACHABLE_CODE",
+                        "INFINITE_LOOP_RISK",
+                        "SWALLOWED_EXCEPTION",
+                        "INCONSISTENT_RETURN",
+                        "DEEP_NESTING",
+                        "HIGH_COMPLEXITY",
+                    ],
+                    "description": "Optional static flag code filter.",
+                },
+                "min_cc": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional minimum cyclomatic complexity threshold (>= 1).",
+                },
+                "unreviewed_only": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "When true, omit findings whose function/line already matches an entry "
+                        "in 'reviews'."
+                    ),
+                },
+                "reviews": {
+                    "type": "string",
+                    "description": (
+                        "Optional path to reviews.json for matching reviewed functions. "
+                        "Relative paths resolve inside 'project'."
+                    ),
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "default": 50,
+                    "description": "Maximum number of findings to return (clamped to 1..200).",
+                },
+                "lang": {
+                    "type": "string",
+                    "enum": ["en", "tr"],
+                    "description": "Output language ('en' or 'tr'). Defaults to static_findings.json language.",
+                },
+            },
+        },
+        "annotations": {
+            "title": "Query Static Findings",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -332,6 +425,16 @@ def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None
             except ValueError:
                 raise ValueError(f"path escapes workspace root: {raw_reviews}") from None
             argv.extend(["--reviews", reviews_path])
+        if args.get("report"):
+            if not args.get("reviews"):
+                raise ValueError("'report' requires 'reviews' to be provided")
+            raw_report = str(args["report"])
+            rep_candidate = raw_report if Path(raw_report).is_absolute() else str(Path(project) / raw_report)
+            try:
+                report_path = _resolve_confined(rep_candidate, workspace_root)
+            except ValueError:
+                raise ValueError(f"path escapes workspace root: {raw_report}") from None
+            argv.extend(["--report", report_path])
         if args.get("refresh_readmes") is not None:
             raw_refresh = args["refresh_readmes"]
             if not isinstance(raw_refresh, bool):
@@ -356,6 +459,71 @@ def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None
         file_path = _resolve_confined(str(args["file"]), workspace_root)
         func_name = str(args["function"]) if args.get("function") else None
         return _format_flow_mcp(file_path, func_name=func_name)
+    elif name == "mindmap_findings":
+        project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+        raw_out = str(args.get("output") or "mindmap-out")
+        out_candidate = raw_out if Path(raw_out).is_absolute() else str(Path(project) / raw_out)
+        try:
+            output = _resolve_confined(out_candidate, workspace_root)
+        except ValueError:
+            raise ValueError(f"path escapes workspace root: {raw_out}") from None
+        reviews_file: Path | None = None
+        if args.get("reviews"):
+            raw_reviews = str(args["reviews"])
+            rev_candidate = raw_reviews if Path(raw_reviews).is_absolute() else str(Path(project) / raw_reviews)
+            try:
+                reviews_file = Path(_resolve_confined(rev_candidate, workspace_root))
+            except ValueError:
+                raise ValueError(f"path escapes workspace root: {raw_reviews}") from None
+        flag_val = str(args["flag"]).upper() if args.get("flag") is not None else None
+        valid_flags = {
+            "UNREACHABLE_CODE", "INFINITE_LOOP_RISK", "SWALLOWED_EXCEPTION",
+            "INCONSISTENT_RETURN", "DEEP_NESTING", "HIGH_COMPLEXITY",
+        }
+        if flag_val is not None and flag_val not in valid_flags:
+            raise ValueError(f"invalid flag '{flag_val}'")
+        min_cc_val: int | None = None
+        if args.get("min_cc") is not None:
+            raw_cc = args["min_cc"]
+            if isinstance(raw_cc, bool) or int(raw_cc) < 1:
+                raise ValueError("'min_cc' must be a positive integer")
+            min_cc_val = int(raw_cc)
+        unreviewed = False
+        if args.get("unreviewed_only") is not None:
+            if not isinstance(args["unreviewed_only"], bool):
+                raise ValueError("'unreviewed_only' must be a boolean")
+            unreviewed = args["unreviewed_only"]
+        raw_limit = args.get("limit")
+        if raw_limit is not None:
+            if isinstance(raw_limit, bool):
+                raise ValueError("'limit' must be an integer")
+            limit_val = max(1, min(200, int(raw_limit)))
+        else:
+            limit_val = 50
+        lang_val: str | None = None
+        if args.get("lang") is not None:
+            lang_val = str(args["lang"])
+            if lang_val not in ("en", "tr"):
+                raise ValueError("'lang' must be 'en' or 'tr'")
+        res = query_findings(
+            Path(project),
+            output,
+            scope=str(args["scope"]) if args.get("scope") else None,
+            flag=flag_val,
+            min_cc=min_cc_val,
+            unreviewed_only=unreviewed,
+            reviews_path=reviews_file,
+            limit=limit_val,
+            lang=lang_val,
+        )
+        text = format_findings(res)
+        if len(text) > MAX_OUTPUT_CHARS:
+            cut = text.rfind("\n", 0, MAX_OUTPUT_CHARS)
+            if cut < MAX_OUTPUT_CHARS // 2:
+                cut = MAX_OUTPUT_CHARS
+            omitted = len(text) - cut
+            text = text[:cut].rstrip() + f"\n... [truncated: {omitted} chars omitted]"
+        return text
     else:
         raise ValueError(f"unknown tool: {name}")
     return _run_cli(argv)

@@ -112,7 +112,7 @@ mindmap install-skill                              # -> ./.agents/skills/mindmap
 mindmap install-skill --agent antigravity --global # -> ~/.gemini/config/skills/mindmap-design (ayrıca: claude, cursor)
 ```
 
-**MCP sunucusu** (MCP destekli IDE/ajanlar): `python -m mindmap_design.mcp_server` (veya PyPI üzerinden `uvx --from mindmap-design mindmap-mcp`) komutu `mindmap_build`, `mindmap_query`, `mindmap_flow` araçlarını sunar. Global IDE yapılandırmalarında sunucu proje klasörünüzün içinde başlamayabileceği için `MINDMAP_MCP_ROOT` tanımlayın (veya `args` içinde `"--root", "/projelerinizin/ust/dizini"` geçin):
+**MCP sunucusu** (MCP destekli IDE/ajanlar): `python -m mindmap_design.mcp_server` (veya PyPI üzerinden `uvx --from mindmap-design mindmap-mcp`) komutu `mindmap_build`, `mindmap_query`, `mindmap_flow` ve `mindmap_findings` araçlarını sunar. Global IDE yapılandırmalarında sunucu proje klasörünüzün içinde başlamayabileceği için `MINDMAP_MCP_ROOT` tanımlayın (veya `args` içinde `"--root", "/projelerinizin/ust/dizini"` geçin):
 
 ```json
 {
