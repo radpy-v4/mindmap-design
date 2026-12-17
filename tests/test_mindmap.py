@@ -407,6 +407,47 @@ def deep_and_complex(a, b, c, d, e):
             self.assertIn("FLOW-MAP", html)
             self.assertIn("btnStudioTheme", html)
 
+    def test_flow_template_code_pane_toggle_and_splitter(self):
+        orders = SAMPLE / "src" / "shop" / "services" / "orders.py"
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            flow_en = base / "flow_en.html"
+            flow_tr = base / "flow_tr.html"
+            self.assertEqual(cli_main(["flow", str(orders), "-o", str(flow_en), "--lang", "en"]), 0)
+            self.assertEqual(cli_main(["flow", str(orders), "-o", str(flow_tr), "--lang", "tr"]), 0)
+
+            for path in (flow_en, flow_tr):
+                html = path.read_text(encoding="utf-8")
+                for marker in (
+                    'id="btnToggleCode"',
+                    'aria-controls="codePane"',
+                    'aria-pressed="true"',
+                    'id="paneSplitter"',
+                    'role="separator"',
+                    'id="codePane"',
+                    'id="pillRisks"',
+                    ".workspace.code-hidden",
+                    "--code-pane-width",
+                    "function toggleCodePane",
+                    "function setCodePaneHidden",
+                    "function setCodePaneWidth",
+                    "function refitFlow",
+                    '"dblclick"',
+                    '"studio:toggle-code-pane"',
+                    "Code Panel",
+                    "Hide code panel (P)",
+                    "Kod Paneli",
+                    "Kod panelini gizle (P)",
+                ):
+                    self.assertIn(marker, html)
+                self.assertIsNone(re.search(r"__(TITLE|LANG|FLOW_DATA_JSON|REVIEWS_JSON)__", html))
+                self.assertNotIn("googleapis", html)
+
+            studio_dir = base / "studio"
+            self.assertEqual(cli_main(["build", str(SAMPLE), "-o", str(studio_dir), "--lang", "tr"]), 0)
+            studio_html = (studio_dir / "index.html").read_text(encoding="utf-8")
+            self.assertIn("studio:toggle-code-pane", studio_html)
+
 
 class EdgeCaseTests(unittest.TestCase):
     def test_unicode_turkish_emoji_and_cjk_everywhere(self):

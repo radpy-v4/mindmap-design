@@ -111,6 +111,14 @@
       transition: all 0.15s ease;
     }
     .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-toggle.is-active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    html.light .btn-toggle.is-active {
+      background: rgba(2, 132, 199, 0.12);
+    }
     .btn-ai {
       background: rgba(244, 63, 94, 0.14);
       border-color: rgba(244, 63, 94, 0.4);
@@ -119,18 +127,20 @@
     .btn-ai:hover { background: var(--red); color: #fff; }
 
     .workspace {
+      --code-pane-width: 44%;
+      position: relative;
       flex: 1;
       display: flex;
       min-height: 0;
     }
     .flow-pane {
-      flex: 1.2;
+      flex: 1 1 auto;
+      min-width: 0;
       position: relative;
       overflow: hidden;
       cursor: grab;
       background-image: radial-gradient(circle, var(--grid) 1px, transparent 1px);
       background-size: 22px 22px;
-      border-right: 1px solid var(--border);
     }
     .flow-pane:active { cursor: grabbing; }
     .flow-pane svg { width: 100%; height: 100%; display: block; }
@@ -154,14 +164,63 @@
       color: var(--muted);
     }
     .metric-pill strong { color: var(--text); }
+    .metric-pill-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      font: inherit;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .metric-pill-btn:hover { border-color: var(--accent); color: var(--text); }
+    .metric-pill-btn.has-risks { border-color: rgba(244, 63, 94, 0.45); }
+    .metric-pill-btn.has-risks strong { color: var(--red); }
+
+    .pane-splitter {
+      width: 6px;
+      flex: 0 0 6px;
+      cursor: col-resize;
+      background: transparent;
+      position: relative;
+      z-index: 10;
+      user-select: none;
+      touch-action: none;
+    }
+    .pane-splitter::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      transform: translateX(-50%);
+      background: var(--border);
+      transition: background 0.15s ease, width 0.15s ease;
+    }
+    .pane-splitter:hover::before,
+    .pane-splitter.dragging::before,
+    .pane-splitter:focus-visible::before {
+      width: 3px;
+      background: var(--accent);
+    }
 
     .code-pane {
-      flex: 1;
+      flex: 0 0 var(--code-pane-width, 44%);
+      width: var(--code-pane-width, 44%);
       display: flex;
       flex-direction: column;
       background: var(--surface);
-      min-width: 320px;
-      max-width: 52%;
+      min-width: 260px;
+      max-width: 65%;
+      overflow: hidden;
+    }
+    .workspace.code-hidden .code-pane,
+    .workspace.code-hidden .pane-splitter {
+      display: none;
+    }
+    body.resizing-split {
+      cursor: col-resize;
+      user-select: none;
     }
     .findings-strip {
       border-bottom: 1px solid var(--border);
@@ -274,7 +333,9 @@
     }
     @media (max-width: 860px) {
       .workspace { flex-direction: column; }
-      .code-pane { max-width: 100%; height: 45%; }
+      .pane-splitter { display: none; }
+      .code-pane { flex: 0 0 45%; width: 100%; min-width: 0; max-width: 100%; height: 45%; border-top: 1px solid var(--border); }
+      .workspace.code-hidden .code-pane { display: none; }
     }
   </style>
 </head>
@@ -290,6 +351,7 @@
       <button class="btn" id="btnZoomReset">100%</button>
       <button class="btn" id="btnZoomOut">-</button>
       <button class="btn" id="btnExportSvg" data-i18n="export_svg">⬇ SVG</button>
+      <button class="btn btn-toggle is-active" id="btnToggleCode" type="button" aria-pressed="true" aria-controls="codePane" data-i18n="code_pane" data-i18n-title="toggle_code_hide_t" title="Hide code panel (P)">◧ Code Panel</button>
       <button class="btn" id="btnFlowOpenMindmap" data-i18n-title="open_mindmap_t" style="display:none;" title="Show in Mind Map">🧠</button>
       <button class="btn" id="btnFlowOpenArch" data-i18n-title="open_arch_t" style="display:none;" title="Show in Architecture">🏗️</button>
       <button class="btn" id="btnTheme">🌓</button>
@@ -297,12 +359,12 @@
     </div>
   </header>
 
-  <main class="workspace">
+  <main class="workspace" id="workspace">
     <section class="flow-pane" id="flowPane">
       <div class="metrics-bar">
         <div class="metric-pill"><span data-i18n="cc">CC</span>: <strong id="metricCC">1</strong></div>
         <div class="metric-pill"><span data-i18n="depth">Depth</span>: <strong id="metricDepth">0</strong></div>
-        <div class="metric-pill"><span data-i18n="risks">Risks</span>: <strong id="metricRisks">0</strong></div>
+        <button type="button" class="metric-pill metric-pill-btn" id="pillRisks" data-i18n-title="risks_pill_t" title="Show findings & source code"><span data-i18n="risks">Risks</span>: <strong id="metricRisks">0</strong></button>
         <div class="metric-pill" id="metricScope" style="display:none;"></div>
       </div>
       <svg id="flowSvg">
@@ -327,7 +389,9 @@
       </svg>
     </section>
 
-    <aside class="code-pane">
+    <div class="pane-splitter" id="paneSplitter" role="separator" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="65" aria-valuenow="44" tabindex="0" data-i18n-title="splitter_t" title="Drag to resize · Double-click to reset"></div>
+
+    <aside class="code-pane" id="codePane">
       <div class="findings-strip">
         <div class="findings-header" data-i18n="findings_h">Static Risk & Bug Flags</div>
         <div class="findings-list" id="findingsList"></div>
@@ -346,6 +410,8 @@
         findings_h: "Static Risk & Bug Flags", no_findings: "✓ No static risk flags detected in this function.",
         copy_bug: "🐞 Copy AI Bug-Hunt Prompt", copied: "✓ Copied!", export_svg: "⬇ SVG",
         open_mindmap_t: "Show in Mind Map", open_arch_t: "Show in Architecture Map",
+        code_pane: "◧ Code Panel", toggle_code_hide_t: "Hide code panel (P)", toggle_code_show_t: "Show code panel (P)",
+        splitter_t: "Drag to resize · Double-click to reset", risks_pill_t: "Show findings & source code",
         v_bug: "AI: Bug", v_risk: "AI: Risk", v_ok: "AI: Intentional", v_info: "AI: Note", fix_prefix: "Suggestion: ",
       },
       tr: {
@@ -354,6 +420,8 @@
         findings_h: "Statik Risk & Hata Bayrakları", no_findings: "✓ Bu fonksiyonda statik risk bayrağı bulunamadı.",
         copy_bug: "🐞 AI Hata Analizi Kopyala", copied: "✓ Kopyalandı!", export_svg: "⬇ SVG",
         open_mindmap_t: "Zihin Haritasında Göster", open_arch_t: "Mimari Haritada Göster",
+        code_pane: "◧ Kod Paneli", toggle_code_hide_t: "Kod panelini gizle (P)", toggle_code_show_t: "Kod panelini göster (P)",
+        splitter_t: "Boyutlandırmak için sürükleyin · Sıfırlamak için çift tıklayın", risks_pill_t: "Bulguları ve kaynak kodu göster",
         v_bug: "AI: Hata", v_risk: "AI: Risk", v_ok: "AI: Bilinçli", v_info: "AI: Not", fix_prefix: "Öneri: ",
       }
     };
@@ -379,10 +447,15 @@
     })();
 
     const fnSelect = document.getElementById("fnSelect");
+    const workspace = document.getElementById("workspace");
     const flowPane = document.getElementById("flowPane");
+    const paneSplitter = document.getElementById("paneSplitter");
+    const codePane = document.getElementById("codePane");
     const viewport = document.getElementById("flowViewport");
     const findingsList = document.getElementById("findingsList");
     const codeContainer = document.getElementById("codeContainer");
+    const btnToggleCode = document.getElementById("btnToggleCode");
+    const pillRisks = document.getElementById("pillRisks");
     const btnCopyBugPrompt = document.getElementById("btnCopyBugPrompt");
     const btnFlowOpenMindmap = document.getElementById("btnFlowOpenMindmap");
     const btnFlowOpenArch = document.getElementById("btnFlowOpenArch");
@@ -402,8 +475,71 @@
     }
 
     let zoom = 1, panX = 40, panY = 56, isDragging = false, startX = 0, startY = 0;
+    let codeHidden = false, codePanePct = 44, isResizingSplit = false, splitPrevFlowW = 0;
     let activeFn = (FLOW_DATA.functions && FLOW_DATA.functions[0]) || null;
     let nodePositions = {};
+
+    function loadPref(k) {
+      try { return localStorage.getItem(k); } catch (_) { return null; }
+    }
+    function savePref(k, v) {
+      try { localStorage.setItem(k, String(v)); } catch (_) {}
+    }
+
+    function setCodePaneWidth(pct, persist = false) {
+      const clamped = Math.round(Math.max(25, Math.min(65, Number(pct) || 44)) * 10) / 10;
+      codePanePct = clamped;
+      workspace.style.setProperty("--code-pane-width", clamped + "%");
+      paneSplitter.setAttribute("aria-valuenow", String(Math.round(clamped)));
+      if (persist) savePref("mindmap_flow_code_width", clamped);
+    }
+
+    function refitFlow() {
+      const boxes = Object.values(nodePositions);
+      const paneW = flowPane.clientWidth;
+      const paneH = flowPane.clientHeight;
+      if (!boxes.length || !paneW || !paneH) {
+        centerFlow();
+        return;
+      }
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      boxes.forEach(p => {
+        if (p.x < minX) minX = p.x;
+        if (p.x + p.w > maxX) maxX = p.x + p.w;
+        if (p.y < minY) minY = p.y;
+        if (p.y + p.h > maxY) maxY = p.y + p.h;
+      });
+      const graphW = Math.max(1, maxX - minX);
+      const graphH = Math.max(1, maxY - minY);
+      const availW = Math.max(120, paneW - 72);
+      const availH = Math.max(120, paneH - 96);
+      if (graphW <= availW && graphH <= availH) {
+        zoom = 1;
+        panX = Math.round((paneW - graphW) / 2 - minX);
+        panY = Math.max(52, Math.round(56 - minY));
+      } else {
+        zoom = Math.max(0.3, Math.min(1, availW / graphW, availH / graphH));
+        panX = Math.round((paneW - graphW * zoom) / 2 - minX * zoom);
+        panY = Math.max(52, Math.round((paneH - graphH * zoom) / 2 - minY * zoom));
+      }
+      updateTransform();
+    }
+
+    function setCodePaneHidden(hidden, opts = {}) {
+      codeHidden = Boolean(hidden);
+      workspace.classList.toggle("code-hidden", codeHidden);
+      btnToggleCode.classList.toggle("is-active", !codeHidden);
+      btnToggleCode.setAttribute("aria-pressed", String(!codeHidden));
+      btnToggleCode.title = codeHidden
+        ? (L.toggle_code_show_t || I18N.en.toggle_code_show_t)
+        : (L.toggle_code_hide_t || I18N.en.toggle_code_hide_t);
+      if (opts.persist !== false) savePref("mindmap_flow_code_hidden", codeHidden ? "1" : "0");
+      if (opts.refit !== false) requestAnimationFrame(() => refitFlow());
+    }
+
+    function toggleCodePane() {
+      setCodePaneHidden(!codeHidden, { refit: true, persist: true });
+    }
 
     function updateTransform() {
       viewport.setAttribute("transform", `translate(${panX}, ${panY}) scale(${zoom})`);
@@ -461,19 +597,87 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
 
+    btnToggleCode.addEventListener("click", () => toggleCodePane());
+
+    paneSplitter.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      isResizingSplit = true;
+      splitPrevFlowW = flowPane.clientWidth;
+      paneSplitter.classList.add("dragging");
+      document.body.classList.add("resizing-split");
+    });
+    paneSplitter.addEventListener("dblclick", () => {
+      setCodePaneWidth(44, true);
+      requestAnimationFrame(() => refitFlow());
+    });
+    paneSplitter.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setCodePaneWidth(codePanePct + 3, true);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setCodePaneWidth(codePanePct - 3, true);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        setCodePaneWidth(25, true);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        setCodePaneWidth(65, true);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        setCodePaneWidth(44, true);
+        requestAnimationFrame(() => refitFlow());
+      }
+    });
+
+    pillRisks.addEventListener("click", () => {
+      if (codeHidden) {
+        setCodePaneHidden(false, { refit: true, persist: true });
+      }
+      requestAnimationFrame(() => {
+        const strip = codePane.querySelector(".findings-strip");
+        if (strip) strip.scrollTop = 0;
+        if (activeFn && activeFn.findings && activeFn.findings.length) {
+          const first = activeFn.findings[0];
+          if (first.node_id) selectNode(first.node_id);
+          highlightCodeLines(first.line, first.line);
+        }
+      });
+    });
+
     flowPane.addEventListener("mousedown", (e) => {
-      if (e.target.closest(".cfg-node")) return;
+      if (e.target.closest(".cfg-node, .metric-pill-btn")) return;
       isDragging = true;
       startX = e.clientX - panX;
       startY = e.clientY - panY;
     });
     window.addEventListener("mousemove", (e) => {
+      if (isResizingSplit) {
+        const wsRect = workspace.getBoundingClientRect();
+        const pct = ((wsRect.right - e.clientX) / Math.max(1, wsRect.width)) * 100;
+        setCodePaneWidth(pct, false);
+        const curW = flowPane.clientWidth;
+        if (curW && splitPrevFlowW) {
+          panX += (curW - splitPrevFlowW) / 2;
+          splitPrevFlowW = curW;
+          updateTransform();
+        }
+        return;
+      }
       if (!isDragging) return;
       panX = e.clientX - startX;
       panY = e.clientY - startY;
       updateTransform();
     });
-    window.addEventListener("mouseup", () => { isDragging = false; });
+    window.addEventListener("mouseup", () => {
+      if (isResizingSplit) {
+        isResizingSplit = false;
+        paneSplitter.classList.remove("dragging");
+        document.body.classList.remove("resizing-split");
+        savePref("mindmap_flow_code_width", codePanePct);
+      }
+      isDragging = false;
+    });
     flowPane.addEventListener("wheel", (e) => {
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.1 : 0.9;
@@ -702,6 +906,15 @@
           e.stopPropagation();
           selectNode(n.id);
         });
+        g.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          if (codeHidden) {
+            setCodePaneHidden(false, { refit: true, persist: true });
+            requestAnimationFrame(() => selectNode(n.id));
+          } else {
+            selectNode(n.id);
+          }
+        });
         viewport.appendChild(g);
       });
     }
@@ -800,6 +1013,7 @@
       document.getElementById("metricCC").textContent = String(fn.complexity);
       document.getElementById("metricDepth").textContent = String(fn.max_depth);
       document.getElementById("metricRisks").textContent = String(fn.findings.length);
+      pillRisks.classList.toggle("has-risks", Boolean(fn.findings && fn.findings.length));
       renderFlow(fn);
       renderFindings(fn);
       renderCode(fn);
@@ -855,6 +1069,8 @@
       if (!msg || typeof msg !== "object") return;
       if (msg.type === "studio:theme") {
         document.documentElement.classList.toggle("light", msg.theme === "light");
+      } else if (msg.type === "studio:toggle-code-pane") {
+        toggleCodePane();
       } else if (msg.type === "studio:open-flow" && FLOW_DATA.functions && (msg.query || msg.symbol_id || msg.file)) {
         const sid = String(msg.symbol_id || "").toLowerCase();
         const fpath = String(msg.file || "").toLowerCase();
@@ -876,15 +1092,30 @@
     });
 
     window.addEventListener("keydown", (e) => {
-      if (window.parent !== window && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
-        if (e.key === "1" || e.key === "2" || e.key === "3") {
-          window.parent.postMessage({ type: "studio:switch-view", key: e.key }, "*");
-        }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT" || e.target.isContentEditable)) return;
+      if (e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        toggleCodePane();
+        return;
+      }
+      if (window.parent !== window && (e.key === "1" || e.key === "2" || e.key === "3")) {
+        window.parent.postMessage({ type: "studio:switch-view", key: e.key }, "*");
       }
     });
 
-    if (activeFn) selectFunction(activeFn);
+    const savedW = parseFloat(loadPref("mindmap_flow_code_width"));
+    if (!Number.isNaN(savedW) && savedW >= 25 && savedW <= 65) {
+      setCodePaneWidth(savedW, false);
+    }
+    const savedHidden = loadPref("mindmap_flow_code_hidden") === "1";
+    if (savedHidden) {
+      setCodePaneHidden(true, { refit: false, persist: false });
+    }
+    if (activeFn) {
+      selectFunction(activeFn);
+      if (savedHidden) refitFlow();
+    }
   </script>
 </body>
 </html>

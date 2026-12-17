@@ -247,10 +247,14 @@
 
     window.addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT" || e.target.isContentEditable)) return;
       if (e.key === "1") showView("mindmap");
       if (e.key === "2") showView("archmap");
       if (e.key === "3" && FLOW_HTML) showView("flow");
+      if ((e.key === "p" || e.key === "P") && FLOW_HTML && frameFlow.classList.contains("is-active")) {
+        e.preventDefault();
+        postToFrame("flow", frameFlow, { type: "studio:toggle-code-pane" });
+      }
     });
 
     document.getElementById("btnStudioTheme").addEventListener("click", () => {
