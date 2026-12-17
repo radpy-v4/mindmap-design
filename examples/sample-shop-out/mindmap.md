@@ -1,6 +1,6 @@
 # Sample Shop
 
-22 files · 41 symbols · 10 modules
+22 files · 41 symbols · 9 modules
 
 ## Shop
 2 files · 1 symbols · src/shop/
@@ -143,15 +143,6 @@
       > Charge a customer; raises on failure.
 - __init__.py
   src/shop/services/__init__.py · 1 lines
-
-## Tests
-1 file · 1 symbols · tests/
-[Related: Domain]
-- test_pricing.py
-  tests/test_pricing.py · 10 lines
-  > Pricing rule tests.
-  - test_bulk_discount()
-    > Ten or more units get 10% off.
 
 ## Web
 4 files · 6 symbols · web/src/

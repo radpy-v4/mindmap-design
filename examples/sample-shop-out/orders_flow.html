@@ -111,6 +111,14 @@
       transition: all 0.15s ease;
     }
     .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-toggle.is-active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    html.light .btn-toggle.is-active {
+      background: rgba(2, 132, 199, 0.12);
+    }
     .btn-ai {
       background: rgba(244, 63, 94, 0.14);
       border-color: rgba(244, 63, 94, 0.4);
@@ -119,18 +127,20 @@
     .btn-ai:hover { background: var(--red); color: #fff; }
 
     .workspace {
+      --code-pane-width: 44%;
+      position: relative;
       flex: 1;
       display: flex;
       min-height: 0;
     }
     .flow-pane {
-      flex: 1.2;
+      flex: 1 1 auto;
+      min-width: 0;
       position: relative;
       overflow: hidden;
       cursor: grab;
       background-image: radial-gradient(circle, var(--grid) 1px, transparent 1px);
       background-size: 22px 22px;
-      border-right: 1px solid var(--border);
     }
     .flow-pane:active { cursor: grabbing; }
     .flow-pane svg { width: 100%; height: 100%; display: block; }
@@ -154,14 +164,63 @@
       color: var(--muted);
     }
     .metric-pill strong { color: var(--text); }
+    .metric-pill-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      font: inherit;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .metric-pill-btn:hover { border-color: var(--accent); color: var(--text); }
+    .metric-pill-btn.has-risks { border-color: rgba(244, 63, 94, 0.45); }
+    .metric-pill-btn.has-risks strong { color: var(--red); }
+
+    .pane-splitter {
+      width: 6px;
+      flex: 0 0 6px;
+      cursor: col-resize;
+      background: transparent;
+      position: relative;
+      z-index: 10;
+      user-select: none;
+      touch-action: none;
+    }
+    .pane-splitter::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      transform: translateX(-50%);
+      background: var(--border);
+      transition: background 0.15s ease, width 0.15s ease;
+    }
+    .pane-splitter:hover::before,
+    .pane-splitter.dragging::before,
+    .pane-splitter:focus-visible::before {
+      width: 3px;
+      background: var(--accent);
+    }
 
     .code-pane {
-      flex: 1;
+      flex: 0 0 var(--code-pane-width, 44%);
+      width: var(--code-pane-width, 44%);
       display: flex;
       flex-direction: column;
       background: var(--surface);
-      min-width: 320px;
-      max-width: 52%;
+      min-width: 260px;
+      max-width: 65%;
+      overflow: hidden;
+    }
+    .workspace.code-hidden .code-pane,
+    .workspace.code-hidden .pane-splitter {
+      display: none;
+    }
+    body.resizing-split {
+      cursor: col-resize;
+      user-select: none;
     }
     .findings-strip {
       border-bottom: 1px solid var(--border);
@@ -274,7 +333,9 @@
     }
     @media (max-width: 860px) {
       .workspace { flex-direction: column; }
-      .code-pane { max-width: 100%; height: 45%; }
+      .pane-splitter { display: none; }
+      .code-pane { flex: 0 0 45%; width: 100%; min-width: 0; max-width: 100%; height: 45%; border-top: 1px solid var(--border); }
+      .workspace.code-hidden .code-pane { display: none; }
     }
   </style>
 </head>
@@ -290,6 +351,7 @@
       <button class="btn" id="btnZoomReset">100%</button>
       <button class="btn" id="btnZoomOut">-</button>
       <button class="btn" id="btnExportSvg" data-i18n="export_svg">⬇ SVG</button>
+      <button class="btn btn-toggle is-active" id="btnToggleCode" type="button" aria-pressed="true" aria-controls="codePane" data-i18n="code_pane" data-i18n-title="toggle_code_hide_t" title="Hide code panel (P)">◧ Code Panel</button>
       <button class="btn" id="btnFlowOpenMindmap" data-i18n-title="open_mindmap_t" style="display:none;" title="Show in Mind Map">🧠</button>
       <button class="btn" id="btnFlowOpenArch" data-i18n-title="open_arch_t" style="display:none;" title="Show in Architecture">🏗️</button>
       <button class="btn" id="btnTheme">🌓</button>
@@ -297,12 +359,13 @@
     </div>
   </header>
 
-  <main class="workspace">
+  <main class="workspace" id="workspace">
     <section class="flow-pane" id="flowPane">
       <div class="metrics-bar">
         <div class="metric-pill"><span data-i18n="cc">CC</span>: <strong id="metricCC">1</strong></div>
         <div class="metric-pill"><span data-i18n="depth">Depth</span>: <strong id="metricDepth">0</strong></div>
-        <div class="metric-pill"><span data-i18n="risks">Risks</span>: <strong id="metricRisks">0</strong></div>
+        <button type="button" class="metric-pill metric-pill-btn" id="pillRisks" data-i18n-title="risks_pill_t" title="Show findings & source code"><span data-i18n="risks">Risks</span>: <strong id="metricRisks">0</strong></button>
+        <div class="metric-pill" id="metricScope" style="display:none;"></div>
       </div>
       <svg id="flowSvg">
         <defs>
@@ -326,7 +389,9 @@
       </svg>
     </section>
 
-    <aside class="code-pane">
+    <div class="pane-splitter" id="paneSplitter" role="separator" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="65" aria-valuenow="44" tabindex="0" data-i18n-title="splitter_t" title="Drag to resize · Double-click to reset"></div>
+
+    <aside class="code-pane" id="codePane">
       <div class="findings-strip">
         <div class="findings-header" data-i18n="findings_h">Static Risk & Bug Flags</div>
         <div class="findings-list" id="findingsList"></div>
@@ -336,21 +401,27 @@
   </main>
 
   <script>
-    const FLOW_DATA = {"file": "examples/sample-shop/src/shop/services/orders.py", "lang": "en", "source_lines": ["\"\"\"Order workflow: price, reserve stock, charge, persist, notify.\"\"\"", "", "from __future__ import annotations", "", "from shop.db.repository import OrderRepository", "from shop.domain.models import Order, OrderItem", "from shop.domain.pricing import calculate_total", "from shop.inventory.stock import StockManager", "from shop.notifications.mailer import ReceiptNotifier", "from shop.services.payments import PaymentGateway", "", "", "class OrderService:", "    \"\"\"Coordinates pricing, stock reservation, payment and persistence for an order.\"\"\"", "", "    def __init__(self, repo: OrderRepository, stock: StockManager | None = None, notifier: ReceiptNotifier | None = None):", "        self.repo = repo", "        self.payments = PaymentGateway()", "        self.stock = stock or StockManager()", "        self.notifier = notifier or ReceiptNotifier()", "", "    def place_order(self, customer_id: str, raw_items: list) -\u003e Order:", "        \"\"\"Validate items, compute the total, take payment and store the order.\"\"\"", "        items = [OrderItem(**i) for i in raw_items]", "        order = Order(customer_id=customer_id, items=items)", "        order.total = calculate_total(items)", "        self.payments.charge(customer_id, order.total)", "        self.repo.save(order)", "        return order", "", "    def process_checkout(self, customer_id: str, raw_items: list,", "                         coupon_code: str | None = None, express: bool = False) -\u003e Order | None:", "        \"\"\"Full checkout flow with stock check, discount, payment and receipt.\"\"\"", "        if not raw_items:", "            return None", "", "        items = [OrderItem(**i) for i in raw_items]", "        for item in items:", "            if item.quantity \u003c= 0:", "                continue", "            if not self.stock.reserve_item(item.sku, item.quantity):", "                return None", "", "        total = calculate_total(items)", "        if coupon_code:", "            discount = self.stock.discount_for(coupon_code)", "            total = max(0.0, total * (1.0 - discount / 100.0))", "        elif express:", "            total += 15.0", "", "        order = Order(customer_id=customer_id, items=items, total=round(total, 2))", "        try:", "            self.payments.charge(customer_id, order.total)", "        except TimeoutError:", "            pass  # BUG: order is still saved below even if payment timed out!", "", "        self.repo.save(order)", "        try:", "            self.notifier.send_receipt(customer_id, order.total)", "        except Exception:", "            pass", "        return order", "", "    def get_order(self, order_id: str) -\u003e Order:", "        \"\"\"Load an order by id.\"\"\"", "        return self.repo.find(order_id)"], "functions": [{"name": "OrderService.process_checkout", "line": 31, "end_line": 62, "complexity": 9, "max_depth": 2, "nodes": [{"id": "n1", "kind": "start", "label": "START: OrderService.process_checkout", "line": 31, "end_line": 31}, {"id": "n2", "kind": "decision", "label": "if not raw_items?", "line": 34, "end_line": 34}, {"id": "n3", "kind": "return", "label": "return None", "line": 35, "end_line": 35}, {"id": "n4", "kind": "process", "label": "items = [OrderItem(**i) for i in raw_items]", "line": 37, "end_line": 37}, {"id": "n5", "kind": "loop", "label": "for item in items", "line": 38, "end_line": 38}, {"id": "n6", "kind": "decision", "label": "if item.quantity \u003c= 0?", "line": 39, "end_line": 39}, {"id": "n7", "kind": "process", "label": "continue", "line": 40, "end_line": 40}, {"id": "n8", "kind": "decision", "label": "if not self.stock.reserve_item(item.sku, item.quantity)?", "line": 41, "end_line": 41}, {"id": "n9", "kind": "return", "label": "return None", "line": 42, "end_line": 42}, {"id": "n10", "kind": "process", "label": "total = calculate_total(items)", "line": 44, "end_line": 44}, {"id": "n11", "kind": "decision", "label": "if coupon_code?", "line": 45, "end_line": 45}, {"id": "n12", "kind": "process", "label": "discount = self.stock.discount_for(coupon_code)\ntotal = max(0.0, total * (1.0 - discount / 100.0))", "line": 46, "end_line": 47}, {"id": "n13", "kind": "decision", "label": "if express?", "line": 48, "end_line": 48}, {"id": "n14", "kind": "process", "label": "total += 15.0", "line": 49, "end_line": 49}, {"id": "n15", "kind": "process", "label": "order = Order(customer_id=customer_id, items=items,…", "line": 51, "end_line": 51}, {"id": "n16", "kind": "try", "label": "try:", "line": 52, "end_line": 52}, {"id": "n17", "kind": "process", "label": "self.payments.charge(customer_id, order.total)", "line": 53, "end_line": 53}, {"id": "n18", "kind": "except", "label": "except TimeoutError:", "line": 54, "end_line": 54}, {"id": "n19", "kind": "process", "label": "pass", "line": 55, "end_line": 55}, {"id": "n20", "kind": "process", "label": "self.repo.save(order)", "line": 57, "end_line": 57}, {"id": "n21", "kind": "try", "label": "try:", "line": 58, "end_line": 58}, {"id": "n22", "kind": "process", "label": "self.notifier.send_receipt(customer_id, order.total)", "line": 59, "end_line": 59}, {"id": "n23", "kind": "except", "label": "except Exception:", "line": 60, "end_line": 60}, {"id": "n24", "kind": "process", "label": "pass", "line": 61, "end_line": 61}, {"id": "n25", "kind": "return", "label": "return order", "line": 62, "end_line": 62}, {"id": "n26", "kind": "end", "label": "END", "line": 62, "end_line": 62}], "edges": [{"from": "n1", "to": "n2", "kind": "normal", "label": ""}, {"from": "n2", "to": "n3", "kind": "true", "label": "True"}, {"from": "n2", "to": "n4", "kind": "false", "label": "False"}, {"from": "n4", "to": "n5", "kind": "normal", "label": ""}, {"from": "n5", "to": "n6", "kind": "true", "label": "True"}, {"from": "n6", "to": "n7", "kind": "true", "label": "True"}, {"from": "n7", "to": "n5", "kind": "loop_back", "label": "continue"}, {"from": "n6", "to": "n8", "kind": "false", "label": "False"}, {"from": "n8", "to": "n9", "kind": "true", "label": "True"}, {"from": "n8", "to": "n5", "kind": "loop_back", "label": "next"}, {"from": "n5", "to": "n10", "kind": "false", "label": "False"}, {"from": "n10", "to": "n11", "kind": "normal", "label": ""}, {"from": "n11", "to": "n12", "kind": "true", "label": "True"}, {"from": "n11", "to": "n13", "kind": "false", "label": "False"}, {"from": "n13", "to": "n14", "kind": "true", "label": "True"}, {"from": "n12", "to": "n15", "kind": "normal", "label": ""}, {"from": "n14", "to": "n15", "kind": "normal", "label": ""}, {"from": "n13", "to": "n15", "kind": "false", "label": "False"}, {"from": "n15", "to": "n16", "kind": "normal", "label": ""}, {"from": "n16", "to": "n17", "kind": "normal", "label": ""}, {"from": "n16", "to": "n18", "kind": "except", "label": "except"}, {"from": "n18", "to": "n19", "kind": "normal", "label": ""}, {"from": "n17", "to": "n20", "kind": "normal", "label": ""}, {"from": "n19", "to": "n20", "kind": "normal", "label": ""}, {"from": "n20", "to": "n21", "kind": "normal", "label": ""}, {"from": "n21", "to": "n22", "kind": "normal", "label": ""}, {"from": "n21", "to": "n23", "kind": "except", "label": "except"}, {"from": "n23", "to": "n24", "kind": "normal", "label": ""}, {"from": "n22", "to": "n25", "kind": "normal", "label": ""}, {"from": "n24", "to": "n25", "kind": "normal", "label": ""}], "findings": [{"severity": "warn", "code": "SWALLOWED_EXCEPTION", "line": 54, "message": "Swallowed exception: except block does nothing.", "node_id": "n18"}, {"severity": "warn", "code": "SWALLOWED_EXCEPTION", "line": 60, "message": "Swallowed exception: except block does nothing.", "node_id": "n23"}, {"severity": "warn", "code": "INCONSISTENT_RETURN", "line": 31, "message": "Inconsistent return: some paths return a value while others return None/fall through.", "node_id": "n1"}]}, {"name": "OrderService.__init__", "line": 16, "end_line": 20, "complexity": 1, "max_depth": 0, "nodes": [{"id": "n1", "kind": "start", "label": "START: OrderService.__init__", "line": 16, "end_line": 16}, {"id": "n2", "kind": "process", "label": "self.repo = repo\nself.payments = PaymentGateway()\nself.stock = stock or StockManager()", "line": 17, "end_line": 19}, {"id": "n3", "kind": "process", "label": "self.notifier = notifier or ReceiptNotifier()", "line": 20, "end_line": 20}, {"id": "n4", "kind": "end", "label": "END", "line": 20, "end_line": 20}], "edges": [{"from": "n1", "to": "n2", "kind": "normal", "label": ""}, {"from": "n2", "to": "n3", "kind": "normal", "label": ""}, {"from": "n3", "to": "n4", "kind": "normal", "label": ""}], "findings": []}, {"name": "OrderService.place_order", "line": 22, "end_line": 29, "complexity": 1, "max_depth": 0, "nodes": [{"id": "n1", "kind": "start", "label": "START: OrderService.place_order", "line": 22, "end_line": 22}, {"id": "n2", "kind": "process", "label": "items = [OrderItem(**i) for i in raw_items]\norder = Order(customer_id=customer_id, items=items)\norder.total = calculate_total(items)", "line": 24, "end_line": 26}, {"id": "n3", "kind": "process", "label": "self.payments.charge(customer_id, order.total)\nself.repo.save(order)", "line": 27, "end_line": 28}, {"id": "n4", "kind": "return", "label": "return order", "line": 29, "end_line": 29}, {"id": "n5", "kind": "end", "label": "END", "line": 29, "end_line": 29}], "edges": [{"from": "n1", "to": "n2", "kind": "normal", "label": ""}, {"from": "n2", "to": "n3", "kind": "normal", "label": ""}, {"from": "n3", "to": "n4", "kind": "normal", "label": ""}], "findings": []}, {"name": "OrderService.get_order", "line": 64, "end_line": 66, "complexity": 1, "max_depth": 0, "nodes": [{"id": "n1", "kind": "start", "label": "START: OrderService.get_order", "line": 64, "end_line": 64}, {"id": "n2", "kind": "return", "label": "return self.repo.find(order_id)", "line": 66, "end_line": 66}, {"id": "n3", "kind": "end", "label": "END", "line": 66, "end_line": 66}], "edges": [{"from": "n1", "to": "n2", "kind": "normal", "label": ""}], "findings": []}]};
-    const REVIEWS_DATA = [{"code": "SHOP-01", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 53, "verdict": "bug", "title": "Payment TimeoutError is swallowed before persisting order", "explanation": "Catching TimeoutError with pass lets repo.save(order) run even when payment failed or timed out, creating an unpaid confirmed order.", "suggestion": "Abort checkout and release reserved stock if payments.charge raises TimeoutError.", "before": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError:\n    pass", "after": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError as exc:\n    raise RuntimeError(\"Payment timed out; order not saved\") from exc"}, {"code": "SHOP-02", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 59, "verdict": "risk", "title": "Silent exception swallow when sending receipt email", "explanation": "Receipt delivery failures are ignored via except Exception: pass without logging or queuing a retry.", "suggestion": "Log a warning with order context so failed notifications can be retried.", "before": "", "after": ""}, {"code": "SHOP-03", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 34, "verdict": "ok", "title": "Intentional None return for empty cart", "explanation": "Return type is explicitly Order | None; returning None early when raw_items is empty avoids charging or persisting an empty order.", "suggestion": "No fix needed; static INCONSISTENT_RETURN flag is expected.", "before": "", "after": ""}];
+    const FLOW_DATA = {"file": "examples/sample-shop/src/shop/services/orders.py", "lang": "en", "source_lines": ["\"\"\"Order workflow: price, reserve stock, charge, persist, notify.\"\"\"", "", "from __future__ import annotations", "", "from shop.db.repository import OrderRepository", "from shop.domain.models import Order, OrderItem", "from shop.domain.pricing import calculate_total", "from shop.inventory.stock import StockManager", "from shop.notifications.mailer import ReceiptNotifier", "from shop.services.payments import PaymentGateway", "", "", "class OrderService:", "    \"\"\"Coordinates pricing, stock reservation, payment and persistence for an order.\"\"\"", "", "    def __init__(self, repo: OrderRepository, stock: StockManager | None = None, notifier: ReceiptNotifier | None = None):", "        self.repo = repo", "        self.payments = PaymentGateway()", "        self.stock = stock or StockManager()", "        self.notifier = notifier or ReceiptNotifier()", "", "    def place_order(self, customer_id: str, raw_items: list) -\u003e Order:", "        \"\"\"Validate items, compute the total, take payment and store the order.\"\"\"", "        items = [OrderItem(**i) for i in raw_items]", "        order = Order(customer_id=customer_id, items=items)", "        order.total = calculate_total(items)", "        self.payments.charge(customer_id, order.total)", "        self.repo.save(order)", "        return order", "", "    def process_checkout(self, customer_id: str, raw_items: list,", "                         coupon_code: str | None = None, express: bool = False) -\u003e Order | None:", "        \"\"\"Full checkout flow with stock check, discount, payment and receipt.\"\"\"", "        if not raw_items:", "            return None", "", "        items = [OrderItem(**i) for i in raw_items]", "        for item in items:", "            if item.quantity \u003c= 0:", "                continue", "            if not self.stock.reserve_item(item.sku, item.quantity):", "                return None", "", "        total = calculate_total(items)", "        if coupon_code:", "            discount = self.stock.discount_for(coupon_code)", "            total = max(0.0, total * (1.0 - discount / 100.0))", "        elif express:", "            total += 15.0", "", "        order = Order(customer_id=customer_id, items=items, total=round(total, 2))", "        try:", "            self.payments.charge(customer_id, order.total)", "        except TimeoutError:", "            pass  # BUG: order is still saved below even if payment timed out!", "", "        self.repo.save(order)", "        try:", "            self.notifier.send_receipt(customer_id, order.total)", "        except Exception:", "            pass", "        return order", "", "    def get_order(self, order_id: str) -\u003e Order:", "        \"\"\"Load an order by id.\"\"\"", "        return self.repo.find(order_id)"], "functions": [{"name": "OrderService.process_checkout", "line": 31, "end_line": 62, "complexity": 9, "max_depth": 2, "nodes": [{"id": "n1", "kind": "start", "label": "START: OrderService.process_checkout", "line": 31, "end_line": 31}, {"id": "n2", "kind": "decision", "label": "if not raw_items?", "line": 34, "end_line": 34}, {"id": "n3", "kind": "return", "label": "return None", "line": 35, "end_line": 35}, {"id": "n4", "kind": "process", "label": "items = [OrderItem(**i) for i in raw_items]", "line": 37, "end_line": 37}, {"id": "n5", "kind": "loop", "label": "for item in items", "line": 38, "end_line": 38}, {"id": "n6", "kind": "decision", "label": "if item.quantity \u003c= 0?", "line": 39, "end_line": 39}, {"id": "n7", "kind": "process", "label": "continue", "line": 40, "end_line": 40}, {"id": "n8", "kind": "decision", "label": "if not self.stock.reserve_item(item.sku, item.quantity)?", "line": 41, "end_line": 41}, {"id": "n9", "kind": "return", "label": "return None", "line": 42, "end_line": 42}, {"id": "n10", "kind": "process", "label": "total = calculate_total(items)", "line": 44, "end_line": 44}, {"id": "n11", "kind": "decision", "label": "if coupon_code?", "line": 45, "end_line": 45}, {"id": "n12", "kind": "process", "label": "discount = self.stock.discount_for(coupon_code)\ntotal = max(0.0, total * (1.0 - discount / 100.0))", "line": 46, "end_line": 47}, {"id": "n13", "kind": "decision", "label": "if express?", "line": 48, "end_line": 48}, {"id": "n14", "kind": "process", "label": "total += 15.0", "line": 49, "end_line": 49}, {"id": "n15", "kind": "process", "label": "order = Order(customer_id=customer_id, items=items,…", "line": 51, "end_line": 51}, {"id": "n16", "kind": "try", "label": "try:", "line": 52, "end_line": 52}, {"id": "n17", "kind": "process", "label": "self.payments.charge(customer_id, order.total)", "line": 53, "end_line": 53}, {"id": "n18", "kind": "except", "label": "except TimeoutError:", "line": 54, "end_line": 54}, {"id": "n19", "kind": "process", "label": "pass", "line": 55, "end_line": 55}, {"id": "n20", "kind": "process", "label": "self.repo.save(order)", "line": 57, "end_line": 57}, {"id": "n21", "kind": "try", "label": "try:", "line": 58, "end_line": 58}, {"id": "n22", "kind": "process", "label": "self.notifier.send_receipt(customer_id, order.total)", "line": 59, "end_line": 59}, {"id": "n23", "kind": "except", "label": "except Exception:", "line": 60, "end_line": 60}, {"id": "n24", "kind": "process", "label": "pass", "line": 61, "end_line": 61}, {"id": "n25", "kind": "return", "label": "return order", "line": 62, "end_line": 62}, {"id": "n26", "kind": "end", "label": "END", "line": 62, "end_line": 62}], "edges": [{"from": "n1", "to": "n2", "kind": "normal", "label": ""}, {"from": "n2", "to": "n3", "kind": "true", "label": "True"}, {"from": "n2", "to": "n4", "kind": "false", "label": "False"}, {"from": "n4", "to": "n5", "kind": "normal", "label": ""}, {"from": "n5", "to": "n6", "kind": "true", "label": "True"}, {"from": "n6", "to": "n7", "kind": "true", "label": "True"}, {"from": "n7", "to": "n5", "kind": "loop_back", "label": "continue"}, {"from": "n6", "to": "n8", "kind": "false", "label": "False"}, {"from": "n8", "to": "n9", "kind": "true", "label": "True"}, {"from": "n8", "to": "n5", "kind": "loop_back", "label": "next"}, {"from": "n5", "to": "n10", "kind": "false", "label": "False"}, {"from": "n10", "to": "n11", "kind": "normal", "label": ""}, {"from": "n11", "to": "n12", "kind": "true", "label": "True"}, {"from": "n11", "to": "n13", "kind": "false", "label": "False"}, {"from": "n13", "to": "n14", "kind": "true", "label": "True"}, {"from": "n12", "to": "n15", "kind": "normal", "label": ""}, {"from": "n14", "to": "n15", "kind": "normal", "label": ""}, {"from": "n13", "to": "n15", "kind": "false", "label": "False"}, {"from": "n15", "to": "n16", "kind": "normal", "label": ""}, {"from": "n16", "to": "n17", "kind": "normal", "label": ""}, {"from": "n16", "to": "n18", "kind": "except", "label": "except"}, {"from": "n18", "to": "n19", "kind": "normal", "label": ""}, {"from": "n17", "to": "n20", "kind": "normal", "label": ""}, {"from": "n19", "to": "n20", "kind": "normal", "label": ""}, {"from": "n20", "to": "n21", "kind": "normal", "label": ""}, {"from": "n21", "to": "n22", "kind": "normal", "label": ""}, {"from": "n21", "to": "n23", "kind": "except", "label": "except"}, {"from": "n23", "to": "n24", "kind": "normal", "label": ""}, {"from": "n22", "to": "n25", "kind": "normal", "label": ""}, {"from": "n24", "to": "n25", "kind": "normal", "label": ""}], "findings": [{"severity": "warn", "code": "SWALLOWED_EXCEPTION", "line": 54, "message": "Swallowed exception: except block does nothing.", "node_id": "n18"}, {"severity": "warn", "code": "SWALLOWED_EXCEPTION", "line": 60, "message": "Swallowed exception: except block does nothing.", "node_id": "n23"}]}, {"name": "OrderService.__init__", "line": 16, "end_line": 20, "complexity": 1, "max_depth": 0, "nodes": [{"id": "n1", "kind": "start", "label": "START: OrderService.__init__", "line": 16, "end_line": 16}, {"id": "n2", "kind": "process", "label": "self.repo = repo\nself.payments = PaymentGateway()\nself.stock = stock or StockManager()", "line": 17, "end_line": 19}, {"id": "n3", "kind": "process", "label": "self.notifier = notifier or ReceiptNotifier()", "line": 20, "end_line": 20}, {"id": "n4", "kind": "end", "label": "END", "line": 20, "end_line": 20}], "edges": [{"from": "n1", "to": "n2", "kind": "normal", "label": ""}, {"from": "n2", "to": "n3", "kind": "normal", "label": ""}, {"from": "n3", "to": "n4", "kind": "normal", "label": ""}], "findings": []}, {"name": "OrderService.place_order", "line": 22, "end_line": 29, "complexity": 1, "max_depth": 0, "nodes": [{"id": "n1", "kind": "start", "label": "START: OrderService.place_order", "line": 22, "end_line": 22}, {"id": "n2", "kind": "process", "label": "items = [OrderItem(**i) for i in raw_items]\norder = Order(customer_id=customer_id, items=items)\norder.total = calculate_total(items)", "line": 24, "end_line": 26}, {"id": "n3", "kind": "process", "label": "self.payments.charge(customer_id, order.total)\nself.repo.save(order)", "line": 27, "end_line": 28}, {"id": "n4", "kind": "return", "label": "return order", "line": 29, "end_line": 29}, {"id": "n5", "kind": "end", "label": "END", "line": 29, "end_line": 29}], "edges": [{"from": "n1", "to": "n2", "kind": "normal", "label": ""}, {"from": "n2", "to": "n3", "kind": "normal", "label": ""}, {"from": "n3", "to": "n4", "kind": "normal", "label": ""}], "findings": []}, {"name": "OrderService.get_order", "line": 64, "end_line": 66, "complexity": 1, "max_depth": 0, "nodes": [{"id": "n1", "kind": "start", "label": "START: OrderService.get_order", "line": 64, "end_line": 64}, {"id": "n2", "kind": "return", "label": "return self.repo.find(order_id)", "line": 66, "end_line": 66}, {"id": "n3", "kind": "end", "label": "END", "line": 66, "end_line": 66}], "edges": [{"from": "n1", "to": "n2", "kind": "normal", "label": ""}], "findings": []}]};
+    const REVIEWS_DATA = [{"code": "SHOP-01", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 53, "flag": "", "occurrence": null, "verdict": "bug", "title": "Payment TimeoutError is swallowed before persisting order", "explanation": "Catching TimeoutError with pass lets repo.save(order) run even when payment failed or timed out, creating an unpaid confirmed order.", "suggestion": "Abort checkout and release reserved stock if payments.charge raises TimeoutError.", "before": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError:\n    pass", "after": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError as exc:\n    raise RuntimeError(\"Payment timed out; order not saved\") from exc"}, {"code": "SHOP-02", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 59, "flag": "", "occurrence": null, "verdict": "risk", "title": "Silent exception swallow when sending receipt email", "explanation": "Receipt delivery failures are ignored via except Exception: pass without logging or queuing a retry.", "suggestion": "Log a warning with order context so failed notifications can be retried.", "before": "", "after": ""}, {"code": "SHOP-03", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 34, "flag": "", "occurrence": null, "verdict": "ok", "title": "Intentional None return for empty cart", "explanation": "Return type is explicitly Order | None; returning None early when raw_items is empty avoids charging or persisting an empty order.", "suggestion": "No fix needed; static INCONSISTENT_RETURN flag is expected.", "before": "", "after": ""}];
     const I18N = {
       en: {
         cc: "Complexity", depth: "Max Depth", risks: "Flags",
+        scope: "Top {shown} of {total} functions · {flagged} flagged", scope_file: " · full list: {file}",
         findings_h: "Static Risk & Bug Flags", no_findings: "✓ No static risk flags detected in this function.",
         copy_bug: "🐞 Copy AI Bug-Hunt Prompt", copied: "✓ Copied!", export_svg: "⬇ SVG",
         open_mindmap_t: "Show in Mind Map", open_arch_t: "Show in Architecture Map",
+        code_pane: "◧ Code Panel", toggle_code_hide_t: "Hide code panel (P)", toggle_code_show_t: "Show code panel (P)",
+        splitter_t: "Drag to resize · Double-click to reset", risks_pill_t: "Show findings & source code",
         v_bug: "AI: Bug", v_risk: "AI: Risk", v_ok: "AI: Intentional", v_info: "AI: Note", fix_prefix: "Suggestion: ",
       },
       tr: {
         cc: "Karmaşıklık", depth: "Maks. Derinlik", risks: "Uyarı",
+        scope: "İlk {shown} / {total} fonksiyon · {flagged} bayraklı", scope_file: " · tam liste: {file}",
         findings_h: "Statik Risk & Hata Bayrakları", no_findings: "✓ Bu fonksiyonda statik risk bayrağı bulunamadı.",
         copy_bug: "🐞 AI Hata Analizi Kopyala", copied: "✓ Kopyalandı!", export_svg: "⬇ SVG",
         open_mindmap_t: "Zihin Haritasında Göster", open_arch_t: "Mimari Haritada Göster",
+        code_pane: "◧ Kod Paneli", toggle_code_hide_t: "Kod panelini gizle (P)", toggle_code_show_t: "Kod panelini göster (P)",
+        splitter_t: "Boyutlandırmak için sürükleyin · Sıfırlamak için çift tıklayın", risks_pill_t: "Bulguları ve kaynak kodu göster",
         v_bug: "AI: Hata", v_risk: "AI: Risk", v_ok: "AI: Bilinçli", v_info: "AI: Not", fix_prefix: "Öneri: ",
       }
     };
@@ -362,11 +433,29 @@
       if (L[el.dataset.i18nTitle]) el.title = L[el.dataset.i18nTitle];
     });
 
+    // "Top N of M": the selector lists only the riskiest functions; say so (textContent only, never innerHTML).
+    (function () {
+      const total = Number(FLOW_DATA.total_functions) || 0;
+      const shown = (FLOW_DATA.functions || []).length;
+      if (!FLOW_DATA.multi_file || total <= shown) return;
+      const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k]));
+      let text = fill(L.scope || I18N.en.scope, { shown, total, flagged: Number(FLOW_DATA.flagged_functions) || 0 });
+      if (FLOW_DATA.findings_file) text += fill(L.scope_file || I18N.en.scope_file, { file: String(FLOW_DATA.findings_file) });
+      const pill = document.getElementById("metricScope");
+      pill.textContent = text;
+      pill.style.display = "";
+    })();
+
     const fnSelect = document.getElementById("fnSelect");
+    const workspace = document.getElementById("workspace");
     const flowPane = document.getElementById("flowPane");
+    const paneSplitter = document.getElementById("paneSplitter");
+    const codePane = document.getElementById("codePane");
     const viewport = document.getElementById("flowViewport");
     const findingsList = document.getElementById("findingsList");
     const codeContainer = document.getElementById("codeContainer");
+    const btnToggleCode = document.getElementById("btnToggleCode");
+    const pillRisks = document.getElementById("pillRisks");
     const btnCopyBugPrompt = document.getElementById("btnCopyBugPrompt");
     const btnFlowOpenMindmap = document.getElementById("btnFlowOpenMindmap");
     const btnFlowOpenArch = document.getElementById("btnFlowOpenArch");
@@ -386,8 +475,71 @@
     }
 
     let zoom = 1, panX = 40, panY = 56, isDragging = false, startX = 0, startY = 0;
+    let codeHidden = false, codePanePct = 44, isResizingSplit = false, splitPrevFlowW = 0;
     let activeFn = (FLOW_DATA.functions && FLOW_DATA.functions[0]) || null;
     let nodePositions = {};
+
+    function loadPref(k) {
+      try { return localStorage.getItem(k); } catch (_) { return null; }
+    }
+    function savePref(k, v) {
+      try { localStorage.setItem(k, String(v)); } catch (_) {}
+    }
+
+    function setCodePaneWidth(pct, persist = false) {
+      const clamped = Math.round(Math.max(25, Math.min(65, Number(pct) || 44)) * 10) / 10;
+      codePanePct = clamped;
+      workspace.style.setProperty("--code-pane-width", clamped + "%");
+      paneSplitter.setAttribute("aria-valuenow", String(Math.round(clamped)));
+      if (persist) savePref("mindmap_flow_code_width", clamped);
+    }
+
+    function refitFlow() {
+      const boxes = Object.values(nodePositions);
+      const paneW = flowPane.clientWidth;
+      const paneH = flowPane.clientHeight;
+      if (!boxes.length || !paneW || !paneH) {
+        centerFlow();
+        return;
+      }
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      boxes.forEach(p => {
+        if (p.x < minX) minX = p.x;
+        if (p.x + p.w > maxX) maxX = p.x + p.w;
+        if (p.y < minY) minY = p.y;
+        if (p.y + p.h > maxY) maxY = p.y + p.h;
+      });
+      const graphW = Math.max(1, maxX - minX);
+      const graphH = Math.max(1, maxY - minY);
+      const availW = Math.max(120, paneW - 72);
+      const availH = Math.max(120, paneH - 96);
+      if (graphW <= availW && graphH <= availH) {
+        zoom = 1;
+        panX = Math.round((paneW - graphW) / 2 - minX);
+        panY = Math.max(52, Math.round(56 - minY));
+      } else {
+        zoom = Math.max(0.3, Math.min(1, availW / graphW, availH / graphH));
+        panX = Math.round((paneW - graphW * zoom) / 2 - minX * zoom);
+        panY = Math.max(52, Math.round((paneH - graphH * zoom) / 2 - minY * zoom));
+      }
+      updateTransform();
+    }
+
+    function setCodePaneHidden(hidden, opts = {}) {
+      codeHidden = Boolean(hidden);
+      workspace.classList.toggle("code-hidden", codeHidden);
+      btnToggleCode.classList.toggle("is-active", !codeHidden);
+      btnToggleCode.setAttribute("aria-pressed", String(!codeHidden));
+      btnToggleCode.title = codeHidden
+        ? (L.toggle_code_show_t || I18N.en.toggle_code_show_t)
+        : (L.toggle_code_hide_t || I18N.en.toggle_code_hide_t);
+      if (opts.persist !== false) savePref("mindmap_flow_code_hidden", codeHidden ? "1" : "0");
+      if (opts.refit !== false) requestAnimationFrame(() => refitFlow());
+    }
+
+    function toggleCodePane() {
+      setCodePaneHidden(!codeHidden, { refit: true, persist: true });
+    }
 
     function updateTransform() {
       viewport.setAttribute("transform", `translate(${panX}, ${panY}) scale(${zoom})`);
@@ -416,11 +568,23 @@
       clone.setAttribute("height", String(vh));
       const vg = clone.querySelector("#flowViewport");
       if (vg) vg.removeAttribute("transform");
+      const svgStyle = document.createElementNS("http://www.w3.org/2000/svg", "style");
+      svgStyle.textContent = [
+        ".cfg-label { font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace; font-size: 11px; fill: var(--text); }",
+        ".cfg-edge { fill: none; stroke: #475569; stroke-width: 1.6px; }",
+        ".cfg-edge.true { stroke: var(--green); }",
+        ".cfg-edge.false { stroke: var(--amber); }",
+        ".cfg-edge.loop_back { stroke: var(--accent); stroke-dasharray: 5 3; }",
+        ".cfg-edge.except { stroke: var(--red); stroke-dasharray: 4 3; }",
+        ".cfg-edge-lbl { font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace; font-size: 10px; fill: var(--muted); }",
+        ".cfg-node.selected .cfg-shape { stroke: var(--accent); stroke-width: 2.5px; }",
+      ].join("\n");
+      clone.insertBefore(svgStyle, clone.firstChild);
       const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
       rect.setAttribute("x", String(vx)); rect.setAttribute("y", String(vy));
       rect.setAttribute("width", String(vw)); rect.setAttribute("height", String(vh));
       rect.setAttribute("fill", bg);
-      clone.insertBefore(rect, clone.firstChild);
+      clone.insertBefore(rect, svgStyle.nextSibling);
       let xml = new XMLSerializer().serializeToString(clone);
       ["--bg","--surface","--surface-2","--border","--text","--muted","--accent","--green","--amber","--red","--purple"].forEach(v => {
         const val = cs.getPropertyValue(v).trim();
@@ -433,19 +597,87 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
 
+    btnToggleCode.addEventListener("click", () => toggleCodePane());
+
+    paneSplitter.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      isResizingSplit = true;
+      splitPrevFlowW = flowPane.clientWidth;
+      paneSplitter.classList.add("dragging");
+      document.body.classList.add("resizing-split");
+    });
+    paneSplitter.addEventListener("dblclick", () => {
+      setCodePaneWidth(44, true);
+      requestAnimationFrame(() => refitFlow());
+    });
+    paneSplitter.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setCodePaneWidth(codePanePct + 3, true);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setCodePaneWidth(codePanePct - 3, true);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        setCodePaneWidth(25, true);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        setCodePaneWidth(65, true);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        setCodePaneWidth(44, true);
+        requestAnimationFrame(() => refitFlow());
+      }
+    });
+
+    pillRisks.addEventListener("click", () => {
+      if (codeHidden) {
+        setCodePaneHidden(false, { refit: true, persist: true });
+      }
+      requestAnimationFrame(() => {
+        const strip = codePane.querySelector(".findings-strip");
+        if (strip) strip.scrollTop = 0;
+        if (activeFn && activeFn.findings && activeFn.findings.length) {
+          const first = activeFn.findings[0];
+          if (first.node_id) selectNode(first.node_id);
+          highlightCodeLines(first.line, first.line);
+        }
+      });
+    });
+
     flowPane.addEventListener("mousedown", (e) => {
-      if (e.target.closest(".cfg-node")) return;
+      if (e.target.closest(".cfg-node, .metric-pill-btn")) return;
       isDragging = true;
       startX = e.clientX - panX;
       startY = e.clientY - panY;
     });
     window.addEventListener("mousemove", (e) => {
+      if (isResizingSplit) {
+        const wsRect = workspace.getBoundingClientRect();
+        const pct = ((wsRect.right - e.clientX) / Math.max(1, wsRect.width)) * 100;
+        setCodePaneWidth(pct, false);
+        const curW = flowPane.clientWidth;
+        if (curW && splitPrevFlowW) {
+          panX += (curW - splitPrevFlowW) / 2;
+          splitPrevFlowW = curW;
+          updateTransform();
+        }
+        return;
+      }
       if (!isDragging) return;
       panX = e.clientX - startX;
       panY = e.clientY - startY;
       updateTransform();
     });
-    window.addEventListener("mouseup", () => { isDragging = false; });
+    window.addEventListener("mouseup", () => {
+      if (isResizingSplit) {
+        isResizingSplit = false;
+        paneSplitter.classList.remove("dragging");
+        document.body.classList.remove("resizing-split");
+        savePref("mindmap_flow_code_width", codePanePct);
+      }
+      isDragging = false;
+    });
     flowPane.addEventListener("wheel", (e) => {
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.1 : 0.9;
@@ -674,6 +906,15 @@
           e.stopPropagation();
           selectNode(n.id);
         });
+        g.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          if (codeHidden) {
+            setCodePaneHidden(false, { refit: true, persist: true });
+            requestAnimationFrame(() => selectNode(n.id));
+          } else {
+            selectNode(n.id);
+          }
+        });
         viewport.appendChild(g);
       });
     }
@@ -707,11 +948,22 @@
 
     function renderFindings(fn) {
       findingsList.textContent = "";
-      const fnFile = (fn.file || FLOW_DATA.file || "").toLowerCase();
+      const normPath = p => String(p || "").replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+      const fnFile = normPath(fn.file || FLOW_DATA.file || "");
       const fnName = (fn.name || "").toLowerCase();
+      const fnStart = Number(fn.line) || 0;
+      const fnEnd = Number(fn.end_line) || fnStart;
       const reviews = Array.isArray(REVIEWS_DATA) ? REVIEWS_DATA.filter(r => {
-        const t = (r.target || "").toLowerCase(), f = (r.file || "").toLowerCase();
-        return (t && (fnName.includes(t) || t.includes(fnName))) || (f && fnFile.includes(f));
+        const rf = normPath(r.file);
+        if (rf && fnFile && !(fnFile === rf || fnFile.endsWith("/" + rf) || rf.endsWith("/" + fnFile))) {
+          return false;
+        }
+        const t = (r.target || "").toLowerCase();
+        const hasLine = typeof r.line === "number" && Number.isFinite(r.line);
+        if (hasLine && fnStart && r.line >= fnStart && r.line <= fnEnd) return true;
+        if (t && (t === fnName || fnName.endsWith("." + t) || t.endsWith("." + fnName))) return true;
+        if (t && !hasLine && fnName.startsWith(t + ".")) return true;
+        return !t && !hasLine && Boolean(rf && fnFile);
       }) : [];
 
       reviews.forEach(r => {
@@ -761,6 +1013,7 @@
       document.getElementById("metricCC").textContent = String(fn.complexity);
       document.getElementById("metricDepth").textContent = String(fn.max_depth);
       document.getElementById("metricRisks").textContent = String(fn.findings.length);
+      pillRisks.classList.toggle("has-risks", Boolean(fn.findings && fn.findings.length));
       renderFlow(fn);
       renderFindings(fn);
       renderCode(fn);
@@ -816,11 +1069,21 @@
       if (!msg || typeof msg !== "object") return;
       if (msg.type === "studio:theme") {
         document.documentElement.classList.toggle("light", msg.theme === "light");
-      } else if (msg.type === "studio:open-flow" && msg.query && FLOW_DATA.functions) {
-        const q = String(msg.query).toLowerCase();
-        const idx = FLOW_DATA.functions.findIndex(f =>
-          (f.file && f.file.toLowerCase().includes(q)) || f.name.toLowerCase().includes(q)
-        );
+      } else if (msg.type === "studio:toggle-code-pane") {
+        toggleCodePane();
+      } else if (msg.type === "studio:open-flow" && FLOW_DATA.functions && (msg.query || msg.symbol_id || msg.file)) {
+        const sid = String(msg.symbol_id || "").toLowerCase();
+        const fpath = String(msg.file || "").toLowerCase();
+        const q = String(msg.query || "").toLowerCase();
+        let idx = sid ? FLOW_DATA.functions.findIndex(f => `${(f.file || "").toLowerCase()}::${f.name.toLowerCase()}` === sid) : -1;
+        if (idx < 0 && fpath) {
+          idx = FLOW_DATA.functions.findIndex(f => f.file && f.file.toLowerCase() === fpath);
+        }
+        if (idx < 0 && q) {
+          idx = FLOW_DATA.functions.findIndex(f =>
+            (f.file && f.file.toLowerCase().includes(q)) || f.name.toLowerCase().includes(q)
+          );
+        }
         if (idx >= 0) {
           fnSelect.value = String(idx);
           selectFunction(FLOW_DATA.functions[idx]);
@@ -828,7 +1091,31 @@
       }
     });
 
-    if (activeFn) selectFunction(activeFn);
+    window.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT" || e.target.isContentEditable)) return;
+      if (e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        toggleCodePane();
+        return;
+      }
+      if (window.parent !== window && (e.key === "1" || e.key === "2" || e.key === "3")) {
+        window.parent.postMessage({ type: "studio:switch-view", key: e.key }, "*");
+      }
+    });
+
+    const savedW = parseFloat(loadPref("mindmap_flow_code_width"));
+    if (!Number.isNaN(savedW) && savedW >= 25 && savedW <= 65) {
+      setCodePaneWidth(savedW, false);
+    }
+    const savedHidden = loadPref("mindmap_flow_code_hidden") === "1";
+    if (savedHidden) {
+      setCodePaneHidden(true, { refit: false, persist: false });
+    }
+    if (activeFn) {
+      selectFunction(activeFn);
+      if (savedHidden) refitFlow();
+    }
   </script>
 </body>
 </html>
