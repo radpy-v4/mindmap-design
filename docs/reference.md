@@ -35,6 +35,7 @@ All paths must be relative and stay inside the project.
 - `mindmap install-skill [dir] [--agent agents|antigravity|claude|cursor] [--global]`: install the bundled `mindmap-design` AI agent skill (`SKILL.md` + `references/*.md`) into a workspace or global skills folder.
 - `mindmap build ... [--hotspots N]`: also writes `static_findings.md` and `static_findings.json` (Python projects) - every static flag as a compact, unverified-candidate table/index, bug-risk flags first ordered by descending cyclomatic complexity (`UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `SWALLOWED_EXCEPTION`, `INCONSISTENT_RETURN`), then at most 100 maintainability signals (`DEEP_NESTING`, `HIGH_COMPLEXITY`). With `--reviews`, rows in a function the AI already reviewed show that review's code.
 - `mindmap flow <file.py> --json [--include-source]`: emits compact AST control-flow & static findings JSON (`source_lines` is omitted by default; pass `--include-source` to include it).
+- `mindmap diff-arch <before> <after> [--json] [--lang en|tr] [--fail-on-regression]`: compares two `mindmap-out` directories or `code_graph.json` snapshots for file/module edge deltas, Tarjan SCC import cycles, and static finding / high-CC deltas (exits `1` when `--fail-on-regression` is set and cycles or risk/CC counts increase). `mindmap build` also reports detected Tarjan SCC file and module cycles in stdout, `docs/README.md`, and `static_findings.md`.
 
 ## MCP server
 

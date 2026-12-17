@@ -3,7 +3,7 @@ name: mindmap-design
 description: Turn any code base or Markdown notes into an offline 3-tab HTML studio (NotebookLM-style mind map, Archify-style layered architecture map, Visustin-style control-flow flowchart), module-first Markdown docs, instant code-graph queries (callers/deps/file), and AI code-review verdicts embedded into HTML. Use when the user asks to map a codebase, visualize architecture or execution flows, find bugs or inspect complex functions, analyze impact before editing, or turn notes/documents into a mind map.
 license: MIT
 metadata:
-  version: "2.3.3"
+  version: "2.3.4"
 ---
 
 # MindMap Design
@@ -60,7 +60,10 @@ mindmap query file <file>      -g mindmap-out/code_graph.json
 # 3. Visustin-style control-flow analysis
 mindmap flow <file.py> [Class.method] [--json] [-o flow.html] [--lang tr] [--reviews reviews.json]
 
-# 4. Curated outputs
+# 4. Architectural health diff (SCC cycles, edges, bug-risk & complexity deltas)
+mindmap diff-arch <before_out_or_graph> <after_out_or_graph> [--json] [--lang tr] [--fail-on-regression]
+
+# 5. Curated outputs
 mindmap render <outline.md> -o mindmap.html [--title "..."] [--lang tr] [--reviews reviews.json]
 mindmap archmap <spec.json> -o architecture.html [--title "..."] [--reviews reviews.json]
 mindmap merge <outline.md> <spec.json> [--flow <file.py>] -o studio.html [--lang tr] [--reviews reviews.json]

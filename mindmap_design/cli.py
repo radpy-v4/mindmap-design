@@ -13,7 +13,16 @@ from .autospec import build_arch_spec
 from .config import CONFIG_NAMES, ConfigError, load_config
 from .docs import write_docs, write_review_report, write_static_findings, write_static_findings_json
 from .flow import analyze_project, analyze_python_file
-from .modules import build_modules, flat_mega_warnings, module_of_file, resolve_scope, unmatched_patterns
+from .modules import (
+    build_modules,
+    detect_cycles,
+    diff_arch_snapshots,
+    flat_mega_warnings,
+    format_diff_arch,
+    module_of_file,
+    resolve_scope,
+    unmatched_patterns,
+)
 from .outline import build_outline
 from .query import QUERY_KINDS, format_query_result, load_graph_data, run_query
 from .render import (
@@ -25,7 +34,7 @@ from .render import (
 )
 from .scanner import CodeGraph
 
-COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow", "report", "install-skill"}
+COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow", "report", "diff-arch", "install-skill"}
 
 SKILL_FILES = (
     "SKILL.md",
@@ -120,28 +129,34 @@ def cmd_build(args: argparse.Namespace) -> int:
     print(f"Architecture map    -> {archmap}")
     max_hotspots = args.hotspots or cfg.max_hotspots
     flow_data, static_findings = analyze_project(root, flow_files, max_functions=max_hotspots, lang=cfg.lang)
-    if flow_data["total_functions"]:
+    cycles = detect_cycles(graph, render_modules, active_files=set(flow_files), include_tests=cfg.include_tests)
+    has_cycles = bool(cycles["file_cycles"] or cycles["module_cycles"])
+    if has_cycles:
+        print(f"Import cycles       -> {len(cycles['file_cycles'])} file cycle(s), {len(cycles['module_cycles'])} module cycle(s)")
+    if flow_data["total_functions"] or has_cycles:
         findings_path = write_static_findings(
             static_findings, render_out_dir / "static_findings.md", title=render_title, lang=cfg.lang, reviews=reviews,
             total_functions=flow_data["total_functions"], flagged_functions=flow_data["flagged_functions"],
-            shown=len(flow_data["functions"]))
-        write_static_findings_json(
-            static_findings,
-            render_out_dir / "static_findings.json",
-            root_name=root.name,
-            lang=cfg.lang,
-            file_stamps={
-                rel: [graph.files[rel]["mtime_ns"], graph.files[rel]["size"]]
-                for rel in flow_files
-                if rel.lower().endswith((".py", ".pyw")) and rel in graph.files
-            },
-            module_by_file=module_of_file(render_modules),
-            role_by_file={rel: info.get("role", "code") for rel, info in graph.files.items() if rel in flow_files},
-            total_functions=flow_data["total_functions"],
-            flagged_functions=flow_data["flagged_functions"],
-            shown=len(flow_data["functions"]),
-            include_tests=cfg.include_tests,
-        )
+            shown=len(flow_data["functions"]), cycles=cycles)
+        if flow_data["total_functions"]:
+            write_static_findings_json(
+                static_findings,
+                render_out_dir / "static_findings.json",
+                root_name=root.name,
+                lang=cfg.lang,
+                file_stamps={
+                    rel: [graph.files[rel]["mtime_ns"], graph.files[rel]["size"]]
+                    for rel in flow_files
+                    if rel.lower().endswith((".py", ".pyw")) and rel in graph.files
+                },
+                module_by_file=module_of_file(render_modules),
+                role_by_file={rel: info.get("role", "code") for rel, info in graph.files.items() if rel in flow_files},
+                total_functions=flow_data["total_functions"],
+                flagged_functions=flow_data["flagged_functions"],
+                shown=len(flow_data["functions"]),
+                include_tests=cfg.include_tests,
+                cycles=cycles,
+            )
         flow_data["findings_file"] = findings_path.name
         print(f"Static findings     -> {findings_path} ({len(static_findings)} unverified flag(s) in "
               f"{flow_data['flagged_functions']} function(s))")
@@ -258,6 +273,17 @@ def cmd_report(args: argparse.Namespace) -> int:
     reviews = load_reviews(args.reviews)
     out = write_review_report(reviews, args.output, title=args.title, lang=args.lang)
     print(f"Audit report -> {out.resolve()}")
+    return 0
+
+
+def cmd_diff_arch(args: argparse.Namespace) -> int:
+    diff = diff_arch_snapshots(args.before, args.after)
+    if args.json:
+        print(json.dumps(diff, indent=2, ensure_ascii=False))
+    else:
+        print(format_diff_arch(diff, lang=args.lang))
+    if args.fail_on_regression and diff["has_regression"]:
+        return 1
     return 0
 
 
@@ -391,6 +417,14 @@ def make_parser() -> argparse.ArgumentParser:
     rp.add_argument("-t", "--title", help="report title")
     rp.add_argument("--lang", default="en")
     rp.set_defaults(func=cmd_report)
+
+    da = sub.add_parser("diff-arch", help="compare architectural health metrics and SCC cycles between two snapshots")
+    da.add_argument("before", help="baseline output dir or code_graph.json")
+    da.add_argument("after", help="target output dir or code_graph.json")
+    da.add_argument("--json", action="store_true", help="print diff as JSON")
+    da.add_argument("--lang", default="en", choices=["en", "tr"], help="output language (en or tr)")
+    da.add_argument("--fail-on-regression", action="store_true", help="exit 1 if cycles or bug-risk/high-CC counts increased")
+    da.set_defaults(func=cmd_diff_arch)
 
     q = sub.add_parser("query", help="query callers, callees, deps, file, search, overview, trace, tests_for, or subclasses")
     q.add_argument("kind", choices=list(QUERY_KINDS))

@@ -138,6 +138,7 @@ Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`,
 | `mindmap merge outline.md spec.json [--flow file.py] -o studio.html` | combine Mind Map + Architecture Map (+ optional Flow Map) into one unified HTML |
 | `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
 | `mindmap report reviews.json -o report.md` | structured Markdown audit report (summary table + findings + code fixes) |
+| `mindmap diff-arch <before> <after> [--json] [--fail-on-regression]` | compare two snapshots for Tarjan SCC import cycles, edge deltas, and complexity regressions |
 | `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses> [target] [-g code_graph.json] [--depth 1..5]` | instant lookup of callers, callees, deps, file info, search (`sym:`/`doc:`/`route:`/`table:`/`path:`), repo overview, multi-hop trace, tests, or subclasses |
 | `mindmap install-skill [dir] [--agent agents\|antigravity\|claude\|cursor] [--global]` | install the bundled AI agent skill (`SKILL.md` + contracts) into a project or global skills folder |
 | `mindmap init [dir]` | write a starter `mindmap.config.json` |

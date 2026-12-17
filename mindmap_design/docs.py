@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import Config, _legacy_slugify
-from .modules import module_edges
+from .modules import detect_cycles, module_edges
 from .render import load_reviews
 from .scanner import CodeGraph, glob_match
 
@@ -33,6 +33,9 @@ TEXT = {
         "file_sym_h": "File symbol & table summary", "col_tables": "Tables",
         "schema_title": "{no} · {title} — Database Tables",
         "no_schema": "_No matching `CREATE TABLE` DDL blocks found for this module._",
+        "cycles_h": "Circular Dependencies (Tarjan SCC)",
+        "mod_cycles": "Module cycles ({n})",
+        "file_cycles": "File cycles ({n})",
     },
     "tr": {
         "hub_title": "{name} — Mimari Dokümantasyon Merkezi",
@@ -54,6 +57,9 @@ TEXT = {
         "file_sym_h": "Dosya bazlı sembol & tablo özeti", "col_tables": "Tablolar",
         "schema_title": "{no} · {title} — Veritabanı Tabloları",
         "no_schema": "_Bu modül için eşleşen `CREATE TABLE` DDL bloğu bulunamadı._",
+        "cycles_h": "Döngüsel Bağımlılıklar (Tarjan SCC)",
+        "mod_cycles": "Modül döngüleri ({n})",
+        "file_cycles": "Dosya döngüleri ({n})",
     },
 }
 
@@ -232,6 +238,25 @@ def write_docs(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config, out
             readme_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
             written.append(readme_path)
 
+    cycles = detect_cycles(
+        graph,
+        edge_modules,
+        active_files={f for m in modules for f in m["files"]},
+        include_tests=cfg.include_tests,
+    )
+    if cycles["module_cycles"] or cycles["file_cycles"]:
+        hub.extend(["", f"## {t['cycles_h']}", ""])
+        if cycles["module_cycles"]:
+            hub.append(f"### {t['mod_cycles'].format(n=len(cycles['module_cycles']))}")
+            for cyc in cycles["module_cycles"][:20]:
+                hub.append(f"- `{' -> '.join([*cyc, cyc[0]])}`")
+            hub.append("")
+        if cycles["file_cycles"]:
+            hub.append(f"### {t['file_cycles'].format(n=len(cycles['file_cycles']))}")
+            for cyc in cycles["file_cycles"][:20]:
+                hub.append(f"- `{' -> '.join([*cyc, cyc[0]])}`")
+            hub.append("")
+
     hub_path = out_dir / "README.md"
     hub_path.write_text("\n".join(hub) + "\n", encoding="utf-8")
     return [hub_path, *written]
@@ -368,6 +393,10 @@ STATIC_TEXT = {
         "col_no": "#", "col_loc": "Location", "col_fn": "Function", "col_cc": "CC", "col_review": "Related AI review",
         "ok_tag": "intentional",
         "error": "🔴 error", "warn": "🟡 warn",
+        "cycles_h": "Circular Dependencies (Tarjan SCC)",
+        "mod_cycles": "Module cycles ({n})",
+        "file_cycles": "File cycles ({n})",
+        "cycles_cap": "_Showing {k} of {n} file cycles._",
         "meaning": {
             "UNREACHABLE_CODE": "Code after return/raise/break/continue never runs.",
             "INFINITE_LOOP_RISK": "`while True` without break, return or raise.",
@@ -393,6 +422,10 @@ STATIC_TEXT = {
         "col_no": "#", "col_loc": "Konum", "col_fn": "Fonksiyon", "col_cc": "KK", "col_review": "İlgili AI incelemesi",
         "ok_tag": "bilinçli",
         "error": "🔴 hata", "warn": "🟡 uyarı",
+        "cycles_h": "Döngüsel Bağımlılıklar (Tarjan SCC)",
+        "mod_cycles": "Modül döngüleri ({n})",
+        "file_cycles": "Dosya döngüleri ({n})",
+        "cycles_cap": "_{n} dosya döngüsünden {k} tanesi gösteriliyor._",
         "meaning": {
             "UNREACHABLE_CODE": "return/raise/break/continue sonrası kod hiç çalışmaz.",
             "INFINITE_LOOP_RISK": "`while True` içinde break, return veya raise yok.",
@@ -483,7 +516,8 @@ def _review_matches(
 def write_static_findings(findings: list[dict[str, Any]], output_path: str | Path, title: str | None = None,
                           lang: str = "en", reviews: list[dict[str, Any]] | None = None,
                           total_functions: int = 0, flagged_functions: int | None = None,
-                          shown: int = 0) -> Path:
+                          shown: int = 0,
+                          cycles: dict[str, list[list[str]]] | None = None) -> Path:
     """Write every static flag as a compact Markdown table (no code, no CFG) so nothing beyond the Flow Map's
     top-N is lost. Rows whose function was already reviewed by the AI carry that review's code."""
     t = STATIC_TEXT.get(lang, STATIC_TEXT["en"])
@@ -548,6 +582,24 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
             if extra:
                 lines.extend([extra, ""])
 
+    mod_cycles = (cycles or {}).get("module_cycles") or []
+    file_cycles = (cycles or {}).get("file_cycles") or []
+    if mod_cycles or file_cycles:
+        lines.extend([f"## {t['cycles_h']}", ""])
+        if mod_cycles:
+            lines.append(f"### {t['mod_cycles'].format(n=len(mod_cycles))}")
+            for cyc in mod_cycles[:30]:
+                lines.append(f"- `{_cell(' -> '.join([*cyc, cyc[0]]))}`")
+            lines.append("")
+        if file_cycles:
+            lines.append(f"### {t['file_cycles'].format(n=len(file_cycles))}")
+            shown_fc = file_cycles[:30]
+            for cyc in shown_fc:
+                lines.append(f"- `{_cell(' -> '.join([*cyc, cyc[0]]))}`")
+            lines.append("")
+            if len(file_cycles) > len(shown_fc):
+                lines.extend([t["cycles_cap"].format(k=len(shown_fc), n=len(file_cycles)), ""])
+
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
@@ -583,6 +635,7 @@ def write_static_findings_json(
     flagged_functions: int | None = None,
     shown: int = 0,
     include_tests: bool = False,
+    cycles: dict[str, list[list[str]]] | None = None,
 ) -> Path:
     """Write machine-readable ``static_findings.json`` with module, role, and per-file freshness stamps."""
     mod_map = module_by_file or {}
@@ -609,6 +662,8 @@ def write_static_findings_json(
         "file_stamps": file_stamps or {},
         "findings": enriched,
     }
+    if cycles is not None:
+        payload["cycles"] = cycles
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

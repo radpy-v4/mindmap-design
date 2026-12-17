@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 from .config import Config, slugify
-from .scanner import CodeGraph, glob_match
+from .scanner import CodeGraph, glob_match, is_test_file
 
 SHARED_TITLE = "Shared & Unassigned"
 
@@ -325,3 +327,292 @@ def resolve_scope(
 def plural(n: int, one: str, many: str) -> str:
     """``plural(1, 'file', 'files')`` -> ``'1 file'``."""
     return f"{n} {one if n == 1 else many}"
+
+
+# --------------------------------------------------------------------------- circular deps & arch diff
+
+
+def _canonical_cycle_order(comp: list[str], adj: dict[str, list[str]]) -> list[str]:
+    """Order an SCC deterministically starting from its lexicographically smallest node."""
+    comp_set = set(comp)
+    start = min(comp_set)
+    ordered = [start]
+    seen = {start}
+    cur = start
+    while len(ordered) < len(comp_set):
+        nxt = next((nb for nb in adj.get(cur, []) if nb in comp_set and nb not in seen), None)
+        if nxt is None:
+            nxt = min(comp_set - seen)
+        ordered.append(nxt)
+        seen.add(nxt)
+        cur = nxt
+    return ordered
+
+
+def find_scc_cycles(edges: Iterable[tuple[str, str]]) -> list[list[str]]:
+    """Pure-Python iterative Tarjan SCC returning deterministic dependency cycles."""
+    adj_sets: dict[str, set[str]] = defaultdict(set)
+    nodes: set[str] = set()
+    self_loops: set[str] = set()
+    for src, dst in edges:
+        if not src or not dst:
+            continue
+        nodes.add(src)
+        nodes.add(dst)
+        if src == dst:
+            self_loops.add(src)
+        else:
+            adj_sets[src].add(dst)
+
+    adj: dict[str, list[str]] = {n: sorted(adj_sets.get(n, ())) for n in sorted(nodes)}
+    index_counter = 0
+    indices: dict[str, int] = {}
+    lowlink: dict[str, int] = {}
+    on_stack: set[str] = set()
+    tarjan_stack: list[str] = []
+    cycles: list[list[str]] = []
+
+    for root in sorted(nodes):
+        if root in indices:
+            continue
+        call_stack: list[tuple[str, int]] = [(root, 0)]
+        indices[root] = lowlink[root] = index_counter
+        index_counter += 1
+        tarjan_stack.append(root)
+        on_stack.add(root)
+
+        while call_stack:
+            v, nb_idx = call_stack[-1]
+            neighbors = adj[v]
+            if nb_idx < len(neighbors):
+                call_stack[-1] = (v, nb_idx + 1)
+                w = neighbors[nb_idx]
+                if w not in indices:
+                    indices[w] = lowlink[w] = index_counter
+                    index_counter += 1
+                    tarjan_stack.append(w)
+                    on_stack.add(w)
+                    call_stack.append((w, 0))
+                elif w in on_stack:
+                    lowlink[v] = min(lowlink[v], indices[w])
+            else:
+                call_stack.pop()
+                if call_stack:
+                    parent = call_stack[-1][0]
+                    lowlink[parent] = min(lowlink[parent], lowlink[v])
+                if lowlink[v] == indices[v]:
+                    comp: list[str] = []
+                    while True:
+                        w = tarjan_stack.pop()
+                        on_stack.discard(w)
+                        comp.append(w)
+                        if w == v:
+                            break
+                    if len(comp) > 1 or (len(comp) == 1 and comp[0] in self_loops):
+                        cycles.append(_canonical_cycle_order(comp, adj))
+
+    cycles.sort(key=lambda c: (-len(c), c[0], c))
+    return cycles
+
+
+def _bucket_for_path(rel: str) -> str:
+    parts = Path(rel).parts
+    if len(parts) <= 1:
+        return "(root)"
+    if len(parts) >= 3 and parts[0] in ("src", "app", "packages", "libs", "services", "modules"):
+        return f"{parts[0]}/{parts[1]}"
+    return parts[0]
+
+
+def detect_cycles(
+    graph: CodeGraph | dict[str, Any],
+    modules: list[dict[str, Any]] | None = None,
+    *,
+    active_files: set[str] | None = None,
+    include_tests: bool = False,
+) -> dict[str, list[list[str]]]:
+    """Detect deterministic file-level and module-level import cycles via Tarjan SCC."""
+    files_map = graph.files if isinstance(graph, CodeGraph) else (graph.get("files") or {})
+    allowed = {
+        rel for rel, info in files_map.items()
+        if (include_tests or (info.get("role", "code") != "test" and not is_test_file(rel)))
+        and (active_files is None or rel in active_files)
+    }
+    raw_edges = list(graph.edges.keys()) if isinstance(graph, CodeGraph) else [
+        (e[0], e[1]) for e in (graph.get("edges") or []) if len(e) >= 2
+    ]
+    file_pairs = [(a, b) for a, b in raw_edges if a in allowed and b in allowed]
+    file_cycles = find_scc_cycles(file_pairs)
+
+    if isinstance(graph, CodeGraph) and modules is not None:
+        mod_pairs = list(module_edges(graph, modules).keys())
+    else:
+        owner = (
+            module_of_file(modules) if modules is not None
+            else {rel: _bucket_for_path(rel) for rel in allowed}
+        )
+        mod_pairs_set = {
+            (owner[a], owner[b]) for a, b in file_pairs
+            if a in owner and b in owner and owner[a] != owner[b]
+        }
+        mod_pairs = sorted(mod_pairs_set)
+    module_cycles = find_scc_cycles(mod_pairs)
+    return {"file_cycles": file_cycles, "module_cycles": module_cycles}
+
+
+def _resolve_snapshot_paths(path: str | Path) -> tuple[Path, Path | None]:
+    p = Path(path).resolve()
+    if p.is_dir():
+        graph_p = p / "code_graph.json"
+        findings_p = p / "static_findings.json"
+    else:
+        graph_p = p
+        findings_p = p.with_name("static_findings.json")
+    if not graph_p.is_file():
+        raise FileNotFoundError(f"code_graph.json not found at {graph_p}")
+    return graph_p, (findings_p if findings_p.is_file() else None)
+
+
+def snapshot_arch_metrics(path: str | Path) -> dict[str, Any]:
+    """Load a build snapshot (dir or ``code_graph.json``) and compute architectural health metrics."""
+    graph_p, findings_p = _resolve_snapshot_paths(path)
+    data = json.loads(graph_p.read_text(encoding="utf-8"))
+    files = data.get("files") or {}
+    code_files = {
+        rel for rel, info in files.items()
+        if isinstance(info, dict) and info.get("role", "code") != "test" and not is_test_file(rel)
+    }
+    test_count = len(files) - len(code_files)
+    symbols = sum(len(info.get("symbols") or []) for info in files.values() if isinstance(info, dict))
+    edges = [e for e in (data.get("edges") or []) if len(e) >= 2 and e[0] in code_files and e[1] in code_files]
+
+    owner = {rel: _bucket_for_path(rel) for rel in code_files}
+    mod_edges_set = {
+        (owner[a], owner[b]) for a, b, *_ in edges
+        if a in owner and b in owner and owner[a] != owner[b]
+    }
+    cycles = detect_cycles(data, active_files=code_files)
+
+    sf_total: int | None = None
+    bug_risk: int | None = None
+    high_cc: int | None = None
+    if findings_p is not None:
+        sf_data = json.loads(findings_p.read_text(encoding="utf-8"))
+        flist = sf_data.get("findings") or []
+        sf_total = len(flist)
+        bug_risk = sum(1 for f in flist if f.get("code") not in ("DEEP_NESTING", "HIGH_COMPLEXITY"))
+        high_cc = sum(1 for f in flist if f.get("code") == "HIGH_COMPLEXITY")
+
+    return {
+        "path": str(graph_p),
+        "root": str(data.get("root") or "Project"),
+        "code_files": len(code_files),
+        "test_files": test_count,
+        "symbols": symbols,
+        "file_edges": len(edges),
+        "module_edges": len(mod_edges_set),
+        "file_cycles": cycles["file_cycles"],
+        "module_cycles": cycles["module_cycles"],
+        "file_cycle_count": len(cycles["file_cycles"]),
+        "module_cycle_count": len(cycles["module_cycles"]),
+        "static_findings_total": sf_total,
+        "bug_risk_findings": bug_risk,
+        "high_cc_functions": high_cc,
+    }
+
+
+def _cycle_diff(before_cycles: list[list[str]], after_cycles: list[list[str]]) -> tuple[list[list[str]], list[list[str]]]:
+    b_map = {frozenset(c): c for c in before_cycles}
+    a_map = {frozenset(c): c for c in after_cycles}
+    added = [a_map[k] for k in a_map if k not in b_map]
+    resolved = [b_map[k] for k in b_map if k not in a_map]
+    added.sort(key=lambda c: (-len(c), c[0], c))
+    resolved.sort(key=lambda c: (-len(c), c[0], c))
+    return added, resolved
+
+
+def diff_arch_snapshots(before: str | Path, after: str | Path) -> dict[str, Any]:
+    """Compare architectural health metrics and SCC cycles between two snapshots."""
+    b = snapshot_arch_metrics(before)
+    a = snapshot_arch_metrics(after)
+
+    def delta(key: str) -> int | None:
+        bv, av = b.get(key), a.get(key)
+        return (av - bv) if (isinstance(bv, int) and isinstance(av, int)) else None
+
+    deltas = {
+        "code_files": delta("code_files"),
+        "symbols": delta("symbols"),
+        "file_edges": delta("file_edges"),
+        "module_edges": delta("module_edges"),
+        "file_cycle_count": delta("file_cycle_count"),
+        "module_cycle_count": delta("module_cycle_count"),
+        "static_findings_total": delta("static_findings_total"),
+        "bug_risk_findings": delta("bug_risk_findings"),
+        "high_cc_functions": delta("high_cc_functions"),
+    }
+    new_file_cycles, resolved_file_cycles = _cycle_diff(b["file_cycles"], a["file_cycles"])
+    new_mod_cycles, resolved_mod_cycles = _cycle_diff(b["module_cycles"], a["module_cycles"])
+    has_regression = bool(
+        (deltas["file_cycle_count"] or 0) > 0
+        or (deltas["module_cycle_count"] or 0) > 0
+        or (deltas["bug_risk_findings"] or 0) > 0
+        or (deltas["high_cc_functions"] or 0) > 0
+    )
+    return {
+        "before": b,
+        "after": a,
+        "deltas": deltas,
+        "new_file_cycles": new_file_cycles,
+        "resolved_file_cycles": resolved_file_cycles,
+        "new_module_cycles": new_mod_cycles,
+        "resolved_module_cycles": resolved_mod_cycles,
+        "has_regression": has_regression,
+    }
+
+
+def _fmt_delta(val: int | None) -> str:
+    if val is None:
+        return "n/a"
+    return f"+{val}" if val > 0 else str(val)
+
+
+def _fmt_cycle(cycle: list[str]) -> str:
+    return " -> ".join([*cycle, cycle[0]])
+
+
+def format_diff_arch(diff: dict[str, Any], lang: str = "en") -> str:
+    """Format an architectural health diff into EN/TR plain text."""
+    b, a, d = diff["before"], diff["after"], diff["deltas"]
+    is_tr = lang == "tr"
+    status = ("GERİLEME" if is_tr else "REGRESSION") if diff["has_regression"] else ("TEMİZ" if is_tr else "CLEAN")
+    lines = [
+        f"{'Mimari Sağlık Karşılaştırması' if is_tr else 'Architecture Health Diff'} [{status}]",
+        f"  {'Önce' if is_tr else 'Before'}: {b['path']}",
+        f"  {'Sonra' if is_tr else 'After'} : {a['path']}",
+        "",
+        f"  {'Kod dosyası' if is_tr else 'Code files'}          : {b['code_files']} -> {a['code_files']} ({_fmt_delta(d['code_files'])})",
+        f"  {'Semboller' if is_tr else 'Symbols'}             : {b['symbols']} -> {a['symbols']} ({_fmt_delta(d['symbols'])})",
+        f"  {'Dosya kenarı' if is_tr else 'File edges'}          : {b['file_edges']} -> {a['file_edges']} ({_fmt_delta(d['file_edges'])})",
+        f"  {'Modül kenarı' if is_tr else 'Module edges'}        : {b['module_edges']} -> {a['module_edges']} ({_fmt_delta(d['module_edges'])})",
+        f"  {'Dosya döngüsü' if is_tr else 'File cycles'}         : {b['file_cycle_count']} -> {a['file_cycle_count']} ({_fmt_delta(d['file_cycle_count'])})",
+        f"  {'Modül döngüsü' if is_tr else 'Module cycles'}       : {b['module_cycle_count']} -> {a['module_cycle_count']} ({_fmt_delta(d['module_cycle_count'])})",
+    ]
+    if d["static_findings_total"] is not None:
+        lines.extend([
+            f"  {'Statik bulgu' if is_tr else 'Static findings'}     : {b['static_findings_total']} -> {a['static_findings_total']} ({_fmt_delta(d['static_findings_total'])})",
+            f"  {'Hata riski adayı' if is_tr else 'Bug-risk flags'}      : {b['bug_risk_findings']} -> {a['bug_risk_findings']} ({_fmt_delta(d['bug_risk_findings'])})",
+            f"  {'Yüksek KK (CC>=10)' if is_tr else 'High CC (>=10)'}      : {b['high_cc_functions']} -> {a['high_cc_functions']} ({_fmt_delta(d['high_cc_functions'])})",
+        ])
+    for label_en, label_tr, key in (
+        ("New module cycles", "Yeni modül döngüleri", "new_module_cycles"),
+        ("Resolved module cycles", "Çözülen modül döngüleri", "resolved_module_cycles"),
+        ("New file cycles", "Yeni dosya döngüleri", "new_file_cycles"),
+        ("Resolved file cycles", "Çözülen dosya döngüleri", "resolved_file_cycles"),
+    ):
+        items = diff.get(key) or []
+        if items:
+            lines.append(f"\n{label_tr if is_tr else label_en} ({len(items)}):")
+            for cyc in items[:15]:
+                lines.append(f"  - {_fmt_cycle(cyc)}")
+    return "\n".join(lines)

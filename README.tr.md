@@ -94,6 +94,7 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 | `mindmap merge taslak.md spec.json [--flow dosya.py] -o studio.html` | Zihin Haritası + Mimari Harita (+ isteğe bağlı Kod Akışı) tek birleşik HTML'de |
 | `mindmap flow dosya.py [fn] -o flow.html [--json]` | Visustin tarzı akış diyagramı + statik hata bayrakları + AI hata analizi promptu |
 | `mindmap report reviews.json -o rapor.md` | yapılandırılmış Markdown denetim raporu (özet tablo + bulgular + çözüm kodları) |
+| `mindmap diff-arch <önce> <sonra> [--json] [--fail-on-regression]` | iki anlık görüntü arasında Tarjan SCC döngülerini, kenar ve karmaşıklık farklarını kıyaslar |
 | `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses> [hedef] [-g code_graph.json] [--depth 1..5]` | çağıranlar, çağrılanlar, bağımlılıklar, dosya özeti, arama (`sym:`/`doc:`/`route:`/`table:`/`path:`), proje özeti, çok adımlı izleme, testler veya alt sınıflar |
 | `mindmap install-skill [dizin] [--agent agents\|antigravity\|claude\|cursor] [--global]` | paketlenmiş AI ajan skill'ini (`SKILL.md` + sözleşmeler) proje veya global skill klasörüne kurar |
 | `mindmap init [dizin]` | başlangıç `mindmap.config.json` yazar |

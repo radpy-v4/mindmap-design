@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.3.4] - 2026-12-17
+
+### Added
+- **Circular dependency detection (iterative Tarjan SCC):** `mindmap build` detects deterministic file-level and module-level import cycles across all supported languages and reports them in build output, `docs/README.md`, `static_findings.md`, and `static_findings.json`.
+- **Architectural health diff (`mindmap diff-arch`):** compares two `mindmap-out` directories or `code_graph.json` snapshots for file/module edge deltas, newly introduced or resolved SCC cycles, and static bug-risk / `CC >= 10` regressions (`--json`, `--lang en|tr`, `--fail-on-regression`).
+
 ## [2.3.3] - 2026-12-17
 
 ### Added
