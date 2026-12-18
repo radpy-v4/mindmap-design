@@ -176,6 +176,9 @@ class ScopeAndReviewsV233Tests(unittest.TestCase):
             self.assertIn("orders.py", arch_html)
             self.assertIn("payments.py", arch_html)
             self.assertIn('"id": "file_', arch_html)
+            self.assertIn('"from": "file_', arch_html)
+            self.assertIn('"to": "file_', arch_html)
+            self.assertIn("scenario_tour", arch_html)
 
     def test_review_matches_rejects_mismatched_target_even_if_line_in_fn(self):
         finding = {

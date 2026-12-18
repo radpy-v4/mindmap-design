@@ -85,13 +85,12 @@ def _build_file_level_spec(
     mod_files = set(mod["files"])
     internal_out: dict[str, list[str]] = defaultdict(list)
     internal_in: dict[str, list[str]] = defaultdict(list)
-    for src, dsts in graph.edges.items():
-        if src not in mod_files:
-            continue
-        for dst in dsts:
-            if dst in mod_files and dst != src:
-                internal_out[src].append(dst)
-                internal_in[dst].append(src)
+    edge_weights: dict[tuple[str, str], int] = {}
+    for (src, dst), weight in graph.edges.items():
+        if src in mod_files and dst in mod_files and dst != src:
+            internal_out[src].append(dst)
+            internal_in[dst].append(src)
+            edge_weights[(src, dst)] = int(weight or 1)
 
     def _file_rank(rel: str) -> tuple[int, int, int, str]:
         ideg = len(internal_out.get(rel, ())) + len(internal_in.get(rel, ()))
@@ -126,6 +125,17 @@ def _build_file_level_spec(
 
     base_zid, base_zname, base_zsub, base_zcolor = detect_layer(mod, cfg)
     palette = ["#8B5CF6", "#3B82F6", "#10B981", "#F59E0B", "#38BDF8", "#EC4899"]
+    sub_zone_ids: dict[str, str] = {}
+    used_zone_ids: set[str] = {base_zid}
+    for idx, sub in enumerate(distinct_subdirs):
+        base_sub_id = f"sub_{slugify(sub)}"
+        zid = base_sub_id
+        suffix = 2
+        while zid in used_zone_ids:
+            zid = f"{base_sub_id}_{suffix}"
+            suffix += 1
+        used_zone_ids.add(zid)
+        sub_zone_ids[sub] = zid
     zones: dict[str, dict[str, Any]] = {}
     nodes: list[dict[str, Any]] = []
     rules = list(dict.fromkeys([str(r) for r in mod.get("rules", [])] + [str(r) for r in cfg.common_rules]))
@@ -134,7 +144,7 @@ def _build_file_level_spec(
         if use_subdir_zones:
             sub = subdirs[rel]
             if sub:
-                zid = f"sub_{slugify(sub)}"
+                zid = sub_zone_ids[sub]
                 color = palette[distinct_subdirs.index(sub) % len(palette)]
                 zones.setdefault(zid, {"id": zid, "name": prettify(sub), "subtitle": base_zname, "color": color})
             else:
@@ -177,14 +187,14 @@ def _build_file_level_spec(
             "rules": rules,
         })
 
-    file_edges: list[dict[str, Any]] = []
-    seen_edges: set[tuple[str, str]] = set()
-    for src in shown_files:
-        for dst in internal_out.get(src, ()):
-            if dst in shown_set and (src, dst) not in seen_edges:
-                seen_edges.add((src, dst))
-                file_edges.append({"from": node_ids[src], "to": node_ids[dst], "weight": 1})
-    file_edges = file_edges[: cfg.max_edges]
+    top_file_edges = sorted(
+        ((pair, w) for pair, w in edge_weights.items() if pair[0] in shown_set and pair[1] in shown_set),
+        key=lambda kv: (-kv[1], kv[0][0], kv[0][1]),
+    )[: cfg.max_edges]
+    file_edges: list[dict[str, Any]] = [
+        {"from": node_ids[src], "to": node_ids[dst], "weight": w}
+        for (src, dst), w in top_file_edges
+    ]
 
     scenarios: list[dict[str, Any]] = []
     if file_edges:
@@ -232,7 +242,7 @@ def _build_file_level_spec(
             })
 
     return {
-        "system_name": f"{cfg.display_name} — {mod['title']}",
+        "system_name": cfg.display_name,
         "version": cfg.version,
         "description": cfg.description,
         "lang": cfg.lang,
