@@ -22,7 +22,7 @@ All three views share one offline HTML studio (`index.html`), support 3-way dril
 
 | User intent | Mode | Load reference & primary command |
 |---|---|---|
-| *"Find bugs", "review this file/module", "is this a bug?"* | **🐞 Code Review & Bug-Hunt** | Read [`references/review-contract.md`](references/review-contract.md) → `mindmap flow <file> --json` + `mindmap query callers` → `--reviews reviews.json` |
+| *"Find bugs", "review this file/module", "investigate bottlenecks/side effects with mindmap-design"* | **🐞 Code Review & Bug-Hunt** | Read [`references/review-contract.md`](references/review-contract.md) → `mindmap flow <file> --json` + `mindmap query callers` → write `reviews.json` → `mindmap build --reviews reviews.json --report audit_report.md` (or `mindmap flow -o flow.html`) |
 | *"Map this repo", "onboard me", "generate docs"* | **🗺️ Codebase Exploration** | `mindmap build <dir> -o mindmap-out --docs --cache` (add `--lang tr` for Turkish) |
 | *"Design/curate architecture & walkthrough flows"* | **🏗️ Curated Architecture** | Read [`references/authoring-contract.md`](references/authoring-contract.md) → `mindmap build --cache` → hand-curate `mindmap.md` + `spec.json` → `mindmap merge` |
 | *"Turn these notes / paper / plan into a mind map"* | **🧠 Concept Mind Map** | Read [`references/authoring-contract.md`](references/authoring-contract.md) → `mindmap render outline.md -o map.html` |

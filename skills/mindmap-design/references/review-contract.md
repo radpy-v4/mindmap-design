@@ -40,6 +40,8 @@ Note any `[truncated: showing X of Y callers]` warning; never claim a symbol is 
 
 ### Step 5: Write `reviews.json` & Render HTML
 
+When the user asks to investigate, audit, or review with `mindmap-design` (not just a quick single-symbol `callers`/`CC` lookup), always complete this step so the interactive HTML studio and Markdown audit report are produced alongside the chat summary.
+
 Schema (JSON array of objects):
 ```json
 [

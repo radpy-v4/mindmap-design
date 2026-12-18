@@ -6,9 +6,11 @@ from collections import defaultdict
 from pathlib import PurePosixPath
 from typing import Any
 
-from .config import Config
-from .modules import detect_layer, module_edges, plural
+from .config import Config, slugify
+from .modules import detect_layer, module_edges, plural, prettify
 from .scanner import CodeGraph
+
+MAX_FILE_LEVEL_NODES = 36
 
 ENTRY_NAMES = {"main.py", "main.pyw", "__main__.py", "app.py", "manage.py", "cli.py", "server.py", "index.js",
                "index.ts", "index.tsx", "main.ts", "main.js", "main.go", "program.cs", "main.rs", "main.java"}
@@ -72,6 +74,175 @@ def _tour(modules: list[dict[str, Any]], edges: dict[tuple[str, str], int], star
             "description": t["tour_desc"], "steps": steps}
 
 
+def _build_file_level_spec(
+    graph: CodeGraph,
+    mod: dict[str, Any],
+    cfg: Config,
+    t: dict[str, str],
+) -> dict[str, Any]:
+    """Zoom into a single module's files and intra-module import edges when a scope has one module."""
+    dependents = graph.dependents()
+    mod_files = set(mod["files"])
+    internal_out: dict[str, list[str]] = defaultdict(list)
+    internal_in: dict[str, list[str]] = defaultdict(list)
+    for src, dsts in graph.edges.items():
+        if src not in mod_files:
+            continue
+        for dst in dsts:
+            if dst in mod_files and dst != src:
+                internal_out[src].append(dst)
+                internal_in[dst].append(src)
+
+    def _file_rank(rel: str) -> tuple[int, int, int, str]:
+        ideg = len(internal_out.get(rel, ())) + len(internal_in.get(rel, ()))
+        return (-ideg, -dependents.get(rel, 0), -graph.files[rel]["lines"], rel)
+
+    shown_files = sorted(mod["files"], key=_file_rank)[:MAX_FILE_LEVEL_NODES]
+    shown_set = set(shown_files)
+
+    # Map each file to a unique DOM/URL-safe node ID
+    node_ids: dict[str, str] = {}
+    used_ids: set[str] = set()
+    for rel in shown_files:
+        base_id = f"file_{slugify(rel)}"
+        nid = base_id
+        suffix = 2
+        while nid in used_ids:
+            nid = f"{base_id}_{suffix}"
+            suffix += 1
+        used_ids.add(nid)
+        node_ids[rel] = nid
+
+    # Group by first subdirectory under mod["dir"] when files span multiple subdirs; otherwise reuse module layer
+    base_dir = (mod.get("dir") or "").strip("/")
+    prefix = f"{base_dir}/" if base_dir else ""
+    subdirs: dict[str, str] = {}
+    for rel in shown_files:
+        rel_sub = rel[len(prefix):] if prefix and rel.startswith(prefix) else rel
+        part = rel_sub.split("/", 1)[0] if "/" in rel_sub else ""
+        subdirs[rel] = part
+    distinct_subdirs = sorted({s for s in subdirs.values() if s})
+    use_subdir_zones = len(distinct_subdirs) > 1
+
+    base_zid, base_zname, base_zsub, base_zcolor = detect_layer(mod, cfg)
+    palette = ["#8B5CF6", "#3B82F6", "#10B981", "#F59E0B", "#38BDF8", "#EC4899"]
+    zones: dict[str, dict[str, Any]] = {}
+    nodes: list[dict[str, Any]] = []
+    rules = list(dict.fromkeys([str(r) for r in mod.get("rules", [])] + [str(r) for r in cfg.common_rules]))
+
+    for rel in shown_files:
+        if use_subdir_zones:
+            sub = subdirs[rel]
+            if sub:
+                zid = f"sub_{slugify(sub)}"
+                color = palette[distinct_subdirs.index(sub) % len(palette)]
+                zones.setdefault(zid, {"id": zid, "name": prettify(sub), "subtitle": base_zname, "color": color})
+            else:
+                zid = base_zid
+                zones.setdefault(zid, {"id": base_zid, "name": base_zname, "subtitle": base_zsub, "color": base_zcolor})
+        else:
+            zid = base_zid
+            zones.setdefault(zid, {"id": base_zid, "name": base_zname, "subtitle": base_zsub, "color": base_zcolor})
+
+        info = graph.files[rel]
+        syms = [s for s in info["symbols"] if s["kind"] != "method"]
+        classes = sum(1 for s in syms if s["kind"] == "class")
+        funcs = len(syms) - classes
+        top = sorted((s for s in syms if s["kind"] == "class"), key=lambda s: s["line"])
+        top += [s for s in syms if s["kind"] == "function"]
+        methods = []
+        for s in top[:8]:
+            line = f"{s['name']}{'' if s['kind'] == 'class' else '()'} — {rel}:{s['line']}"
+            methods.append(f"{line} — {s['doc']}" if s["doc"] else line)
+
+        summary_parts = [info["doc"]] if info.get("doc") else [f"{info['lines']} L, {classes} {t['classes']}, {funcs} {t['functions']}."]
+        out_names = [PurePosixPath(d).name for d in sorted(internal_out.get(rel, ())) if d in shown_set]
+        in_names = [PurePosixPath(s).name for s in sorted(internal_in.get(rel, ())) if s in shown_set]
+        if out_names:
+            summary_parts.append(f"{t['depends']}: " + ", ".join(out_names[:6]))
+        if in_names:
+            summary_parts.append(f"{t['used_by']}: " + ", ".join(in_names[:6]))
+        if info.get("tables"):
+            summary_parts.append(f"{t['tables']}: " + ", ".join(info["tables"][:8]))
+        first_sym = info["symbols"][0] if info["symbols"] else None
+        nodes.append({
+            "id": node_ids[rel],
+            "zone_id": zid,
+            "title": PurePosixPath(rel).name,
+            "type": f"{info['lines']} L · {len(info['symbols'])} sym",
+            "file": rel,
+            "loc": f"L{first_sym['line']}" if first_sym else "",
+            "summary": " ".join(summary_parts),
+            "methods": methods,
+            "rules": rules,
+        })
+
+    file_edges: list[dict[str, Any]] = []
+    seen_edges: set[tuple[str, str]] = set()
+    for src in shown_files:
+        for dst in internal_out.get(src, ()):
+            if dst in shown_set and (src, dst) not in seen_edges:
+                seen_edges.add((src, dst))
+                file_edges.append({"from": node_ids[src], "to": node_ids[dst], "weight": 1})
+    file_edges = file_edges[: cfg.max_edges]
+
+    scenarios: list[dict[str, Any]] = []
+    if file_edges:
+        out_deg: dict[str, int] = defaultdict(int)
+        in_deg: dict[str, int] = defaultdict(int)
+        adj: dict[str, list[str]] = defaultdict(list)
+        id_to_title = {n["id"]: n["title"] for n in nodes}
+        for e in file_edges:
+            out_deg[e["from"]] += 1
+            in_deg[e["to"]] += 1
+            adj[e["from"]].append(e["to"])
+        start_id = next((node_ids[r] for r in shown_files if PurePosixPath(r).name.lower() in ENTRY_NAMES), None)
+        if not start_id:
+            start_id = max(out_deg.keys(), key=lambda nid: (in_deg[nid] == 0, out_deg[nid]))
+        seen_n, frontier = {start_id}, [start_id]
+        steps = [{"step": 1, "active_nodes": [start_id], "active_edges": [],
+                  "title": t["start"], "text": t["step_start"].format(a=id_to_title[start_id])}]
+        while frontier and len(steps) < 6:
+            nxt: list[str] = []
+            used_e: list[str] = []
+            for a in frontier:
+                for b in adj[a][:3]:
+                    if b not in seen_n:
+                        seen_n.add(b)
+                        nxt.append(b)
+                        used_e.append(f"{a}->{b}")
+            if not nxt:
+                break
+            owners = sorted({k.split("->")[0] for k in used_e})
+            steps.append({
+                "step": len(steps) + 1,
+                "active_nodes": nxt[:6],
+                "active_edges": used_e[:8],
+                "title": ", ".join(id_to_title[n] for n in nxt[:3]),
+                "text": t["step_next"].format(
+                    a=", ".join(id_to_title[o] for o in owners[:3]),
+                    b=", ".join(id_to_title[n] for n in nxt[:4]),
+                ),
+            })
+            frontier = nxt
+        if len(steps) >= 2:
+            scenarios.append({
+                "id": "scenario_tour", "name": t["tour"], "badge": t["tour"],
+                "color": "#38BDF8", "description": t["tour_desc"], "steps": steps,
+            })
+
+    return {
+        "system_name": f"{cfg.display_name} — {mod['title']}",
+        "version": cfg.version,
+        "description": cfg.description,
+        "lang": cfg.lang,
+        "zones": list(zones.values()),
+        "nodes": nodes,
+        "edges": file_edges,
+        "scenarios": scenarios,
+    }
+
+
 def build_arch_spec(
     graph: CodeGraph,
     modules: list[dict[str, Any]],
@@ -80,6 +251,8 @@ def build_arch_spec(
     all_modules: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     t = TEXT.get(cfg.lang, TEXT["en"])
+    if len(modules) == 1 and len(modules[0]["files"]) > 1:
+        return _build_file_level_spec(graph, modules[0], cfg, t)
     dependents = graph.dependents()
     edges = module_edges(graph, modules)
     full_modules = all_modules or modules

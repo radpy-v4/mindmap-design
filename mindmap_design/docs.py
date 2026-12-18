@@ -408,7 +408,7 @@ STATIC_TEXT = {
     },
     "tr": {
         "title": "{title} — Statik Bulgular (Doğrulanmamış Adaylar)",
-        "note": ("Yalnızca statik analizle üretilmiştir. Bunlar **aday**tır, doğrulanmış hata değildir: AI'nin doğruladığı "
+        "note": ("Yalnızca statik analizle üretilmiştir. Bunlar **adaydır**, doğrulanmış hata değildir: AI'nin doğruladığı "
                  "bulgular denetim raporundadır (`audit_report.md`). *İlgili AI incelemesi* sütunu aynı fonksiyonun "
                  "incelendiğini gösterir; bu bayrağın tam olarak doğrulandığı anlamına gelmez."),
         "scope": ("{f} fonksiyonda {n} bayrak ({t} fonksiyon analiz edildi). Kod Akışı haritası yalnızca ilk {k} "
@@ -483,7 +483,11 @@ def _review_matches(
     rline = review.get("line")
     rline_int = rline if isinstance(rline, int) and not isinstance(rline, bool) else None
     line_in_fn = rline_int is not None and finding["fn_line"] <= rline_int <= finding["fn_end"]
-    if not (target_ok or line_in_fn):
+    if target:
+        class_match = fn.startswith(target + ".") and line_in_fn
+        if not (target_ok or class_match):
+            return False
+    elif not line_in_fn:
         return False
 
     lines_for_code = (occ_map or {}).get((finding["file"], fn, fflag)) or [int(finding["line"])]

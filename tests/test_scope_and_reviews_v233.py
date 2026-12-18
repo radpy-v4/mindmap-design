@@ -167,6 +167,50 @@ class ScopeAndReviewsV233Tests(unittest.TestCase):
             )
             self.assertEqual([f["line"] for f in unrev["findings"]], [60])
 
+    def test_single_module_scope_zooms_into_file_level_arch_map(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            out_dir = Path(tmp) / "out"
+            rc, out = run_cli("build", str(SAMPLE), "-o", str(out_dir), "--scope", "src_shop_services")
+            self.assertEqual(rc, 0, out)
+            arch_html = (out_dir / "scopes" / "src_shop_services" / "architecture.html").read_text(encoding="utf-8")
+            self.assertIn("orders.py", arch_html)
+            self.assertIn("payments.py", arch_html)
+            self.assertIn('"id": "file_', arch_html)
+
+    def test_review_matches_rejects_mismatched_target_even_if_line_in_fn(self):
+        finding = {
+            "file": "app/services/nobet/nobet_cizelge_service.py",
+            "function": "NobetCizelgeService.apply_draft_snapshot",
+            "code": "HIGH_COMPLEXITY",
+            "line": 3407,
+            "fn_line": 3407,
+            "fn_end": 3631,
+        }
+        wrong_method = {
+            "code": "NOBET-03",
+            "file": "app/services/nobet/nobet_cizelge_service.py",
+            "target": "NobetCizelgeService.is_fresh_unpublished_draft",
+            "line": 3558,
+            "verdict": "ok",
+        }
+        class_level = {
+            "code": "NOBET-CLS",
+            "file": "app/services/nobet/nobet_cizelge_service.py",
+            "target": "NobetCizelgeService",
+            "line": 3430,
+            "verdict": "risk",
+        }
+        line_only = {
+            "code": "NOBET-LINE",
+            "file": "app/services/nobet/nobet_cizelge_service.py",
+            "target": "",
+            "line": 3430,
+            "verdict": "info",
+        }
+        self.assertFalse(_review_matches(finding, wrong_method))
+        self.assertTrue(_review_matches(finding, class_level))
+        self.assertTrue(_review_matches(finding, line_only))
+
 
 if __name__ == "__main__":
     unittest.main()

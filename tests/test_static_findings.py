@@ -325,6 +325,14 @@ class FalsePositiveReductionTests(unittest.TestCase):
         self.assertIn("SWALLOWED_EXCEPTION", self.codes(broad_continue))
         self.assertIn("SWALLOWED_EXCEPTION", self.codes(bare_continue))
 
+    def test_turkish_static_findings_note_spelling(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            out_md = Path(tmp) / "static_findings.md"
+            write_static_findings([], out_md, title="Demo", lang="tr", total_functions=0, flagged_functions=0, shown=0)
+            text = out_md.read_text(encoding="utf-8")
+            self.assertIn("**adaydır**", text)
+            self.assertNotIn("**aday**tır", text)
+
 
 if __name__ == "__main__":
     unittest.main()
