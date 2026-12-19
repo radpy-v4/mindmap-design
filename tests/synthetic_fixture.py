@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 
@@ -57,6 +58,75 @@ def generate_synthetic_project(root: Path, file_count: int = 1020) -> dict[str, 
             f"export function runTest{i}() {{ return {i}; }}\n",
         )
 
+    # 4b. Realistic cross-stack checkout, FastAPI routes, and TypeScript API client
+    emit(
+        "src/app/services/checkout_pipeline.py",
+        '"""Enterprise checkout orchestration with stock reservation and payment capture."""\n\n'
+        "from app.db.base_repo import BaseRepo\n\n\n"
+        "class CheckoutPipeline:\n"
+        "    def __init__(self, repo: BaseRepo):\n"
+        "        self.repo = repo\n\n"
+        "    def _charge_gateway(self, customer_id: str, total: float) -> bool:\n"
+        "        return total > 0 and bool(customer_id)\n\n"
+        "    def _emit_receipt(self, customer_id: str, total: float) -> None:\n"
+        "        _ = (customer_id, total)\n\n"
+        "    def execute_checkout(self, customer_id: str, items: list, coupon: str | None = None, express: bool = False):\n"
+        '        """Run full checkout with pricing, payment, and order persistence."""\n'
+        "        if not items:\n"
+        "            return None\n"
+        "        subtotal = 0.0\n"
+        "        for item in items:\n"
+        '            if item.get("qty", 0) <= 0:\n'
+        "                continue\n"
+        '            subtotal += item.get("price", 0.0) * item["qty"]\n'
+        '        if coupon == "VIP20":\n'
+        "            subtotal *= 0.80\n"
+        "        elif express:\n"
+        "            subtotal += 12.50\n"
+        '        order = {"customer": customer_id, "total": round(subtotal, 2), "sql": "INSERT INTO orders (customer_id) VALUES (?)"}\n'
+        '        _line_sql = "INSERT INTO order_items (order_id) VALUES (?)"\n'
+        "        try:\n"
+        '            self._charge_gateway(customer_id, order["total"])\n'
+        "        except TimeoutError:\n"
+        "            pass  # BUG: order is still persisted below after payment timeout!\n"
+        "        self.repo.save(order)\n"
+        "        try:\n"
+        '            self._emit_receipt(customer_id, order["total"])\n'
+        "        except Exception:\n"
+        "            pass\n"
+        "        return order\n",
+    )
+    emit(
+        "src/app/api/orders_api.py",
+        "from fastapi import APIRouter\n"
+        "from app.db.base_repo import BaseRepo\n"
+        "from app.services.checkout_pipeline import CheckoutPipeline\n\n"
+        'router = APIRouter(prefix="/api")\n\n\n'
+        '@router.post("/orders")\n'
+        "def post_order(customer_id: str, items: list):\n"
+        "    return CheckoutPipeline(BaseRepo()).execute_checkout(customer_id, items)\n\n\n"
+        '@router.get("/orders/{order_id}")\n'
+        "def get_order(order_id: int):\n"
+        '    return {"sql": "SELECT * FROM orders WHERE id = ?", "id": order_id}\n',
+    )
+    emit(
+        "src/app/api/customers_api.py",
+        "from fastapi import APIRouter\n\n"
+        'router = APIRouter(prefix="/api")\n\n\n'
+        '@router.get("/customers")\n'
+        "def list_customers():\n"
+        '    return {"sql": "SELECT * FROM customers"}\n',
+    )
+    emit(
+        "web/src/api/client.ts",
+        "export async function submitOrder() {\n"
+        '  return fetch("/api/orders", { method: "POST" });\n'
+        "}\n\n"
+        "export async function listCustomers() {\n"
+        '  return fetch("/api/customers");\n'
+        "}\n",
+    )
+
     # 5. Multi-level Python packages (each subpackage <= 20 files, total > 40 under parent)
     sub_idx = 0
     while written < file_count - 40:
@@ -82,10 +152,68 @@ def generate_synthetic_project(root: Path, file_count: int = 1020) -> dict[str, 
     ts_idx = 0
     while written < file_count:
         grp = f"g{ts_idx // 15}"
-        emit(
-            f"web/src/features/{grp}/Comp{ts_idx}.ts",
-            f"export class Comp{ts_idx} {{\n  render() {{ return {ts_idx}; }}\n}}\n",
-        )
+        if ts_idx == 0:
+            code = (
+                'import { submitOrder } from "../../api/client";\n\n'
+                f"export class Comp{ts_idx} {{\n"
+                "  render() { return submitOrder(); }\n"
+                "}\n"
+            )
+        else:
+            code = f"export class Comp{ts_idx} {{\n  render() {{ return {ts_idx}; }}\n}}\n"
+        emit(f"web/src/features/{grp}/Comp{ts_idx}.ts", code)
         ts_idx += 1
 
     return {"total_files": written}
+
+
+def write_synthetic_reviews(path: Path) -> Path:
+    """Write grounded AI review verdicts (plus one AI ghost) matching the synthetic fixture."""
+    reviews = [
+        {
+            "code": "SYN-01",
+            "target": "CheckoutPipeline.execute_checkout",
+            "file": "src/app/services/checkout_pipeline.py",
+            "line": 33,
+            "verdict": "bug",
+            "title": "Payment TimeoutError swallowed before repo.save()",
+            "explanation": "TimeoutError is caught with pass, so unpaid orders are persisted downstream.",
+            "suggestion": "Abort checkout and raise or mark order pending_payment on TimeoutError.",
+            "before": 'try:\n    self._charge_gateway(customer_id, order["total"])\nexcept TimeoutError:\n    pass',
+            "after": 'try:\n    self._charge_gateway(customer_id, order["total"])\nexcept TimeoutError as exc:\n    raise RuntimeError("Payment timed out") from exc',
+        },
+        {
+            "code": "SYN-02",
+            "target": "CheckoutPipeline.execute_checkout",
+            "file": "src/app/services/checkout_pipeline.py",
+            "line": 38,
+            "verdict": "risk",
+            "title": "Broad except Exception: pass on receipt emission",
+            "explanation": "Receipt failures are silently dropped without structured warning logs.",
+            "suggestion": "Log warning with order context so failed receipts can be retried.",
+        },
+        {
+            "code": "SYN-03",
+            "target": "CheckoutPipeline.execute_checkout",
+            "file": "src/app/services/checkout_pipeline.py",
+            "line": 19,
+            "verdict": "ok",
+            "title": "Intentional None return on empty cart",
+            "explanation": "Early None return avoids charging or persisting an empty order.",
+            "suggestion": "No fix needed.",
+        },
+        {
+            "code": "SYN-04",
+            "target": "post_order",
+            "file": "src/app/api/orders_api.py",
+            "line": 9,
+            "verdict": "gap",
+            "kind": "ghost",
+            "title": "Missing idempotency key on POST /api/orders",
+            "explanation": "Retrying POST /api/orders after a timeout can double-charge the customer.",
+            "suggestion": "Require an Idempotency-Key header and deduplicate requests before CheckoutPipeline.",
+        },
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(reviews, indent=2), encoding="utf-8")
+    return path

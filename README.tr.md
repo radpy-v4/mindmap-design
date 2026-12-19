@@ -53,11 +53,11 @@ Desteklenen diller: **Python-öncelikli** (derin AST sembol/import/rota çıkar�
 
 ![MindMap Design Tanıtım — 1.000+ Dosyalık Proje](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/demo.gif)
 
-*1.022 dosya ve 3.765 sembol içeren sentetik proje üzerinde çevrimdışı 3 sekmeli stüdyo turu (`1` Zihin Haritası → `2` Mimari Harita → `3` Kod Akışı → Tema Senkronizasyonu).*
+*1.019 dosya ve 3.751 sembol içeren sentetik proje üzerinde çevrimdışı 3 sekmeli stüdyo turu (`1` Zihin Haritası → `2` Mimari Harita + Tanılama Modu ve Odak → `3` Kod Akışı → Tema Senkronizasyonu).*
 
 </div>
 
-| Zihin Haritası (`Ctrl+K` Arama ve Kaynak Paneli) | Mimari Harita (Bağımlılık Turu ve Çekmece) | Kod Akış Diyagramı (2.752 Fonksiyondan İlk 20) |
+| Zihin Haritası (`Ctrl+K` Arama ve Kaynak Paneli) | Mimari Harita (Tanılama Modu, Köprüler ve Odak) | Kod Akış Diyagramı (2.740 Fonksiyondan İlk 20) |
 | :---: | :---: | :---: |
 | ![Zihin Haritası](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-mindmap.png) | ![Mimari Harita](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-architecture.png) | ![Kod Akışı](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-flow.png) |
 

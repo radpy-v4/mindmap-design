@@ -36,8 +36,8 @@ jobs:
         run: |
           mkdir -p _site
           cp -r examples/sample-shop-out/. _site/
-          python -c "from pathlib import Path; from tests.synthetic_fixture import generate_synthetic_project; generate_synthetic_project(Path('/tmp/synthetic-demo'))"
-          python mindmap.py build /tmp/synthetic-demo -o _site/synthetic --docs
+          python -c "from pathlib import Path; from tests.synthetic_fixture import generate_synthetic_project, write_synthetic_reviews; generate_synthetic_project(Path('/tmp/synthetic-demo')); write_synthetic_reviews(Path('/tmp/synthetic-reviews.json'))"
+          python mindmap.py build /tmp/synthetic-demo -o _site/synthetic --name "Enterprise Demo (1,000+ Files)" --docs --reviews /tmp/synthetic-reviews.json --report _site/synthetic/audit_report.md
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
