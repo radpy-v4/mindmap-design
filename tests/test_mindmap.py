@@ -463,6 +463,11 @@ class EdgeCaseTests(unittest.TestCase):
                 html = (out_dir / fname).read_text(encoding="utf-8")
                 self.assertIn("btnExportSvg", html)
                 self.assertIn("maaş_hesapla", html)
+            arch_html = (out_dir / "architecture.html").read_text(encoding="utf-8")
+            for required_id in ("bridgeTableLayer", "bridgeApiLayer", "mstLayer", "ghostLayer", "overlayControls", "escapeHtml"):
+                self.assertIn(required_id, arch_html)
+            self.assertNotIn("https://cdn.", arch_html)
+            self.assertNotIn("http://cdn.", arch_html)
 
     def test_malformed_inputs_do_not_crash_unexpectedly(self):
         with tempfile.TemporaryDirectory() as d:

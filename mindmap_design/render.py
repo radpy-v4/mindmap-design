@@ -42,9 +42,11 @@ def _normalize_review_items(raw: Any, source: str | Path) -> list[dict[str, Any]
     for item in raw:
         if not isinstance(item, dict):
             continue
-        verdict = str(item.get("verdict", "info")).lower()
-        if verdict not in ("bug", "risk", "ok", "info"):
-            verdict = "info"
+        raw_verdict = str(item.get("verdict", "info")).lower()
+        kind_val = str(item.get("kind") or item.get("category") or "").lower()
+        if not kind_val and raw_verdict in ("gap", "missing"):
+            kind_val = raw_verdict
+        verdict = raw_verdict if raw_verdict in ("bug", "risk", "ok", "info") else "info"
         raw_line = item.get("line")
         line_val = int(raw_line) if isinstance(raw_line, int) and not isinstance(raw_line, bool) else None
         raw_occ = item.get("occurrence")
@@ -57,6 +59,7 @@ def _normalize_review_items(raw: Any, source: str | Path) -> list[dict[str, Any]
             "flag": str(item.get("flag") or "").strip().upper(),
             "occurrence": occ_val,
             "verdict": verdict,
+            "kind": kind_val,
             "title": str(item.get("title", "")),
             "explanation": str(item.get("explanation", "")),
             "suggestion": str(item.get("suggestion", "")),

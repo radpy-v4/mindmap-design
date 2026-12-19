@@ -7,7 +7,8 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from .config import Config, slugify
-from .modules import build_bridge_edges, detect_layer, module_edges, plural, prettify
+from .diagnostics import compute_centrality, compute_mst, find_articulation_and_bridges
+from .modules import build_bridge_edges, detect_cycles, detect_layer, module_edges, plural, prettify
 from .scanner import CodeGraph
 
 MAX_FILE_LEVEL_NODES = 36
@@ -324,8 +325,36 @@ def build_arch_spec(
     ordered = sorted(zones.values(), key=lambda z: ["presentation", "application", "domain", "persistence", "tooling"].index(z["id"])
                      if z["id"] in ("presentation", "application", "domain", "persistence", "tooling") else 9)
     bridges = build_bridge_edges(graph, modules)
+
+    # Compact module-level diagnostics for archmap overlays
+    mod_ids = [f"mod_{m['id']}" for m in modules]
+    mod_dir_edges = [(f"mod_{a}", f"mod_{b}") for (a, b) in edges]
+    mod_weighted = [(f"mod_{a}", f"mod_{b}", int(w or 1)) for (a, b), w in edges.items()]
+    ap_nodes, bridge_edges = find_articulation_and_bridges(mod_ids, mod_dir_edges)
+    cent = compute_centrality(mod_ids, mod_dir_edges)
+    bottleneck_nodes = [
+        n for n, m in sorted(cent.items(), key=lambda kv: (-kv[1]["betweenness"], -kv[1]["total_degree"], kv[0]))
+        if m["betweenness"] > 0 or m["total_degree"] >= 2
+    ][:8]
+    mst = compute_mst(mod_ids, mod_weighted)
+    cycles = detect_cycles(graph, modules)
+    mods_in_cycles = {f"mod_{m}" for cyc in cycles["module_cycles"] for m in cyc}
+    acyclic_ratio = round((len(mod_ids) - len(mods_in_cycles)) / len(mod_ids), 3) if mod_ids else 1.0
+    diagnostics = {
+        "spof_nodes": ap_nodes,
+        "bridges": bridge_edges,
+        "bottleneck_nodes": bottleneck_nodes,
+        "mst_edges": mst["edges"],
+        "summary": {
+            "spof_count": len(ap_nodes),
+            "bridge_count": len(bridge_edges),
+            "cycle_count": len(cycles["module_cycles"]),
+            "acyclic_module_ratio": acyclic_ratio,
+        },
+    }
+
     return {
         "system_name": cfg.display_name, "version": cfg.version, "description": cfg.description,
         "lang": cfg.lang, "zones": ordered, "nodes": nodes, "edges": arch_edges, "scenarios": scenarios,
-        "bridges": bridges,
+        "bridges": bridges, "diagnostics": diagnostics,
     }

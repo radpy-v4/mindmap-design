@@ -26,7 +26,7 @@ class McpServerTests(unittest.TestCase):
         names = {t["name"] for t in rpc("tools/list")["result"]["tools"]}
         self.assertEqual(
             names,
-            {"mindmap_build", "mindmap_query", "mindmap_flow", "mindmap_findings", "mindmap_review_context", "mindmap_diff"},
+            {"mindmap_build", "mindmap_query", "mindmap_flow", "mindmap_findings", "mindmap_review_context", "mindmap_diff", "mindmap_audit"},
         )
 
     def test_notification_has_no_response(self):
@@ -572,6 +572,7 @@ class McpServerTests(unittest.TestCase):
                     ("mindmap_flow", {"file": str(proj / "app" / "mod.py")}),
                     ("mindmap_findings", {"project": str(proj)}),
                     ("mindmap_review_context", {"project": str(proj), "symbols": ["risky"]}),
+                    ("mindmap_audit", {"project": str(proj)}),
                 ]
                 for tool_name, arguments in calls:
                     res = rpc("tools/call", {"name": tool_name, "arguments": arguments})

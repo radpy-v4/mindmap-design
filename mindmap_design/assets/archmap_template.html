@@ -445,6 +445,38 @@
       border-color: var(--accent-blue);
       color: var(--text-primary);
     }
+    .node-group.diag-spof .node-card {
+      stroke: #EF4444 !important;
+      stroke-width: 2.5 !important;
+      filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.45));
+    }
+    .node-group.diag-bottleneck .node-card {
+      stroke: #F59E0B !important;
+      stroke-width: 2.5 !important;
+      filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.45));
+    }
+    .mst-edge {
+      fill: none;
+      stroke: #14B8A6;
+      stroke-width: 3;
+      opacity: 0.9;
+    }
+    .ghost-card {
+      fill: rgba(249, 115, 22, 0.08);
+      stroke: #F97316;
+      stroke-width: 1.5;
+      stroke-dasharray: 5 3;
+      rx: 8;
+    }
+    .diag-metrics-pill {
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding: 3px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg-card);
+      white-space: nowrap;
+    }
 
     /* --- SLIDE-OVER CODE & CITATIONS DRAWER (NotebookLM Style) --- */
     .drawer-overlay {
@@ -805,9 +837,11 @@
       <g id="viewportGroup">
         <g id="zonesLayer"></g>
         <g id="edgesLayer"></g>
+        <g id="mstLayer" style="display: none;"></g>
         <g id="bridgeTableLayer" style="display: none;"></g>
         <g id="bridgeApiLayer" style="display: none;"></g>
         <g id="nodesLayer"></g>
+        <g id="ghostLayer" style="display: none;"></g>
       </g>
     </svg>
   </div>
@@ -910,7 +944,9 @@
               lbl_source: "Source location (ground truth)", lbl_summary: "Responsibility", lbl_methods: "Key functions & signals",
               lbl_rules: "Rules & conventions", lbl_links: "Connected components",
               bridge_table: "Shared Data", bridge_api: "API",
-              bridge_detail_tables: "Shared SQL tables", bridge_detail_api: "Matched HTTP endpoints" },
+              bridge_detail_tables: "Shared SQL tables", bridge_detail_api: "Matched HTTP endpoints",
+              diag_spof: "SPOF", diag_bottleneck: "Bottlenecks", diag_mst: "MST Backbone",
+              diag_ghosts: "AI Ghosts", diag_acyclic: "Acyclic", diag_cycles: "Cycles" },
         tr: { brand: "MİMARİ HARİTA", search: "Düğüm, dosya veya kural ara (Ctrl+K)...", theme: "Koyu/Açık tema değiştir",
               reset: "Merkeze hizala", prev: "Önceki", next: "Sonraki adım", play: "▶ Oynat", pause: "⏸ Duraklat", close: "✕ Kapat",
               step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_mindmap: "🧠 Zihin Haritasında Göster", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
@@ -919,7 +955,9 @@
               lbl_source: "Kaynak kod konumu (gerçek kaynak)", lbl_summary: "Mimari sorumluluk", lbl_methods: "Kritik fonksiyon ve sinyaller",
               lbl_rules: "İş kuralları ve standartlar", lbl_links: "Bağlantılı bileşenler",
               bridge_table: "Paylaşılan Veri", bridge_api: "API",
-              bridge_detail_tables: "Paylaşılan SQL tabloları", bridge_detail_api: "Eşleşen HTTP uç noktaları" }
+              bridge_detail_tables: "Paylaşılan SQL tabloları", bridge_detail_api: "Eşleşen HTTP uç noktaları",
+              diag_spof: "SPOF", diag_bottleneck: "Darboğazlar", diag_mst: "MST Omurga",
+              diag_ghosts: "AI Hayaletler", diag_acyclic: "Döngüsüz", diag_cycles: "Döngü" }
       };
       const L = Object.assign({}, I18N[ARCH_DATA.lang] || I18N.en, ARCH_DATA.labels || {});
       document.querySelectorAll("[data-i18n]").forEach(el => { if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n]; });
@@ -1141,6 +1179,89 @@
         addOverlayToggle("toggleBridgeApi", L.bridge_api, apiBridges.length, on => {
           bridgeApiLayer.style.display = on ? "" : "none";
         });
+      }
+
+      // --- DIAGNOSTIC OVERLAYS (OFF BY DEFAULT) ---
+      const diag = ARCH_DATA.diagnostics || {};
+      const mstLayer = document.getElementById("mstLayer");
+      const ghostLayer = document.getElementById("ghostLayer");
+      const spofNodes = diag.spof_nodes || [];
+      const bottleneckNodes = diag.bottleneck_nodes || [];
+      const mstEdges = diag.mst_edges || [];
+
+      if (spofNodes.length) {
+        addOverlayToggle("toggleDiagSpof", L.diag_spof, spofNodes.length, on => {
+          spofNodes.forEach(nid => {
+            const el = document.getElementById(`node_${nid}`);
+            if (el) el.classList.toggle("diag-spof", on);
+          });
+        });
+      }
+      if (bottleneckNodes.length) {
+        addOverlayToggle("toggleDiagBottleneck", L.diag_bottleneck, bottleneckNodes.length, on => {
+          bottleneckNodes.forEach(nid => {
+            const el = document.getElementById(`node_${nid}`);
+            if (el) el.classList.toggle("diag-bottleneck", on);
+          });
+        });
+      }
+      if (mstEdges.length) {
+        mstEdges.forEach(e => {
+          const fp = nodePositions[e.from], tp = nodePositions[e.to];
+          if (!fp || !tp) return;
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("class", "mst-edge");
+          p.setAttribute("d", buildCurvePath(fp, tp));
+          mstLayer.appendChild(p);
+        });
+        addOverlayToggle("toggleDiagMst", L.diag_mst, mstEdges.length, on => {
+          mstLayer.style.display = on ? "" : "none";
+        });
+      }
+      const aiGhosts = (Array.isArray(REVIEWS_DATA) ? REVIEWS_DATA : []).filter(r =>
+        ["gap", "missing"].includes(String(r.verdict || "").toLowerCase()) ||
+        ["gap", "missing", "ghost"].includes(String(r.category || r.kind || "").toLowerCase())
+      );
+      if (aiGhosts.length) {
+        aiGhosts.forEach((g, idx) => {
+          const gx = 20 + idx * 240;
+          const gy = Math.max(20, currentY + 16);
+          const grp = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          rect.setAttribute("class", "ghost-card");
+          rect.setAttribute("x", gx);
+          rect.setAttribute("y", gy);
+          rect.setAttribute("width", 220);
+          rect.setAttribute("height", 58);
+          const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          lbl.setAttribute("x", gx + 10);
+          lbl.setAttribute("y", gy + 24);
+          lbl.setAttribute("fill", "#F97316");
+          lbl.setAttribute("font-size", "11");
+          lbl.setAttribute("font-weight", "600");
+          lbl.textContent = fitArchText(g.title || g.code || "AI Hypothesis", 200, "600 11px sans-serif");
+          const sub = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          sub.setAttribute("x", gx + 10);
+          sub.setAttribute("y", gy + 44);
+          sub.setAttribute("fill", "var(--text-secondary)");
+          sub.setAttribute("font-size", "10");
+          sub.textContent = fitArchText(g.file || "AI Hypothesis", 200, "10px sans-serif");
+          grp.appendChild(rect);
+          grp.appendChild(lbl);
+          grp.appendChild(sub);
+          ghostLayer.appendChild(grp);
+        });
+        addOverlayToggle("toggleDiagGhosts", L.diag_ghosts, aiGhosts.length, on => {
+          ghostLayer.style.display = on ? "" : "none";
+        });
+      }
+      if (diag.summary) {
+        const pill = document.createElement("span");
+        pill.id = "diagMetricsPill";
+        pill.className = "diag-metrics-pill";
+        const pct = Math.round((diag.summary.acyclic_module_ratio || 0) * 100);
+        pill.textContent = `${L.diag_acyclic}: ${pct}% · ${L.diag_spof}: ${diag.summary.spof_count || 0} · ${L.diag_cycles}: ${diag.summary.cycle_count || 0}`;
+        overlayControls.appendChild(pill);
       }
 
       const archMeasureCanvas = document.createElement("canvas");

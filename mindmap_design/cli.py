@@ -11,6 +11,7 @@ from pathlib import Path
 from . import __version__
 from .autospec import build_arch_spec
 from .config import CONFIG_NAMES, ConfigError, load_config
+from .diagnostics import format_audit_result, run_audit
 from .docs import write_docs, write_review_report, write_static_findings, write_static_findings_json
 from .flow import analyze_project, analyze_python_file
 from .modules import (
@@ -44,7 +45,7 @@ from .render import (
 )
 from .scanner import CodeGraph
 
-COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow", "report", "diff-arch", "diff", "install-skill"}
+COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow", "report", "diff-arch", "diff", "audit", "install-skill"}
 
 SKILL_FILES = (
     "SKILL.md",
@@ -346,6 +347,41 @@ def cmd_diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_audit(args: argparse.Namespace) -> int:
+    proj_dir, cfg = _project(args)
+    out_raw = Path(args.output)
+    out_dir = out_raw if out_raw.is_absolute() else (proj_dir / out_raw)
+    data = load_graph_data(project_root=proj_dir, output_dir=out_dir, config_path=cfg.config_path)
+    gview = CodeGraph(cfg)
+    gview.files = data.get("files") or {}
+    gview.edges = {(a, b): int(w) for a, b, w in data.get("edges") or []}
+    modules = build_modules(gview, cfg)
+
+    findings_data = None
+    sf_path = out_dir / "static_findings.json"
+    if sf_path.is_file():
+        try:
+            findings_data = json.loads(sf_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            findings_data = None
+    reviews_items = load_reviews(args.reviews) if getattr(args, "reviews", None) else None
+    res = run_audit(
+        data,
+        modules,
+        scope=getattr(args, "scope", None),
+        preset=args.preset,
+        include_mst=not args.no_mst,
+        findings_data=findings_data,
+        reviews_items=reviews_items,
+        include_tests=cfg.include_tests,
+    )
+    if args.json:
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        print(format_audit_result(res, lang=cfg.lang))
+    return 0
+
+
 def cmd_install_skill(args: argparse.Namespace) -> int:
     if args.dest:
         base = Path(args.dest).expanduser()
@@ -492,6 +528,16 @@ def make_parser() -> argparse.ArgumentParser:
     df.add_argument("--dead-code-candidates", action="store_true",
                     help="experimental: list unreferenced symbol candidates with dynamic-call caveats")
     df.set_defaults(func=cmd_diff)
+
+    au = sub.add_parser("audit", help="run structural graph diagnostics (SPOF, bottlenecks, MST, balance, blind spots)")
+    project_opts(au)
+    au.add_argument("-o", "--output", default="mindmap-out", help="build output dir (default: ./mindmap-out)")
+    au.add_argument("--scope", help="optional module slug or file glob")
+    au.add_argument("--preset", default="quick_triage", choices=["quick_triage", "strict_audit"])
+    au.add_argument("--no-mst", action="store_true", help="omit MST backbone calculation")
+    au.add_argument("--reviews", help="optional reviews.json or dir to surface AI hypothesis ghost nodes")
+    au.add_argument("--json", action="store_true", help="print audit report as JSON")
+    au.set_defaults(func=cmd_audit)
 
     isk = sub.add_parser("install-skill", help="install the mindmap-design AI agent skill into a project or global skills folder")
     isk.add_argument("dest", nargs="?", help="optional target skills directory (default: agent-specific skills folder)")

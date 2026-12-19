@@ -19,8 +19,11 @@ from typing import Any
 
 from . import __version__
 from .cli import main as cli_main
+from .config import load_config
+from .diagnostics import format_audit_result, run_audit
 from .docs import format_findings, query_findings
 from .flow import analyze_python_file
+from .modules import build_modules
 from .query import (
     QUERY_KINDS,
     format_diff_result,
@@ -31,6 +34,8 @@ from .query import (
     query_review_context,
     run_query,
 )
+from .render import load_reviews
+from .scanner import CodeGraph
 
 PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
@@ -499,6 +504,80 @@ TOOLS: list[dict[str, Any]] = [
             ],
         },
     },
+    {
+        "name": "mindmap_audit",
+        "description": (
+            "Run deterministic structural graph diagnostics over a project: Tarjan SPOF "
+            "articulation points and bridges, Brandes centrality bottlenecks (with automatic "
+            "module-level fallback above 300 files), Kruskal MST backbone, module tree balance, "
+            "untested hubs, isolated files, and AI ghost separation. Read-only, zero external "
+            "dependencies, enforces workspace-root confinement, and returns text + structuredContent."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": _PROJECT,
+                "output": {
+                    "type": "string",
+                    "default": "mindmap-out",
+                    "description": "Build output directory (for cached code_graph.json / static_findings.json).",
+                },
+                "scope": {
+                    "type": "string",
+                    "description": "Optional module slug or file glob to scope the audit.",
+                },
+                "preset": {
+                    "type": "string",
+                    "enum": ["quick_triage", "strict_audit"],
+                    "default": "quick_triage",
+                    "description": "Audit detail level ('quick_triage' or 'strict_audit').",
+                },
+                "include_mst": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Include Kruskal maximum-weight spanning forest backbone edges.",
+                },
+                "reviews": {
+                    "type": "string",
+                    "description": "Optional path to reviews.json or directory to surface AI hypothesis ghost nodes.",
+                },
+                "lang": {
+                    "type": "string",
+                    "enum": ["en", "tr"],
+                    "default": "en",
+                    "description": "Output language ('en' or 'tr').",
+                },
+            },
+        },
+        "annotations": {
+            "title": "Audit Structural Graph Health",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "schema_version": {"type": "integer"},
+                "preset": {"type": "string"},
+                "stale": {"type": "boolean"},
+                "summary": {"type": "object"},
+                "articulation_points": {"type": "array"},
+                "bridges": {"type": "array"},
+                "bottlenecks": {"type": "array"},
+                "mst": {"type": "object"},
+                "tree_balance": {"type": "object"},
+                "blind_spots": {"type": "object"},
+                "ghost_nodes": {"type": "array"},
+            },
+            "required": [
+                "schema_version", "preset", "stale", "summary",
+                "articulation_points", "bridges", "bottlenecks", "mst",
+                "tree_balance", "blind_spots", "ghost_nodes",
+            ],
+        },
+    },
 ]
 
 
@@ -787,6 +866,49 @@ def _call_diff(args: dict[str, Any], workspace_root: Path | str | None) -> tuple
     return _truncate_text(format_diff_result(res, lang=lang_val)), res
 
 
+def _call_audit(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
+    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    output = _resolve_relative_confined(str(args.get("output") or "mindmap-out"), project, workspace_root)
+    preset = str(args.get("preset") or "quick_triage")
+    if preset not in ("quick_triage", "strict_audit"):
+        raise ValueError("'preset' must be 'quick_triage' or 'strict_audit'")
+    include_mst = _validate_bool(args["include_mst"], "include_mst") if args.get("include_mst") is not None else True
+    lang_val = _validate_lang(args.get("lang") or "en")
+    scope = str(args["scope"]).strip() if args.get("scope") else None
+
+    proj_path = Path(project)
+    out_path = Path(output)
+    data = load_graph_data(project_root=proj_path, output_dir=out_path)
+    cfg = load_config(proj_path)
+    gview = CodeGraph(cfg)
+    gview.files = data.get("files") or {}
+    gview.edges = {(a, b): int(w) for a, b, w in data.get("edges") or []}
+    modules = build_modules(gview, cfg)
+
+    findings_data: dict[str, Any] | None = None
+    sf_path = out_path / "static_findings.json"
+    if sf_path.is_file():
+        with contextlib.suppress(OSError, json.JSONDecodeError):
+            findings_data = json.loads(sf_path.read_text(encoding="utf-8"))
+
+    reviews_items: list[dict[str, Any]] | None = None
+    if args.get("reviews"):
+        rev_path = _resolve_relative_confined(str(args["reviews"]), project, workspace_root)
+        reviews_items = load_reviews(rev_path)
+
+    res = run_audit(
+        data,
+        modules,
+        scope=scope,
+        preset=preset,
+        include_mst=include_mst,
+        findings_data=findings_data,
+        reviews_items=reviews_items,
+        include_tests=cfg.include_tests,
+    )
+    return _truncate_text(format_audit_result(res, lang=lang_val)), res
+
+
 _TOOL_HANDLERS = {
     "mindmap_build": _call_build,
     "mindmap_query": _call_query,
@@ -794,6 +916,7 @@ _TOOL_HANDLERS = {
     "mindmap_findings": _call_findings,
     "mindmap_review_context": _call_review_context,
     "mindmap_diff": _call_diff,
+    "mindmap_audit": _call_audit,
 }
 
 
