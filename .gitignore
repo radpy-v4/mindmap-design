@@ -25,3 +25,5 @@ examples/radpys/
 docs/v2.3.0-dev-notes.md
 docs/v2.3.0-dev-notes1.md
 docs/gelecek.pdf
+# Chromium/Playwright runtime log on Windows
+debug.log
