@@ -7,7 +7,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from .config import Config, slugify
-from .modules import detect_layer, module_edges, plural, prettify
+from .modules import build_bridge_edges, detect_layer, module_edges, plural, prettify
 from .scanner import CodeGraph
 
 MAX_FILE_LEVEL_NODES = 36
@@ -323,7 +323,9 @@ def build_arch_spec(
 
     ordered = sorted(zones.values(), key=lambda z: ["presentation", "application", "domain", "persistence", "tooling"].index(z["id"])
                      if z["id"] in ("presentation", "application", "domain", "persistence", "tooling") else 9)
+    bridges = build_bridge_edges(graph, modules)
     return {
         "system_name": cfg.display_name, "version": cfg.version, "description": cfg.description,
         "lang": cfg.lang, "zones": ordered, "nodes": nodes, "edges": arch_edges, "scenarios": scenarios,
+        "bridges": bridges,
     }

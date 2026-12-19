@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import Config, slugify
-from .scanner import CodeGraph, glob_match, is_test_file
+from .scanner import CodeGraph, glob_match, is_test_file, match_route_url
 
 SHARED_TITLE = "Shared & Unassigned"
 
@@ -327,6 +327,80 @@ def check_arch_rules(
 
     violations.sort(key=lambda v: (v["rule"], v["from_id"], v["to_id"], v["src_file"], v["line"], v["dst_file"]))
     return violations
+
+
+def build_bridge_edges(
+    graph: CodeGraph,
+    modules: list[dict[str, Any]],
+) -> dict[str, list[dict[str, Any]]]:
+    """Build cross-stack ``shared_table`` (DDL-verified) and observational ``api_call`` module bridges."""
+    owner = module_of_file(modules)
+    ddl_tables = {t.lower() for t in graph.table_schemas} if graph.table_schemas else {t.lower() for t in graph.known_tables}
+
+    # 1. Shared DDL-verified SQL tables across distinct modules
+    mod_tables: dict[str, set[str]] = defaultdict(set)
+    for rel, info in graph.files.items():
+        mod_id = owner.get(rel)
+        if not mod_id:
+            continue
+        for tbl in info.get("tables") or []:
+            tl = str(tbl).lower()
+            if not ddl_tables or tl in ddl_tables:
+                mod_tables[mod_id].add(str(tbl))
+
+    shared_table_bridges: list[dict[str, Any]] = []
+    mod_ids = sorted(mod_tables)
+    for i, m1 in enumerate(mod_ids):
+        for m2 in mod_ids[i + 1:]:
+            common = sorted(mod_tables[m1] & mod_tables[m2])
+            if common:
+                shared_table_bridges.append({
+                    "from": f"mod_{m1}",
+                    "to": f"mod_{m2}",
+                    "kind": "shared_table",
+                    "tables": common,
+                    "count": len(common),
+                })
+
+    # 2. Observational HTTP/REST API bridges (zero false 404 alarms)
+    backend_routes: list[tuple[str, str, str]] = []
+    client_calls: list[tuple[str, dict[str, Any]]] = []
+    for rel, info in graph.files.items():
+        mod_id = owner.get(rel)
+        if not mod_id:
+            continue
+        for r in info.get("routes") or []:
+            backend_routes.append((mod_id, rel, str(r.get("route") or "")))
+        for ac in info.get("api_calls") or []:
+            client_calls.append((mod_id, ac))
+
+    api_pair_hits: dict[tuple[str, str], dict[str, Any]] = {}
+    for c_mod, ac in client_calls:
+        c_url = str(ac.get("url") or "")
+        c_method = str(ac.get("method") or "")
+        for b_mod, _, b_route in backend_routes:
+            if c_mod == b_mod:
+                continue
+            conf = match_route_url(b_route, c_url, c_method)
+            if conf:
+                bucket = api_pair_hits.setdefault((c_mod, b_mod), {"endpoints": set(), "has_exact": False})
+                bucket["endpoints"].add(b_route)
+                if conf == "exact":
+                    bucket["has_exact"] = True
+
+    api_bridges: list[dict[str, Any]] = []
+    for (c_mod, b_mod), hit in sorted(api_pair_hits.items()):
+        eps = sorted(hit["endpoints"])
+        api_bridges.append({
+            "from": f"mod_{c_mod}",
+            "to": f"mod_{b_mod}",
+            "kind": "api_call",
+            "endpoints": eps,
+            "confidence": "exact" if hit["has_exact"] else "prefix",
+            "count": len(eps),
+        })
+
+    return {"shared_table": shared_table_bridges, "api_call": api_bridges}
 
 
 def resolve_scope(

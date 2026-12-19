@@ -208,6 +208,9 @@ _JS_CLASS = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\
 _JS_FUNC = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)")
 _JS_ARROW = re.compile(r"^\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:React\.)?(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::\s*[^=]+)?=>")
 _JS_ROUTE = re.compile(r"""\b(?:router|app|server)\.(get|post|put|delete|patch|all)\s*\(\s*["'`]([^"'`]+)["'`]""")
+_JS_ROUTER_USE = re.compile(r"""\b(?:app|server|router)\.use\s*\(\s*["']([^"']+)["']""")
+_JS_FETCH = re.compile(r"""\bfetch\s*\(\s*["'](/[^"']*)["'](?:\s*,\s*\{[^}]*?\bmethod\s*:\s*["']([A-Za-z]+)["'])?""")
+_JS_AXIOS = re.compile(r"""\baxios\.(get|post|put|delete|patch)\s*\(\s*["'](/[^"']*)["']""")
 _JS_STRING = re.compile(r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`""")
 _JS_METHOD = re.compile(
     r"^\s*(?:(?:public|private|protected|static|readonly|override|async|get|set)\s+)*"
@@ -345,7 +348,7 @@ class CodeGraph:
                 role = "test" if is_test_file(rel, self.cfg.test_patterns) else "code"
                 info = {"lang": lang, "role": role, "lines": text.count("\n") + 1, "doc": "", "symbols": [],
                         "imports": [], "import_lines": {}, "calls": [], "tables": self._tables_in(text),
-                        "routes": [], "idents": [], "mtime_ns": st.st_mtime_ns, "size": st.st_size}
+                        "routes": [], "api_calls": [], "idents": [], "mtime_ns": st.st_mtime_ns, "size": st.st_size}
                 if lang == "python":
                     self._parse_python(text, rel, info)
                 elif lang in ("javascript", "typescript"):
@@ -438,10 +441,19 @@ class CodeGraph:
             return
         info["doc"] = first_doc_line(ast.get_docstring(tree))
         symbols, calls, imports, routes = info["symbols"], info["calls"], info["imports"], info["routes"]
+        api_calls = info.setdefault("api_calls", [])
         import_lines = info.setdefault("import_lines", {})
         import_modules: dict[str, str] = {}
         import_symbols: dict[str, list[str]] = {}
         class_attrs: dict[str, dict[str, str]] = {}
+        route_prefixes: dict[str, str] = {}
+        for top_stmt in tree.body:
+            if isinstance(top_stmt, ast.Assign) and isinstance(top_stmt.value, ast.Call):
+                pfx = _extract_router_prefix(top_stmt.value)
+                if pfx:
+                    for tgt in top_stmt.targets:
+                        if isinstance(tgt, ast.Name):
+                            route_prefixes[tgt.id] = pfx
 
         def extract_class_attrs(cls_node: ast.ClassDef) -> dict[str, str]:
             attrs: dict[str, str] = {}
@@ -497,7 +509,7 @@ class CodeGraph:
                                         "line": child.lineno, "end_line": end_ln, "parent": cls,
                                         "doc": first_doc_line(ast.get_docstring(child))})
                     for deco in child.decorator_list:
-                        route = _python_route(deco)
+                        route = _python_route(deco, route_prefixes)
                         if route:
                             routes.append({"route": route, "line": child.lineno, "handler": full})
                     fn_locals: dict[str, str] = {}
@@ -546,6 +558,9 @@ class CodeGraph:
                                 calls.append(rec)
                         else:
                             self.truncated_files.add(rel)
+                        api_hit = _extract_python_api_call(child, func or cls or "<module>", self.cfg.api_prefixes)
+                        if api_hit is not None:
+                            api_calls.append(api_hit)
                     visit(child, cls, func, locals_map)
 
         with contextlib.suppress(RecursionError):  # pathological, deeply nested source
@@ -610,10 +625,41 @@ class CodeGraph:
                         self.truncated_files.add(rel)
                         break
 
+        api_calls = info.setdefault("api_calls", [])
+        use_prefixes = [m.group(1) for m in _JS_ROUTER_USE.finditer(joined_js)]
+        file_prefix = use_prefixes[0] if len(use_prefixes) == 1 else ""
         for idx, code in enumerate(stripped_lines):
             lineno = idx + 1
             if not code.strip() or code.lstrip().startswith("import "):
                 continue
+            for fm in _JS_FETCH.finditer(code):
+                url = fm.group(1)
+                if "${" not in url:
+                    api_calls.append({
+                        "method": (fm.group(2) or "").upper(),
+                        "url": normalize_route_path(url),
+                        "line": lineno,
+                        "caller": scope,
+                    })
+            for am in _JS_AXIOS.finditer(code):
+                url = am.group(2)
+                if "${" not in url:
+                    api_calls.append({
+                        "method": am.group(1).upper(),
+                        "url": normalize_route_path(url),
+                        "line": lineno,
+                        "caller": scope,
+                    })
+            if self.cfg.api_prefixes and not _JS_FETCH.search(code) and not _JS_AXIOS.search(code):
+                for sm in _JS_STRING.finditer(code):
+                    lit = sm.group(0)[1:-1]
+                    if "${" not in lit and any(lit.startswith(p) for p in self.cfg.api_prefixes):
+                        api_calls.append({
+                            "method": "",
+                            "url": normalize_route_path(lit),
+                            "line": lineno,
+                            "caller": scope,
+                        })
             no_str = _JS_STRING.sub('""', code)
             m = _JS_CLASS.match(code)
             if m:
@@ -651,7 +697,9 @@ class CodeGraph:
                     continue
             m = _JS_ROUTE.search(code)
             if m:
-                routes.append({"route": f"{m.group(1).upper()} {m.group(2)}", "line": lineno, "handler": scope})
+                raw_path = m.group(2)
+                norm_path = normalize_route_path(f"{file_prefix}/{raw_path}" if file_prefix and not raw_path.startswith(file_prefix) else raw_path)
+                routes.append({"route": f"{m.group(1).upper()} {norm_path}", "line": lineno, "handler": scope})
             scan_calls(no_str, lineno, scope)
             advance_braces(no_str)
 
@@ -1203,12 +1251,99 @@ def _strip_js_comments(line: str, in_block: bool) -> tuple[str, bool]:
     return "".join(out), in_block
 
 
-def _python_route(deco: ast.expr) -> str:
+def normalize_route_path(path: str) -> str:
+    """Normalize an HTTP route path for consistent cross-stack matching."""
+    cleaned = str(path or "").split("?", 1)[0].strip()
+    if not cleaned:
+        return "/"
+    if not cleaned.startswith("/"):
+        cleaned = "/" + cleaned
+    cleaned = re.sub(r"/+", "/", cleaned)
+    if len(cleaned) > 1:
+        cleaned = cleaned.rstrip("/")
+    return cleaned
+
+
+def _canonical_route_segments(path: str) -> list[str]:
+    norm = normalize_route_path(path)
+    if norm == "/":
+        return []
+    segs: list[str] = []
+    for seg in norm.lstrip("/").split("/"):
+        if (seg.startswith("{") and seg.endswith("}")) or (seg.startswith("<") and seg.endswith(">")) or seg.startswith(":"):
+            segs.append("{}")
+        else:
+            segs.append(seg.lower())
+    return segs
+
+
+def match_route_url(backend_route: str, client_url: str, client_method: str = "") -> str | None:
+    """Return ``'exact'``, ``'prefix'``, or ``None`` when matching a backend route and literal client URL."""
+    parts = backend_route.strip().split(" ", 1)
+    if len(parts) == 2:
+        b_method, b_path = parts[0].upper(), parts[1]
+    else:
+        b_method, b_path = "", parts[0]
+    c_method = (client_method or "").upper()
+    if b_method and b_method not in ("ROUTE", "ALL") and c_method and b_method != c_method:
+        return None
+    b_segs = _canonical_route_segments(b_path)
+    c_segs = _canonical_route_segments(client_url)
+    if not b_segs or not c_segs:
+        return None
+    if b_segs == c_segs:
+        return "exact"
+    if len(c_segs) >= len(b_segs) and c_segs[: len(b_segs)] == b_segs:
+        return "prefix"
+    if len(b_segs) >= len(c_segs) and b_segs[: len(c_segs)] == c_segs:
+        return "prefix"
+    return None
+
+
+def _extract_router_prefix(call: ast.Call) -> str:
+    fn = call.func
+    cname = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else "")
+    if cname not in ("APIRouter", "Blueprint"):
+        return ""
+    for kw in call.keywords:
+        if kw.arg in ("prefix", "url_prefix") and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+            return normalize_route_path(kw.value.value)
+    return ""
+
+
+def _extract_python_api_call(call: ast.Call, scope: str, api_prefixes: list[str]) -> dict[str, Any] | None:
+    if not call.args or not isinstance(call.args[0], ast.Constant) or not isinstance(call.args[0].value, str):
+        return None
+    url = call.args[0].value
+    if not url.startswith("/"):
+        return None
+    fn = call.func
+    method = ""
+    matched = False
+    if (isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name)
+            and fn.value.id in ("requests", "httpx") and fn.attr in ("get", "post", "put", "delete", "patch")):
+        method = fn.attr.upper()
+        matched = True
+    if not matched and api_prefixes and any(url.startswith(p) for p in api_prefixes):
+        matched = True
+    if not matched:
+        return None
+    return {"method": method, "url": normalize_route_path(url), "line": call.lineno, "caller": scope}
+
+
+def _python_route(deco: ast.expr, route_prefixes: dict[str, str] | None = None) -> str:
     """``@app.get('/x')`` / ``@router.route('/x')`` -> ``GET /x`` (Flask, FastAPI, ...)."""
     if (isinstance(deco, ast.Call) and isinstance(deco.func, ast.Attribute)
             and deco.func.attr in _HTTP_METHODS and deco.args
             and isinstance(deco.args[0], ast.Constant) and isinstance(deco.args[0].value, str)):
-        return f"{deco.func.attr.upper()} {deco.args[0].value}"
+        raw_path = deco.args[0].value
+        owner_name = deco.func.value.id if isinstance(deco.func.value, ast.Name) else ""
+        pfx = (route_prefixes or {}).get(owner_name, "")
+        if pfx and not raw_path.startswith(pfx):
+            full_path = normalize_route_path(f"{pfx}/{raw_path}")
+        else:
+            full_path = normalize_route_path(raw_path)
+        return f"{deco.func.attr.upper()} {full_path}"
     return ""
 
 

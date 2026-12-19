@@ -391,6 +391,60 @@
       fill: var(--scenario-color, var(--accent-blue));
       filter: drop-shadow(0 0 4px var(--scenario-color, var(--accent-blue)));
     }
+    .bridge-edge-table {
+      fill: none;
+      stroke: #06B6D4;
+      stroke-width: 2;
+      stroke-dasharray: 6 4;
+      cursor: pointer;
+      opacity: 0.85;
+    }
+    .bridge-edge-table:hover {
+      stroke-width: 3;
+      opacity: 1;
+    }
+    .bridge-edge-api {
+      fill: none;
+      stroke: #A855F7;
+      stroke-width: 2;
+      stroke-dasharray: 5 3;
+      cursor: pointer;
+      opacity: 0.85;
+    }
+    .bridge-edge-api:hover {
+      stroke-width: 3;
+      opacity: 1;
+    }
+    .overlay-controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+    .overlay-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .overlay-toggle:hover {
+      border-color: var(--accent-blue);
+      color: var(--text-primary);
+    }
+    .overlay-toggle.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent-blue);
+      color: var(--text-primary);
+    }
 
     /* --- SLIDE-OVER CODE & CITATIONS DRAWER (NotebookLM Style) --- */
     .drawer-overlay {
@@ -731,6 +785,7 @@
       <button id="btnPlayScenario" class="btn">▶ Play</button>
       <button id="btnCloseScenario" class="btn" data-i18n="close">✕ Close</button>
     </div>
+    <div class="overlay-controls" id="overlayControls"></div>
   </div>
 
   <!-- VIEWPORT SVG CANVAS -->
@@ -743,10 +798,15 @@
         <marker id="arrowhead-active" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
           <polygon points="0 0, 8 3, 0 6" fill="var(--scenario-color, #38BDF8)" />
         </marker>
+        <marker id="arrowhead-api" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#A855F7" />
+        </marker>
       </defs>
       <g id="viewportGroup">
         <g id="zonesLayer"></g>
         <g id="edgesLayer"></g>
+        <g id="bridgeTableLayer" style="display: none;"></g>
+        <g id="bridgeApiLayer" style="display: none;"></g>
         <g id="nodesLayer"></g>
       </g>
     </svg>
@@ -848,14 +908,18 @@
               export_svg: "⬇ SVG", export_svg_t: "Download standalone SVG",
               lbl_reviews: "AI Review Verdicts", v_bug: "🔴 Bug", v_risk: "🟡 Risk", v_ok: "🟢 Intentional", v_info: "🔵 Note", fix_prefix: "Suggestion: ",
               lbl_source: "Source location (ground truth)", lbl_summary: "Responsibility", lbl_methods: "Key functions & signals",
-              lbl_rules: "Rules & conventions", lbl_links: "Connected components" },
+              lbl_rules: "Rules & conventions", lbl_links: "Connected components",
+              bridge_table: "Shared Data", bridge_api: "API",
+              bridge_detail_tables: "Shared SQL tables", bridge_detail_api: "Matched HTTP endpoints" },
         tr: { brand: "MİMARİ HARİTA", search: "Düğüm, dosya veya kural ara (Ctrl+K)...", theme: "Koyu/Açık tema değiştir",
               reset: "Merkeze hizala", prev: "Önceki", next: "Sonraki adım", play: "▶ Oynat", pause: "⏸ Duraklat", close: "✕ Kapat",
               step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_mindmap: "🧠 Zihin Haritasında Göster", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
               export_svg: "⬇ SVG", export_svg_t: "SVG olarak indir",
               lbl_reviews: "AI İnceleme Kararları", v_bug: "🔴 Hata", v_risk: "🟡 Risk", v_ok: "🟢 Bilinçli Tasarım", v_info: "🔵 Not", fix_prefix: "Öneri: ",
               lbl_source: "Kaynak kod konumu (gerçek kaynak)", lbl_summary: "Mimari sorumluluk", lbl_methods: "Kritik fonksiyon ve sinyaller",
-              lbl_rules: "İş kuralları ve standartlar", lbl_links: "Bağlantılı bileşenler" }
+              lbl_rules: "İş kuralları ve standartlar", lbl_links: "Bağlantılı bileşenler",
+              bridge_table: "Paylaşılan Veri", bridge_api: "API",
+              bridge_detail_tables: "Paylaşılan SQL tabloları", bridge_detail_api: "Eşleşen HTTP uç noktaları" }
       };
       const L = Object.assign({}, I18N[ARCH_DATA.lang] || I18N.en, ARCH_DATA.labels || {});
       document.querySelectorAll("[data-i18n]").forEach(el => { if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n]; });
@@ -992,6 +1056,92 @@
 
         edgesLayer.appendChild(path);
       });
+
+      // --- RENDER CROSS-STACK BRIDGES (OFF BY DEFAULT) ---
+      const overlayControls = document.getElementById("overlayControls");
+      const bridgeTableLayer = document.getElementById("bridgeTableLayer");
+      const bridgeApiLayer = document.getElementById("bridgeApiLayer");
+      const bridges = ARCH_DATA.bridges || {};
+      const tableBridges = bridges.shared_table || [];
+      const apiBridges = bridges.api_call || [];
+
+      function buildCurvePath(fromPos, toPos) {
+        const x1 = fromPos.x + fromPos.width / 2;
+        const y1 = fromPos.y + fromPos.height;
+        const x2 = toPos.x + toPos.width / 2;
+        const y2 = toPos.y;
+        if (Math.abs(fromPos.y - toPos.y) < 10) {
+          const sx = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
+          const ex = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
+          const sy = fromPos.y + fromPos.height / 2;
+          return `M ${sx} ${sy} C ${(sx + ex) / 2} ${sy - 36}, ${(sx + ex) / 2} ${sy - 36}, ${ex} ${sy}`;
+        }
+        const midY = (y1 + y2) / 2;
+        return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+      }
+
+      function escapeHtml(s) {
+        return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+
+      function showBridgeDrawer(title, subtitle, items) {
+        document.getElementById("drawerType").textContent = subtitle;
+        document.getElementById("drawerTitle").textContent = title;
+        document.getElementById("drawerLoc").textContent = "";
+        document.getElementById("drawerBody").innerHTML = `<div class="drawer-section"><h4>${escapeHtml(subtitle)}</h4><ul class="method-list">${items.map(it => `<li>${escapeHtml(it)}</li>`).join("")}</ul></div>`;
+        document.getElementById("detailDrawer").classList.add("open");
+      }
+
+      function addOverlayToggle(id, label, count, onToggle) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = id;
+        btn.className = "overlay-toggle";
+        btn.textContent = `${label} (${count})`;
+        btn.addEventListener("click", () => {
+          const active = btn.classList.toggle("active");
+          onToggle(active);
+        });
+        overlayControls.appendChild(btn);
+      }
+
+      if (tableBridges.length) {
+        tableBridges.forEach(b => {
+          const fp = nodePositions[b.from], tp = nodePositions[b.to];
+          if (!fp || !tp) return;
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("class", "bridge-edge-table");
+          p.setAttribute("d", buildCurvePath(fp, tp));
+          p.addEventListener("click", e => {
+            e.stopPropagation();
+            showBridgeDrawer(`${b.from.replace(/^mod_/, "")} ↔ ${b.to.replace(/^mod_/, "")}`, L.bridge_detail_tables, b.tables || []);
+          });
+          bridgeTableLayer.appendChild(p);
+        });
+        addOverlayToggle("toggleBridgeTable", L.bridge_table, tableBridges.length, on => {
+          bridgeTableLayer.style.display = on ? "" : "none";
+        });
+      }
+
+      if (apiBridges.length) {
+        apiBridges.forEach(b => {
+          const fp = nodePositions[b.from], tp = nodePositions[b.to];
+          if (!fp || !tp) return;
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("class", "bridge-edge-api");
+          p.setAttribute("d", buildCurvePath(fp, tp));
+          p.setAttribute("marker-end", "url(#arrowhead-api)");
+          p.addEventListener("click", e => {
+            e.stopPropagation();
+            const items = (b.endpoints || []).map(ep => `${ep} [${b.confidence || "exact"}]`);
+            showBridgeDrawer(`${b.from.replace(/^mod_/, "")} → ${b.to.replace(/^mod_/, "")}`, L.bridge_detail_api, items);
+          });
+          bridgeApiLayer.appendChild(p);
+        });
+        addOverlayToggle("toggleBridgeApi", L.bridge_api, apiBridges.length, on => {
+          bridgeApiLayer.style.display = on ? "" : "none";
+        });
+      }
 
       const archMeasureCanvas = document.createElement("canvas");
       const archMeasureCtx = archMeasureCanvas.getContext("2d");
@@ -1585,8 +1735,10 @@
         return result ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : "56, 189, 248";
       }
 
-      // Hide scenario bar when the spec has none
-      if (!(ARCH_DATA.scenarios || []).length) document.querySelector('.scenario-bar').style.display = 'none';
+      // Hide scenario bar only when both scenarios and overlay toggles are empty
+      if (!(ARCH_DATA.scenarios || []).length && !overlayControls.children.length) {
+        document.querySelector('.scenario-bar').style.display = 'none';
+      }
       resetView();
     });
   </script>

@@ -13,7 +13,7 @@ from typing import Any
 from .config import Config, load_config
 from .docs import query_findings
 from .flow import analyze_python_file
-from .scanner import CACHE_VERSION, CodeGraph, is_test_file, iter_source_file_stats
+from .scanner import CACHE_VERSION, CodeGraph, is_test_file, iter_source_file_stats, match_route_url
 
 QUERY_KINDS: tuple[str, ...] = (
     "callers",
@@ -476,13 +476,33 @@ def query_search(data: dict[str, Any], target: str, limit: int = 40) -> dict[str
                     add(1, "doc", rel, int(sym["line"]), qual, {"doc": sdoc, "scope": "symbol"})
 
     if scope in (None, "route"):
+        all_api_calls: list[tuple[str, dict[str, Any]]] = []
+        for c_rel, c_info in files.items():
+            for ac in c_info.get("api_calls") or []:
+                all_api_calls.append((c_rel, ac))
         for rel, info in files.items():
             for r in info.get("routes") or []:
                 route_str = str(r.get("route") or "")
                 handler = str(r.get("handler") or "")
                 if q in route_str.lower() or q in handler.lower():
                     rank = 0 if route_str.lower() == q else 1
-                    add(rank, "route", rel, int(r.get("line") or 1), route_str, {"handler": handler})
+                    clients: list[dict[str, Any]] = []
+                    for c_rel, ac in all_api_calls:
+                        conf = match_route_url(route_str, str(ac.get("url") or ""), str(ac.get("method") or ""))
+                        if conf:
+                            clients.append({
+                                "file": c_rel,
+                                "line": int(ac.get("line") or 1),
+                                "caller": str(ac.get("caller") or "<module>"),
+                                "url": str(ac.get("url") or ""),
+                                "method": str(ac.get("method") or ""),
+                                "confidence": conf,
+                            })
+                    clients.sort(key=lambda c: (c["confidence"] != "exact", c["file"], c["line"]))
+                    add(rank, "route", rel, int(r.get("line") or 1), route_str, {
+                        "handler": handler,
+                        "clients": clients[:15],
+                    })
 
     if scope in (None, "table"):
         table_files: dict[str, list[str]] = defaultdict(list)
@@ -495,8 +515,23 @@ def query_search(data: dict[str, Any], target: str, limit: int = 40) -> dict[str
             if q in tbl.lower():
                 rank = 0 if tbl.lower() == q else 1
                 refs = sorted(table_files.get(tbl, []))
-                add(rank, "table", refs[0] if refs else "<schema>", 0, tbl, {
-                    "files": refs[:10],
+                by_mod: dict[str, list[str]] = defaultdict(list)
+                for ref in refs:
+                    by_mod[_module_bucket(ref)].append(ref)
+                # Round-robin across modules/stacks so alphabetically earlier stack never hides others
+                balanced: list[str] = []
+                buckets = [list(by_mod[k]) for k in sorted(by_mod)]
+                idx = 0
+                while len(balanced) < 10 and any(idx < len(b) for b in buckets):
+                    for b in buckets:
+                        if idx < len(b):
+                            balanced.append(b[idx])
+                            if len(balanced) >= 10:
+                                break
+                    idx += 1
+                add(rank, "table", balanced[0] if balanced else "<schema>", 0, tbl, {
+                    "files": balanced,
+                    "files_by_module": {k: by_mod[k][:5] for k in sorted(by_mod)},
                     "file_count": len(refs),
                     "has_ddl": tbl.lower() in schemas,
                 })
@@ -558,7 +593,13 @@ def format_search_result(res: dict[str, Any]) -> str:
             lines.append(f"  [doc] {m['label']} @ {m['file']}:{m['line']} — {m['doc']}")
         elif mtype == "route":
             handler = f" -> {m['handler']}" if m.get("handler") else ""
-            lines.append(f"  [route] {m['label']} @ {m['file']}:{m['line']}{handler}")
+            clients = m.get("clients") or []
+            cli_txt = ""
+            if clients:
+                cli_txt = " | clients: " + ", ".join(
+                    f"{c['file']}:{c['line']} [{c['confidence']}]" for c in clients[:4]
+                )
+            lines.append(f"  [route] {m['label']} @ {m['file']}:{m['line']}{handler}{cli_txt}")
         elif mtype == "table":
             ddl = " [DDL]" if m.get("has_ddl") else ""
             refs = ", ".join(m.get("files") or []) or "(schema only)"

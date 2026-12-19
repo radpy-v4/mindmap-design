@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import Config, _legacy_slugify
-from .modules import detect_cycles, module_edges
+from .modules import build_bridge_edges, detect_cycles, module_edges
 from .render import load_reviews
 from .scanner import CodeGraph, glob_match
 
@@ -36,6 +36,9 @@ TEXT = {
         "cycles_h": "Circular Dependencies (Tarjan SCC)",
         "mod_cycles": "Module cycles ({n})",
         "file_cycles": "File cycles ({n})",
+        "bridges_h": "Cross-Stack Bridges",
+        "bridges_table": "Shared SQL tables",
+        "bridges_api": "HTTP API calls",
     },
     "tr": {
         "hub_title": "{name} — Mimari Dokümantasyon Merkezi",
@@ -60,6 +63,9 @@ TEXT = {
         "cycles_h": "Döngüsel Bağımlılıklar (Tarjan SCC)",
         "mod_cycles": "Modül döngüleri ({n})",
         "file_cycles": "Dosya döngüleri ({n})",
+        "bridges_h": "Çapraz-Yığın Köprüleri",
+        "bridges_table": "Paylaşılan SQL tabloları",
+        "bridges_api": "HTTP API çağrıları",
     },
 }
 
@@ -257,6 +263,15 @@ def write_docs(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config, out
                 hub.append(f"- `{' -> '.join([*cyc, cyc[0]])}`")
             hub.append("")
 
+    bridges = build_bridge_edges(graph, edge_modules)
+    if bridges["shared_table"] or bridges["api_call"]:
+        hub.extend(["", f"## {t['bridges_h']}", ""])
+        for b in bridges["shared_table"][:20]:
+            hub.append(f"- **{t['bridges_table']}:** `{b['from'][4:]}` ↔ `{b['to'][4:]}` ({', '.join(b['tables'][:6])})")
+        for b in bridges["api_call"][:20]:
+            hub.append(f"- **{t['bridges_api']}:** `{b['from'][4:]}` → `{b['to'][4:]}` ({', '.join(b['endpoints'][:6])}) [{b['confidence']}]")
+        hub.append("")
+
     hub_path = out_dir / "README.md"
     hub_path.write_text("\n".join(hub) + "\n", encoding="utf-8")
     return [hub_path, *written]
@@ -396,6 +411,9 @@ STATIC_TEXT = {
         "cycles_h": "Circular Dependencies (Tarjan SCC)",
         "mod_cycles": "Module cycles ({n})",
         "file_cycles": "File cycles ({n})",
+        "bridges_h": "Cross-Stack Bridges",
+        "bridges_table": "Shared SQL tables",
+        "bridges_api": "HTTP API calls",
         "cycles_cap": "_Showing {k} of {n} file cycles._",
         "arch_h": "Architectural Rule Violations ({n})",
         "col_rule": "Rule",
@@ -429,6 +447,9 @@ STATIC_TEXT = {
         "cycles_h": "Döngüsel Bağımlılıklar (Tarjan SCC)",
         "mod_cycles": "Modül döngüleri ({n})",
         "file_cycles": "Dosya döngüleri ({n})",
+        "bridges_h": "Çapraz-Yığın Köprüleri",
+        "bridges_table": "Paylaşılan SQL tabloları",
+        "bridges_api": "HTTP API çağrıları",
         "cycles_cap": "_{n} dosya döngüsünden {k} tanesi gösteriliyor._",
         "arch_h": "Mimari Kural İhlalleri ({n})",
         "col_rule": "Kural",
