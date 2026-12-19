@@ -190,6 +190,36 @@
       background: var(--accent-blue);
       color: #000;
     }
+    .app-version:empty { display: none; }
+    body.in-studio {
+      --header-height: 0px;
+      --scenario-bar-height: 44px;
+    }
+    body.in-studio .header { display: none; }
+    body.in-studio .scenario-bar {
+      padding: 0 16px;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    body.in-studio .scenario-bar::-webkit-scrollbar { display: none; }
+    body.in-studio .search-input {
+      width: 195px;
+      padding: 5px 10px 5px 30px;
+      border-radius: 7px;
+      font-size: 12px;
+    }
+    body.in-studio .search-input:focus { width: 230px; }
+    body.in-studio .btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    body.in-studio .overlay-controls {
+      flex-wrap: nowrap;
+      margin-left: auto;
+    }
 
     /* --- SCENARIO BAR (Guided Story Walkthroughs) --- */
     .scenario-bar {
@@ -924,6 +954,16 @@
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       // --- STATE ---
+      if (window.parent !== window) {
+        document.body.classList.add("in-studio");
+        const bar = document.querySelector(".scenario-bar");
+        const sbox = document.querySelector(".search-box");
+        const rst = document.getElementById("btnResetView");
+        const exp = document.getElementById("btnExportSvg");
+        if (bar && sbox) bar.prepend(sbox);
+        if (bar && rst) bar.appendChild(rst);
+        if (bar && exp) bar.appendChild(exp);
+      }
       let zoom = 1.0;
       let panX = 40;
       let panY = 40;
@@ -1876,8 +1916,8 @@
         return result ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : "56, 189, 248";
       }
 
-      // Hide scenario bar only when both scenarios and overlay toggles are empty
-      if (!(ARCH_DATA.scenarios || []).length && !overlayControls.children.length) {
+      // Hide scenario bar only in standalone mode when both scenarios and overlay toggles are empty
+      if (!document.body.classList.contains("in-studio") && !(ARCH_DATA.scenarios || []).length && !overlayControls.children.length) {
         document.querySelector('.scenario-bar').style.display = 'none';
       }
       resetView();

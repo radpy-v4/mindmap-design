@@ -360,6 +360,79 @@
       gap: 8px;
       z-index: 100;
     }
+
+    /* SHARED BOTTOM-RIGHT ZOOM HUD & STUDIO DOCKED TOOLBAR */
+    .canvas-hud-controls {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+      display: flex;
+      gap: 4px;
+      z-index: 80;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    }
+    .hud-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .hud-btn:hover { background: var(--border); color: var(--text); }
+
+    body.in-studio .brand-box,
+    body.in-studio #btnTheme { display: none; }
+    body.in-studio .top-bar {
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 44px;
+      padding: 0 16px;
+      background: var(--panel-bg);
+      border-bottom: 1px solid var(--border);
+      pointer-events: auto;
+    }
+    body.in-studio .tools-box {
+      width: 100%;
+      background: transparent;
+      backdrop-filter: none;
+      border: none;
+      box-shadow: none;
+      padding: 0;
+      align-items: center;
+      gap: 6px;
+    }
+    body.in-studio .search-input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 10px;
+      width: 220px;
+      margin-right: auto;
+    }
+    body.in-studio .search-input:focus { width: 260px; }
+    body.in-studio .btn {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 10px;
+    }
+    body.in-studio #canvas-container {
+      top: 44px;
+      height: calc(100vh - 44px);
+    }
+    body.in-studio .side-panel {
+      top: 44px;
+      height: calc(100vh - 44px);
+      border-top: none;
+      border-top-left-radius: 0;
+    }
   </style>
 </head>
 <body>
@@ -388,6 +461,12 @@
       <g id="viewport"></g>
     </svg>
   </main>
+
+  <div class="canvas-hud-controls">
+    <button class="hud-btn" id="btnZoomIn">+</button>
+    <button class="hud-btn" id="btnZoomResetHud">100%</button>
+    <button class="hud-btn" id="btnZoomOut">-</button>
+  </div>
 
   <!-- SIDE PANEL FOR NOTEBOOKLM STYLE CITATIONS -->
   <aside class="side-panel" id="sidePanel">
@@ -477,7 +556,28 @@
 
     function updateTransform() {
       viewport.setAttribute('transform', `translate(${translateX}, ${translateY}) scale(${currentScale})`);
+      const hudPct = document.getElementById('btnZoomResetHud');
+      if (hudPct) hudPct.textContent = `${Math.round(currentScale * 100)}%`;
     }
+
+    if (window.parent !== window) document.body.classList.add('in-studio');
+    (function wireZoomHud() {
+      const zoomBy = (factor) => {
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight / 2;
+        const next = Math.min(Math.max(0.15, currentScale * factor), 4);
+        translateX = cx - (cx - translateX) * (next / currentScale);
+        translateY = cy - (cy - translateY) * (next / currentScale);
+        currentScale = next;
+        updateTransform();
+      };
+      const zin = document.getElementById('btnZoomIn');
+      const zout = document.getElementById('btnZoomOut');
+      const zrst = document.getElementById('btnZoomResetHud');
+      if (zin) zin.addEventListener('click', () => zoomBy(1.15));
+      if (zout) zout.addEventListener('click', () => zoomBy(0.85));
+      if (zrst) zrst.addEventListener('click', () => { resetView(); });
+    })();
 
     // PAN & ZOOM
     container.addEventListener('mousedown', (e) => {

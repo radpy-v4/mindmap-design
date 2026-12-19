@@ -223,10 +223,11 @@
       user-select: none;
     }
     .findings-strip {
+      flex-shrink: 0;
       border-bottom: 1px solid var(--border);
       padding: 10px 14px;
       background: var(--bg);
-      max-height: 170px;
+      max-height: 220px;
       overflow-y: auto;
     }
     .findings-header {
@@ -337,6 +338,37 @@
       .code-pane { flex: 0 0 45%; width: 100%; min-width: 0; max-width: 100%; height: 45%; border-top: 1px solid var(--border); }
       .workspace.code-hidden .code-pane { display: none; }
     }
+    .canvas-hud-controls {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+      display: flex;
+      gap: 4px;
+      z-index: 20;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    }
+    .hud-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .hud-btn:hover { background: var(--surface-2); color: var(--text); }
+    body.in-studio .topbar { height: 44px; padding: 0 16px; }
+    body.in-studio .brand,
+    body.in-studio #btnTheme { display: none; }
+    body.in-studio .controls { width: 100%; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    body.in-studio .controls::-webkit-scrollbar { display: none; }
+    body.in-studio .fn-select { margin-right: auto; padding: 5px 10px; }
+    body.in-studio .btn { padding: 5px 10px; white-space: nowrap; flex-shrink: 0; }
   </style>
 </head>
 <body>
@@ -347,9 +379,6 @@
     </div>
     <div class="controls">
       <select id="fnSelect" class="fn-select"></select>
-      <button class="btn" id="btnZoomIn">+</button>
-      <button class="btn" id="btnZoomReset">100%</button>
-      <button class="btn" id="btnZoomOut">-</button>
       <button class="btn" id="btnExportSvg" data-i18n="export_svg">⬇ SVG</button>
       <button class="btn btn-toggle is-active" id="btnToggleCode" type="button" aria-pressed="true" aria-controls="codePane" data-i18n="code_pane" data-i18n-title="toggle_code_hide_t" title="Hide code panel (P)">◧ Code Panel</button>
       <button class="btn" id="btnFlowOpenMindmap" data-i18n-title="open_mindmap_t" style="display:none;" title="Show in Mind Map">🧠</button>
@@ -387,6 +416,11 @@
         </defs>
         <g id="flowViewport"></g>
       </svg>
+      <div class="canvas-hud-controls">
+        <button class="hud-btn" id="btnZoomIn">+</button>
+        <button class="hud-btn" id="btnZoomReset">100%</button>
+        <button class="hud-btn" id="btnZoomOut">-</button>
+      </div>
     </section>
 
     <div class="pane-splitter" id="paneSplitter" role="separator" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="65" aria-valuenow="44" tabindex="0" data-i18n-title="splitter_t" title="Drag to resize · Double-click to reset"></div>
@@ -460,6 +494,7 @@
     const btnFlowOpenMindmap = document.getElementById("btnFlowOpenMindmap");
     const btnFlowOpenArch = document.getElementById("btnFlowOpenArch");
     if (window.parent !== window) {
+      document.body.classList.add("in-studio");
       btnFlowOpenMindmap.style.display = "inline-block";
       btnFlowOpenArch.style.display = "inline-block";
       btnFlowOpenMindmap.addEventListener("click", () => {
