@@ -200,6 +200,10 @@ _JS_IMPORT = re.compile(
     r"""(?:import|export)\s+(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]"""
     r"""|require\(\s*['"]([^'"]+)['"]\s*\)|import\(\s*['"]([^'"]+)['"]\s*\)"""
 )
+_JS_REEXPORT = re.compile(
+    r"""^\s*export\s+(?:\*(?:\s+as\s+[A-Za-z_$][\w$]*)?|\{[^}]*\}|type\s+\{[^}]*\})\s+from\s+['"]([^'"]+)['"]""",
+    re.M,
+)
 _JS_CLASS = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)(?:\s+extends\s+([A-Za-z_$][\w$.]*))?")
 _JS_FUNC = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)")
 _JS_ARROW = re.compile(r"^\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:React\.)?(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::\s*[^=]+)?=>")
@@ -282,6 +286,7 @@ class CodeGraph:
         self._raw_py_meta: dict[str, dict[str, Any]] = {}
         self._exact_edge_targets: dict[str, set[str]] = defaultdict(set)
         self._exact_edge_lines: dict[tuple[str, str], int] = {}
+        self._tsconfigs: list[tuple[str, str, list[tuple[str, list[str]]]]] = []
 
     # ---- scanning
 
@@ -350,6 +355,7 @@ class CodeGraph:
             self.files[rel] = info
             for sym in info["symbols"]:
                 self.definitions[sym["name"]].append({**sym, "file": rel})
+        self._tsconfigs = self._load_tsconfig_paths()
         self._collect_callers()
         self._resolve_edges()
         return self
@@ -566,6 +572,15 @@ class CodeGraph:
             imp_spec = next(g for g in m.groups() if g)
             info["imports"].append(imp_spec)
             import_lines.setdefault(imp_spec, joined_js.count("\n", 0, m.start()) + 1)
+        reexports: list[str] = []
+        for rm in _JS_REEXPORT.finditer(joined_js):
+            spec = rm.group(1)
+            reexports.append(spec)
+            if spec not in info["imports"]:
+                info["imports"].append(spec)
+            import_lines.setdefault(spec, joined_js.count("\n", 0, rm.start()) + 1)
+        if reexports:
+            info["reexports"] = list(dict.fromkeys(reexports))
 
         brace_depth = 0
         class_stack: list[tuple[str, int]] = []
@@ -890,6 +905,23 @@ class CodeGraph:
                         targets.add(t)
                         if imp in imp_lines:
                             record_line(rel, t, int(imp_lines[imp]))
+                        # Follow barrel re-exports (cycle-guarded, max depth 3)
+                        queue: list[tuple[str, int]] = [(t, 1)]
+                        seen_barrels: set[str] = {rel, t}
+                        while queue:
+                            cur_barrel, depth = queue.pop(0)
+                            if depth > 3:
+                                continue
+                            b_info = self.files.get(cur_barrel) or {}
+                            for re_spec in b_info.get("reexports") or []:
+                                rt = self._resolve_js(cur_barrel, re_spec)
+                                if rt and rt not in seen_barrels:
+                                    seen_barrels.add(rt)
+                                    targets.add(rt)
+                                    if imp in imp_lines:
+                                        record_line(rel, rt, int(imp_lines[imp]))
+                                    if (self.files.get(rt) or {}).get("reexports"):
+                                        queue.append((rt, depth + 1))
             else:
                 idents = self._raw_idents.get(rel) or info.get("idents") or []
                 targets.update(class_owner[i] for i in idents if i in class_owner)
@@ -930,13 +962,88 @@ class CodeGraph:
                 return next(iter(hits))
         return None
 
+    def _load_tsconfig_paths(self) -> list[tuple[str, str, list[tuple[str, list[str]]]]]:
+        """Discover ``tsconfig.json`` / ``jsconfig.json`` files without following symlinks."""
+        candidate_dirs: set[Path] = {self.root}
+        for rel, info in self.files.items():
+            if info.get("lang") in ("javascript", "typescript"):
+                cur = (self.root / rel).parent
+                while cur != self.root and self.root in cur.parents:
+                    candidate_dirs.add(cur)
+                    cur = cur.parent
+        configs: list[tuple[str, str, list[tuple[str, list[str]]]]] = []
+        seen_files: set[Path] = set()
+        for d in sorted(candidate_dirs, key=lambda p: (-len(p.parts), p.as_posix())):
+            for fname in ("tsconfig.json", "jsconfig.json"):
+                cfg_path = d / fname
+                if cfg_path in seen_files or cfg_path.is_symlink() or not cfg_path.is_file():
+                    continue
+                seen_files.add(cfg_path)
+                try:
+                    raw_text = cfg_path.read_text(encoding="utf-8", errors="ignore")
+                    parsed = json.loads(_strip_jsonc(raw_text))
+                except (OSError, ValueError, TypeError):
+                    continue
+                if not isinstance(parsed, dict):
+                    continue
+                opts = parsed.get("compilerOptions")
+                if not isinstance(opts, dict):
+                    continue
+                base_raw = str(opts.get("baseUrl") or ".").strip() or "."
+                cfg_rel = "" if d == self.root else d.relative_to(self.root).as_posix()
+                base_norm = os.path.normpath((Path(cfg_rel) / base_raw).as_posix() if cfg_rel else base_raw).replace("\\", "/")
+                if base_norm == ".":
+                    base_norm = ""
+                raw_paths = opts.get("paths")
+                path_rules: list[tuple[str, list[str]]] = []
+                if isinstance(raw_paths, dict):
+                    for pat, targets in raw_paths.items():
+                        if isinstance(pat, str) and isinstance(targets, list):
+                            t_list = [str(t).strip() for t in targets if isinstance(t, str) and t.strip()]
+                            if t_list:
+                                path_rules.append((pat, t_list))
+                    path_rules.sort(key=lambda kv: -len(kv[0].split("*", 1)[0]))
+                if path_rules or base_raw != ".":
+                    configs.append((cfg_rel, base_norm, path_rules))
+        return configs
+
     def _resolve_js(self, rel: str, spec: str) -> str | None:
+        bases: list[Path] = []
         if spec.startswith("."):
-            base = Path(os.path.normpath((Path(rel).parent / spec).as_posix()))
-            bases = [base]
-        elif spec.startswith(("@/", "~/")):
-            bases = [Path("src") / spec[2:], Path(spec[2:])]
+            bases.append(Path(os.path.normpath((Path(rel).parent / spec).as_posix())))
         else:
+            for cfg_rel, base_norm, path_rules in self._tsconfigs:
+                if cfg_rel and not (rel == cfg_rel or rel.startswith(cfg_rel + "/")):
+                    continue
+                matched_alias = False
+                for pat, targets in path_rules:
+                    if "*" in pat:
+                        prefix, suffix = pat.split("*", 1)
+                        if spec.startswith(prefix) and spec.endswith(suffix):
+                            mid = spec[len(prefix): len(spec) - len(suffix) if suffix else len(spec)]
+                            for tgt in targets:
+                                mapped = tgt.replace("*", mid)
+                                joined = f"{base_norm}/{mapped}" if base_norm else mapped
+                                bases.append(Path(os.path.normpath(joined)))
+                            matched_alias = True
+                            break
+                    elif spec == pat:
+                        for tgt in targets:
+                            joined = f"{base_norm}/{tgt}" if base_norm else tgt
+                            bases.append(Path(os.path.normpath(joined)))
+                        matched_alias = True
+                        break
+                if matched_alias:
+                    break
+            if not bases and spec.startswith(("@/", "~/")):
+                bases.extend([Path("src") / spec[2:], Path(spec[2:])])
+            elif not bases and not spec.startswith("/"):
+                for cfg_rel, base_norm, _ in self._tsconfigs:
+                    if cfg_rel and not (rel == cfg_rel or rel.startswith(cfg_rel + "/")):
+                        continue
+                    if base_norm:
+                        bases.append(Path(os.path.normpath(f"{base_norm}/{spec}")))
+        if not bases:
             return None
         for base in bases:
             stem = base.as_posix()
@@ -1103,6 +1210,43 @@ def _python_route(deco: ast.expr) -> str:
             and isinstance(deco.args[0], ast.Constant) and isinstance(deco.args[0].value, str)):
         return f"{deco.func.attr.upper()} {deco.args[0].value}"
     return ""
+
+
+def _strip_jsonc(text: str) -> str:
+    """Strip // comments, /* */ block comments, and trailing commas from JSONC text."""
+    out: list[str] = []
+    i, n = 0, len(text)
+    in_str = False
+    while i < n:
+        ch = text[i]
+        if in_str:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if ch == '"':
+            in_str = True
+            out.append(ch)
+            i += 1
+        elif ch == "/" and i + 1 < n and text[i + 1] == "/":
+            i += 2
+            while i < n and text[i] not in ("\n", "\r"):
+                i += 1
+        elif ch == "/" and i + 1 < n and text[i + 1] == "*":
+            i += 2
+            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+                i += 1
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    cleaned = "".join(out)
+    return re.sub(r",\s*([}\]])", r"\1", cleaned)
 
 
 def glob_match(rel: str, patterns: list[str]) -> bool:
