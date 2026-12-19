@@ -195,7 +195,7 @@
       --header-height: 0px;
       --scenario-bar-height: 44px;
     }
-    body.in-studio .header { display: none; }
+    body.in-studio .app-header { display: none; }
     body.in-studio .scenario-bar {
       padding: 0 16px;
       gap: 8px;
@@ -506,6 +506,124 @@
       border-radius: 6px;
       background: var(--bg-card);
       white-space: nowrap;
+    }
+    .diag-bridge-edge {
+      fill: none;
+      stroke: #EF4444;
+      stroke-width: 2.5;
+      stroke-dasharray: 6 3;
+      filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.5));
+    }
+    .node-group.diag-blindspot .node-card {
+      stroke: #F97316 !important;
+      stroke-width: 2 !important;
+      stroke-dasharray: 5 3;
+    }
+    .diag-badge-spof, .diag-badge-bn { display: none; pointer-events: none; }
+    .node-group.diag-spof .diag-badge-spof { display: block; }
+    .node-group.diag-bottleneck .diag-badge-bn { display: block; }
+    .mst-edge { filter: drop-shadow(0 0 5px rgba(20, 184, 166, 0.45)); }
+
+    /* --- DIAGNOSTICS STUDIO SIDE PANELS --- */
+    .diag-panel {
+      position: absolute;
+      top: calc(var(--header-height) + var(--scenario-bar-height));
+      bottom: 0;
+      width: 268px;
+      background: var(--bg-surface);
+      border-color: var(--border);
+      z-index: 35;
+      display: none;
+      flex-direction: column;
+      padding: 14px;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .diag-left-panel { left: 0; border-right: 1px solid var(--border); }
+    .diag-right-panel { right: 0; border-left: 1px solid var(--border); width: 286px; }
+    body.diag-mode .diag-panel { display: flex; }
+    body.diag-mode .canvas-hud-controls { right: 306px; }
+    .diag-panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .diag-switch-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-elevated);
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .diag-switch-card:hover { border-color: var(--accent-blue); }
+    .diag-switch-card.active { border-color: var(--accent-blue); background: rgba(56, 189, 248, 0.08); }
+    .diag-switch-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .diag-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .diag-switch-label { font-size: 12px; font-weight: 600; color: var(--text); }
+    .diag-switch-sub { font-size: 11px; color: var(--text-dim); }
+    .diag-switch-pill {
+      width: 32px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--border);
+      position: relative;
+      flex-shrink: 0;
+      transition: background 0.15s ease;
+    }
+    .diag-switch-pill::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.15s ease;
+    }
+    .diag-switch-card.active .diag-switch-pill { background: var(--accent-blue); }
+    .diag-switch-card.active .diag-switch-pill::after { transform: translateX(14px); }
+    .diag-gauge-card {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .diag-gauge-label { font-size: 11px; color: var(--text-dim); font-weight: 600; }
+    .diag-gauge-val { font-size: 18px; font-weight: 700; color: var(--text); margin-top: 2px; }
+    .diag-gauge-sub { font-size: 10.5px; color: var(--text-dim); margin-top: 2px; }
+    .diag-findings-list { display: flex; flex-direction: column; gap: 6px; }
+    .diag-finding-item {
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-elevated);
+      cursor: pointer;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text);
+    }
+    .diag-finding-item:hover { border-color: var(--accent-blue); }
+    .diag-finding-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+      display: block;
     }
 
     /* --- SLIDE-OVER CODE & CITATIONS DRAWER (NotebookLM Style) --- */
@@ -867,6 +985,7 @@
       <g id="viewportGroup">
         <g id="zonesLayer"></g>
         <g id="edgesLayer"></g>
+        <g id="bridgeDiagLayer" style="display: none;"></g>
         <g id="mstLayer" style="display: none;"></g>
         <g id="bridgeTableLayer" style="display: none;"></g>
         <g id="bridgeApiLayer" style="display: none;"></g>
@@ -875,6 +994,18 @@
       </g>
     </svg>
   </div>
+
+  <!-- DIAGNOSTICS STUDIO SIDE PANELS (OFF BY DEFAULT) -->
+  <aside class="diag-panel diag-left-panel" id="diagLeftPanel">
+    <div class="diag-panel-title" id="diagLeftTitle">Analysis Modules</div>
+    <div id="diagSwitchList" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </aside>
+  <aside class="diag-panel diag-right-panel" id="diagRightPanel">
+    <div class="diag-panel-title" id="diagRightTitle">Audit Report & Metrics</div>
+    <div id="diagGaugesBox" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <div class="diag-panel-title" id="diagFindingsTitle" style="margin-top:4px;">Structural Findings</div>
+    <div class="diag-findings-list" id="diagFindingsList"></div>
+  </aside>
 
   <!-- FLOATING SCENARIO CARD -->
   <div class="scenario-floating-card" id="scenarioFloatingCard">
@@ -986,7 +1117,11 @@
               bridge_table: "Shared Data", bridge_api: "API",
               bridge_detail_tables: "Shared SQL tables", bridge_detail_api: "Matched HTTP endpoints",
               diag_spof: "SPOF", diag_bottleneck: "Bottlenecks", diag_mst: "MST Backbone",
-              diag_ghosts: "AI Ghosts", diag_acyclic: "Acyclic", diag_cycles: "Cycles" },
+              diag_ghosts: "AI Ghosts", diag_acyclic: "Acyclic", diag_cycles: "Cycles",
+              diag_mode_btn: "🩺 Diagnostics", diag_left_h: "Analysis Modules", diag_right_h: "Audit Report & Metrics",
+              diag_findings_h: "Structural Findings", diag_mod_acyclic: "Acyclic Modules", diag_mod_tested: "Tested Hub Files",
+              diag_mod_balance: "Structural Counts", diag_sw_spof: "SPOF & Bridges", diag_sw_bn: "Centrality & Bottlenecks",
+              diag_sw_mst: "Core Backbone (MST)", diag_sw_blind: "Blind Spots & AI Ghosts", diag_sw_cross: "Cross-Stack Bridges" },
         tr: { brand: "MİMARİ HARİTA", search: "Düğüm, dosya veya kural ara (Ctrl+K)...", theme: "Koyu/Açık tema değiştir",
               reset: "Merkeze hizala", prev: "Önceki", next: "Sonraki adım", play: "▶ Oynat", pause: "⏸ Duraklat", close: "✕ Kapat",
               step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_mindmap: "🧠 Zihin Haritasında Göster", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
@@ -997,7 +1132,11 @@
               bridge_table: "Paylaşılan Veri", bridge_api: "API",
               bridge_detail_tables: "Paylaşılan SQL tabloları", bridge_detail_api: "Eşleşen HTTP uç noktaları",
               diag_spof: "SPOF", diag_bottleneck: "Darboğazlar", diag_mst: "MST Omurga",
-              diag_ghosts: "AI Hayaletler", diag_acyclic: "Döngüsüz", diag_cycles: "Döngü" }
+              diag_ghosts: "AI Hayaletler", diag_acyclic: "Döngüsüz", diag_cycles: "Döngü",
+              diag_mode_btn: "🩺 Tanı Modu", diag_left_h: "Analiz Modülleri", diag_right_h: "Denetim Raporu & Metrikler",
+              diag_findings_h: "Yapısal Tespitler", diag_mod_acyclic: "Döngüsüz Modüller", diag_mod_tested: "Testli Hub Dosyalar",
+              diag_mod_balance: "Yapısal Sayımlar", diag_sw_spof: "SPOF & Köprüler", diag_sw_bn: "Merkezilik & Darboğazlar",
+              diag_sw_mst: "Çekirdek Omurga (MST)", diag_sw_blind: "Kör Noktalar & Hayaletler", diag_sw_cross: "Çapraz-Yığın Köprüleri" }
       };
       const L = Object.assign({}, I18N[ARCH_DATA.lang] || I18N.en, ARCH_DATA.labels || {});
       document.querySelectorAll("[data-i18n]").forEach(el => { if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n]; });
@@ -1249,27 +1388,71 @@
 
       // --- DIAGNOSTIC OVERLAYS (OFF BY DEFAULT) ---
       const diag = ARCH_DATA.diagnostics || {};
+      const bridgeDiagLayer = document.getElementById("bridgeDiagLayer");
       const mstLayer = document.getElementById("mstLayer");
       const ghostLayer = document.getElementById("ghostLayer");
       const spofNodes = diag.spof_nodes || [];
+      const diagBridges = diag.bridges || [];
       const bottleneckNodes = diag.bottleneck_nodes || [];
       const mstEdges = diag.mst_edges || [];
+      const untestedHubNodes = diag.untested_hub_nodes || [];
 
-      if (spofNodes.length) {
-        addOverlayToggle("toggleDiagSpof", L.diag_spof, spofNodes.length, on => {
-          spofNodes.forEach(nid => {
-            const el = document.getElementById(`node_${nid}`);
-            if (el) el.classList.toggle("diag-spof", on);
-          });
+      function setSpofActive(on) {
+        spofNodes.forEach(nid => {
+          const el = document.getElementById(`node_${nid}`);
+          if (el) el.classList.toggle("diag-spof", on);
+        });
+        bridgeDiagLayer.style.display = on ? "" : "none";
+        const tb = document.getElementById("toggleDiagSpof");
+        if (tb) tb.classList.toggle("active", on);
+      }
+      function setBottleneckActive(on) {
+        bottleneckNodes.forEach(nid => {
+          const el = document.getElementById(`node_${nid}`);
+          if (el) el.classList.toggle("diag-bottleneck", on);
+        });
+        const tb = document.getElementById("toggleDiagBottleneck");
+        if (tb) tb.classList.toggle("active", on);
+      }
+      function setMstActive(on) {
+        mstLayer.style.display = on ? "" : "none";
+        const tb = document.getElementById("toggleDiagMst");
+        if (tb) tb.classList.toggle("active", on);
+      }
+      function setBlindAndGhostsActive(on) {
+        untestedHubNodes.forEach(nid => {
+          const el = document.getElementById(`node_${nid}`);
+          if (el) el.classList.toggle("diag-blindspot", on);
+        });
+        ghostLayer.style.display = on ? "" : "none";
+        const tb = document.getElementById("toggleDiagGhosts");
+        if (tb) tb.classList.toggle("active", on);
+      }
+      function setCrossStackActive(on) {
+        bridgeTableLayer.style.display = on ? "" : "none";
+        bridgeApiLayer.style.display = on ? "" : "none";
+        const tt = document.getElementById("toggleBridgeTable");
+        const ta = document.getElementById("toggleBridgeApi");
+        if (tt) tt.classList.toggle("active", on);
+        if (ta) ta.classList.toggle("active", on);
+      }
+
+      if (diagBridges.length) {
+        diagBridges.forEach(b => {
+          const fp = nodePositions[b.from], tp = nodePositions[b.to];
+          if (!fp || !tp) return;
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("class", "diag-bridge-edge");
+          p.setAttribute("d", buildCurvePath(fp, tp));
+          bridgeDiagLayer.appendChild(p);
         });
       }
+
+      if (spofNodes.length) {
+        addOverlayToggle("toggleDiagSpof", L.diag_spof, spofNodes.length, on => setSpofActive(on));
+      }
       if (bottleneckNodes.length) {
-        addOverlayToggle("toggleDiagBottleneck", L.diag_bottleneck, bottleneckNodes.length, on => {
-          bottleneckNodes.forEach(nid => {
-            const el = document.getElementById(`node_${nid}`);
-            if (el) el.classList.toggle("diag-bottleneck", on);
-          });
-        });
+        addOverlayToggle("toggleDiagBottleneck", L.diag_bottleneck, bottleneckNodes.length, on => setBottleneckActive(on));
       }
       if (mstEdges.length) {
         mstEdges.forEach(e => {
@@ -1280,9 +1463,7 @@
           p.setAttribute("d", buildCurvePath(fp, tp));
           mstLayer.appendChild(p);
         });
-        addOverlayToggle("toggleDiagMst", L.diag_mst, mstEdges.length, on => {
-          mstLayer.style.display = on ? "" : "none";
-        });
+        addOverlayToggle("toggleDiagMst", L.diag_mst, mstEdges.length, on => setMstActive(on));
       }
       const aiGhosts = (Array.isArray(REVIEWS_DATA) ? REVIEWS_DATA : []).filter(r =>
         ["gap", "missing"].includes(String(r.verdict || "").toLowerCase()) ||
@@ -1325,7 +1506,7 @@
           ghostLayer.appendChild(grp);
         });
         addOverlayToggle("toggleDiagGhosts", L.diag_ghosts, aiGhosts.length, on => {
-          ghostLayer.style.display = on ? "" : "none";
+          setBlindAndGhostsActive(on);
         });
       }
       if (diag.summary) {
@@ -1335,6 +1516,161 @@
         const pct = Math.round((diag.summary.acyclic_module_ratio || 0) * 100);
         pill.textContent = `${L.diag_acyclic}: ${pct}% · ${L.diag_spof}: ${diag.summary.spof_count || 0} · ${L.diag_cycles}: ${diag.summary.cycle_count || 0}`;
         overlayControls.appendChild(pill);
+
+        // Diagnostics Studio Mode button & side panels
+        const diagBtn = document.createElement("button");
+        diagBtn.type = "button";
+        diagBtn.id = "btnDiagnosticsMode";
+        diagBtn.className = "overlay-toggle";
+        diagBtn.textContent = L.diag_mode_btn;
+        overlayControls.appendChild(diagBtn);
+
+        document.getElementById("diagLeftTitle").textContent = L.diag_left_h;
+        document.getElementById("diagRightTitle").textContent = L.diag_right_h;
+        document.getElementById("diagFindingsTitle").textContent = L.diag_findings_h;
+
+        const swList = document.getElementById("diagSwitchList");
+        const switchDefs = [
+          { id: "swDiagSpof", color: "#EF4444", label: L.diag_sw_spof, sub: `${spofNodes.length} SPOF · ${diagBridges.length}`, fn: setSpofActive, enabled: true },
+          { id: "swDiagBn", color: "#F59E0B", label: L.diag_sw_bn, sub: `${bottleneckNodes.length}`, fn: setBottleneckActive, enabled: true },
+          { id: "swDiagMst", color: "#14B8A6", label: L.diag_sw_mst, sub: `${mstEdges.length}`, fn: setMstActive, enabled: true },
+          { id: "swDiagBlind", color: "#F97316", label: L.diag_sw_blind, sub: `${(diag.untested_hubs || []).length + aiGhosts.length}`, fn: setBlindAndGhostsActive, enabled: true },
+          { id: "swDiagCross", color: "#A855F7", label: L.diag_sw_cross, sub: `${tableBridges.length + apiBridges.length}`, fn: setCrossStackActive, enabled: false },
+        ];
+        const swButtons = [];
+        switchDefs.forEach(sw => {
+          const card = document.createElement("div");
+          card.id = sw.id;
+          card.className = "diag-switch-card";
+          const info = document.createElement("div");
+          info.className = "diag-switch-info";
+          const dot = document.createElement("span");
+          dot.className = "diag-dot";
+          dot.style.background = sw.color;
+          const txt = document.createElement("div");
+          const lbl = document.createElement("div");
+          lbl.className = "diag-switch-label";
+          lbl.textContent = sw.label;
+          const sub = document.createElement("div");
+          sub.className = "diag-switch-sub";
+          sub.textContent = sw.sub;
+          txt.appendChild(lbl);
+          txt.appendChild(sub);
+          info.appendChild(dot);
+          info.appendChild(txt);
+          const pillSw = document.createElement("span");
+          pillSw.className = "diag-switch-pill";
+          card.appendChild(info);
+          card.appendChild(pillSw);
+          card.addEventListener("click", () => {
+            const active = card.classList.toggle("active");
+            sw.fn(active);
+          });
+          swList.appendChild(card);
+          swButtons.push({ card, def: sw });
+        });
+
+        function buildGaugeSvg(ratio, color) {
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("width", "76");
+          svg.setAttribute("height", "44");
+          svg.setAttribute("viewBox", "0 0 76 44");
+          const bg = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          bg.setAttribute("d", "M 8 38 A 30 30 0 0 1 68 38");
+          bg.setAttribute("fill", "none");
+          bg.setAttribute("stroke", "var(--border)");
+          bg.setAttribute("stroke-width", "6");
+          bg.setAttribute("stroke-linecap", "round");
+          const fg = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
+          const arcLen = Math.PI * 30;
+          fg.setAttribute("d", "M 8 38 A 30 30 0 0 1 68 38");
+          fg.setAttribute("fill", "none");
+          fg.setAttribute("stroke", color);
+          fg.setAttribute("stroke-width", "6");
+          fg.setAttribute("stroke-linecap", "round");
+          fg.setAttribute("stroke-dasharray", `${(clamped * arcLen).toFixed(1)} ${arcLen.toFixed(1)}`);
+          svg.appendChild(bg);
+          svg.appendChild(fg);
+          return svg;
+        }
+
+        function addGaugeCard(label, valText, subText, ratio, color) {
+          const box = document.getElementById("diagGaugesBox");
+          const card = document.createElement("div");
+          card.className = "diag-gauge-card";
+          const left = document.createElement("div");
+          const lEl = document.createElement("div");
+          lEl.className = "diag-gauge-label";
+          lEl.textContent = label;
+          const vEl = document.createElement("div");
+          vEl.className = "diag-gauge-val";
+          vEl.textContent = valText;
+          const sEl = document.createElement("div");
+          sEl.className = "diag-gauge-sub";
+          sEl.textContent = subText;
+          left.appendChild(lEl);
+          left.appendChild(vEl);
+          left.appendChild(sEl);
+          card.appendChild(left);
+          if (ratio !== null) card.appendChild(buildGaugeSvg(ratio, color));
+          box.appendChild(card);
+        }
+
+        const acyRatio = diag.summary.acyclic_module_ratio ?? 1;
+        const hubRatio = diag.summary.tested_hub_ratio ?? 1;
+        addGaugeCard(L.diag_mod_acyclic, `${Math.round(acyRatio * 100)}%`, `${L.diag_cycles}: ${diag.summary.cycle_count || 0}`, acyRatio, "#10B981");
+        addGaugeCard(L.diag_mod_tested, `${Math.round(hubRatio * 100)}%`, `${diag.summary.untested_hub_count || 0} untested / ${diag.summary.hub_count || 0} hubs`, hubRatio, hubRatio >= 0.6 ? "#10B981" : "#F59E0B");
+        const tb = diag.tree_balance || {};
+        addGaugeCard(L.diag_mod_balance, `${diag.summary.spof_count || 0} SPOF`, `Bridges: ${diag.summary.bridge_count || 0} · Files: ${tb.min_files ?? 0}-${tb.max_files ?? 0}`, null, "#EF4444");
+
+        const fList = document.getElementById("diagFindingsList");
+        const addFindingRow = (tagText, color, labelText, targetNodeId) => {
+          const item = document.createElement("div");
+          item.className = "diag-finding-item";
+          const tEl = document.createElement("span");
+          tEl.className = "diag-finding-tag";
+          tEl.style.color = color;
+          tEl.textContent = tagText;
+          const bEl = document.createElement("div");
+          bEl.textContent = labelText;
+          item.appendChild(tEl);
+          item.appendChild(bEl);
+          if (targetNodeId) {
+            item.addEventListener("click", () => selectNode(targetNodeId));
+          }
+          fList.appendChild(item);
+        };
+        spofNodes.slice(0, 4).forEach(nid => {
+          const n = ARCH_DATA.nodes.find(x => x.id === nid);
+          addFindingRow("SPOF [verified]", "#EF4444", n ? n.title : nid, nid);
+        });
+        (diag.untested_hubs || []).slice(0, 3).forEach(h => {
+          addFindingRow("Untested Hub [verified]", "#F97316", `${h.file} (in=${h.in_degree})`, untestedHubNodes[0] || null);
+        });
+        aiGhosts.slice(0, 3).forEach(g => {
+          addFindingRow("AI Hypothesis", "#F97316", g.title || g.code || "Gap", null);
+        });
+
+        let diagInitialized = false;
+        diagBtn.addEventListener("click", () => {
+          const on = document.body.classList.toggle("diag-mode");
+          diagBtn.classList.toggle("active", on);
+          if (on && !diagInitialized) {
+            diagInitialized = true;
+            swButtons.forEach(({ card, def }) => {
+              if (def.enabled) {
+                card.classList.add("active");
+                def.fn(true);
+              }
+            });
+          } else if (!on) {
+            swButtons.forEach(({ card, def }) => {
+              card.classList.remove("active");
+              def.fn(false);
+            });
+          }
+        });
       }
 
       // --- RENDER NODES ---
@@ -1384,6 +1720,46 @@
         g.appendChild(tag);
         g.appendChild(title);
         g.appendChild(meta);
+
+        // Diagnostic corner badges (shown when .diag-spof / .diag-bottleneck active)
+        const spofBadge = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        spofBadge.setAttribute("class", "diag-badge-spof");
+        const spofCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        spofCircle.setAttribute("cx", pos.width - 10);
+        spofCircle.setAttribute("cy", 10);
+        spofCircle.setAttribute("r", 9);
+        spofCircle.setAttribute("fill", "#EF4444");
+        const spofTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        spofTxt.setAttribute("x", pos.width - 10);
+        spofTxt.setAttribute("y", 14);
+        spofTxt.setAttribute("text-anchor", "middle");
+        spofTxt.setAttribute("fill", "#FFFFFF");
+        spofTxt.setAttribute("font-size", "11");
+        spofTxt.setAttribute("font-weight", "800");
+        spofTxt.textContent = "!";
+        spofBadge.appendChild(spofCircle);
+        spofBadge.appendChild(spofTxt);
+
+        const bnBadge = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        bnBadge.setAttribute("class", "diag-badge-bn");
+        const bnCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        bnCircle.setAttribute("cx", pos.width - 30);
+        bnCircle.setAttribute("cy", 10);
+        bnCircle.setAttribute("r", 9);
+        bnCircle.setAttribute("fill", "#F59E0B");
+        const bnTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        bnTxt.setAttribute("x", pos.width - 30);
+        bnTxt.setAttribute("y", 14);
+        bnTxt.setAttribute("text-anchor", "middle");
+        bnTxt.setAttribute("fill", "#090D16");
+        bnTxt.setAttribute("font-size", "10");
+        bnTxt.setAttribute("font-weight", "800");
+        bnTxt.textContent = "⚡";
+        bnBadge.appendChild(bnCircle);
+        bnBadge.appendChild(bnTxt);
+
+        g.appendChild(spofBadge);
+        g.appendChild(bnBadge);
 
         // Click handler to open code drawer
         g.addEventListener("click", (e) => {

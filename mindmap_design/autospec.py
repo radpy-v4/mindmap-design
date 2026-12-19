@@ -7,8 +7,14 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from .config import Config, slugify
-from .diagnostics import compute_centrality, compute_mst, find_articulation_and_bridges
-from .modules import build_bridge_edges, detect_cycles, detect_layer, module_edges, plural, prettify
+from .diagnostics import (
+    compute_blind_spots,
+    compute_centrality,
+    compute_mst,
+    compute_tree_balance,
+    find_articulation_and_bridges,
+)
+from .modules import build_bridge_edges, detect_cycles, detect_layer, module_edges, module_of_file, plural, prettify
 from .scanner import CodeGraph
 
 MAX_FILE_LEVEL_NODES = 36
@@ -340,16 +346,34 @@ def build_arch_spec(
     cycles = detect_cycles(graph, modules)
     mods_in_cycles = {f"mod_{m}" for cyc in cycles["module_cycles"] for m in cyc}
     acyclic_ratio = round((len(mod_ids) - len(mods_in_cycles)) / len(mod_ids), 3) if mod_ids else 1.0
+    graph_data = {
+        "files": graph.files,
+        "edges": [[a, b, w] for (a, b), w in graph.edges.items()],
+        "callers": graph.callers,
+        "callers_by_id": graph.callers_by_id,
+    }
+    balance = compute_tree_balance(modules)
+    blind = compute_blind_spots(graph_data, modules)
+    owner = module_of_file(modules)
+    untested_hub_nodes = sorted({
+        f"mod_{owner[h['file']]}" for h in blind["untested_hubs"] if h["file"] in owner
+    })
     diagnostics = {
         "spof_nodes": ap_nodes,
         "bridges": bridge_edges,
         "bottleneck_nodes": bottleneck_nodes,
         "mst_edges": mst["edges"],
+        "untested_hubs": blind["untested_hubs"][:8],
+        "untested_hub_nodes": untested_hub_nodes,
+        "tree_balance": balance,
         "summary": {
             "spof_count": len(ap_nodes),
             "bridge_count": len(bridge_edges),
             "cycle_count": len(cycles["module_cycles"]),
             "acyclic_module_ratio": acyclic_ratio,
+            "tested_hub_ratio": blind["tested_hub_ratio"],
+            "untested_hub_count": len(blind["untested_hubs"]),
+            "hub_count": blind["hub_count"],
         },
     }
 

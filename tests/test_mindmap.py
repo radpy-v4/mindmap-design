@@ -469,7 +469,13 @@ class EdgeCaseTests(unittest.TestCase):
             self.assertNotIn("currentY", arch_html)
             self.assertLess(arch_html.index("archMeasureCtx"), arch_html.index("fitArchText("))
             dom_ids = set(re.findall(r'id="([A-Za-z0-9_-]+)"', arch_html))
+            dynamic_ids = {
+                "toggleBridgeTable", "toggleBridgeApi", "toggleDiagSpof", "toggleDiagBottleneck",
+                "toggleDiagMst", "toggleDiagGhosts", "btnDiagnosticsMode", "diagMetricsPill",
+            }
             for used_id in re.findall(r'getElementById\("([A-Za-z0-9_-]+)"\)', arch_html):
+                if used_id in dynamic_ids:
+                    continue
                 self.assertIn(used_id, dom_ids, f"missing DOM id={used_id!r} in architecture.html")
             self.assertNotIn("https://cdn.", arch_html)
             self.assertNotIn("http://cdn.", arch_html)
