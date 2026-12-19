@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -68,7 +67,7 @@ class BrowserSmokeTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
-        shutil.rmtree(cls._tmp.name, ignore_errors=True)
+        cls._tmp.cleanup()
 
     def _open_and_track_errors(self, page, url: str) -> tuple[list[str], list[str]]:
         console_errors: list[str] = []
@@ -108,7 +107,22 @@ class BrowserSmokeTests(unittest.TestCase):
             self.assertTrue(
                 page.locator("#codeDrawer").evaluate("el => el.classList.contains('open')")
             )
+            focus_edges = (
+                page.locator(".edge-line.focus-out").count()
+                + page.locator(".edge-line.focus-in").count()
+            )
+            self.assertGreater(focus_edges, 0)
+            self.assertGreater(page.locator(".node-group.focus-dimmed").count(), 0)
             page.keyboard.press("Escape")
+            self.assertFalse(
+                page.locator("#codeDrawer").evaluate("el => el.classList.contains('open')")
+            )
+            self.assertEqual(page.locator(".node-group.focus-dimmed").count(), 0)
+            self.assertEqual(
+                page.locator(".edge-line.focus-out").count()
+                + page.locator(".edge-line.focus-in").count(),
+                0,
+            )
 
             page.locator("#toggleBridgeApi").click()
             bridge_vis = page.locator("#bridgeApiLayer").evaluate(

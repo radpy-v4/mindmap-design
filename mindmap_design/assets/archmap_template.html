@@ -362,6 +362,10 @@
       opacity: 0.25;
       filter: grayscale(0.8);
     }
+    .node-group.focus-dimmed {
+      opacity: 0.22;
+      filter: grayscale(0.7);
+    }
 
     .node-card {
       fill: var(--bg-surface);
@@ -409,6 +413,23 @@
     }
     .edge-line.dimmed {
       opacity: 0.15;
+    }
+    body.dense-edges .edge-line {
+      opacity: 0.22;
+      stroke-width: 1.1;
+    }
+    .edge-line.focus-dimmed {
+      opacity: 0.08;
+    }
+    .edge-line.focus-out, body.dense-edges .edge-line.focus-out {
+      stroke: var(--accent-blue);
+      stroke-width: 2.3;
+      opacity: 0.95;
+    }
+    .edge-line.focus-in, body.dense-edges .edge-line.focus-in {
+      stroke: var(--accent-green);
+      stroke-width: 2.3;
+      opacity: 0.95;
     }
 
     @keyframes dashFlow {
@@ -1273,6 +1294,7 @@
 
         edgesLayer.appendChild(path);
       });
+      if ((ARCH_DATA.edges || []).length >= 40) document.body.classList.add("dense-edges");
 
       const archMeasureCanvas = document.createElement("canvas");
       const archMeasureCtx = archMeasureCanvas.getContext("2d");
@@ -1785,14 +1807,38 @@
       });
 
       // --- NODE SELECTION & CODE DRAWER ---
+      function clearFocusHighlight() {
+        selectedNodeId = null;
+        document.querySelectorAll(".node-group").forEach(el => {
+          el.classList.remove("selected", "focus-dimmed");
+        });
+        document.querySelectorAll(".edge-line").forEach(el => {
+          el.classList.remove("focus-dimmed", "focus-out", "focus-in");
+        });
+      }
+
       function selectNode(nodeId) {
         selectedNodeId = nodeId;
         const node = ARCH_DATA.nodes.find(n => n.id === nodeId);
         if (!node) return;
 
+        const neighbors = new Set([nodeId]);
+        (ARCH_DATA.edges || []).forEach(e => {
+          if (e.from === nodeId) neighbors.add(e.to);
+          if (e.to === nodeId) neighbors.add(e.from);
+        });
+
         // UI highlights
         document.querySelectorAll(".node-group").forEach(el => {
-          el.classList.toggle("selected", el.id === `node_${nodeId}`);
+          const nid = el.id.replace(/^node_/, "");
+          el.classList.toggle("selected", nid === nodeId);
+          el.classList.toggle("focus-dimmed", !neighbors.has(nid));
+        });
+        document.querySelectorAll(".edge-line").forEach(el => {
+          el.classList.remove("focus-dimmed", "focus-out", "focus-in");
+          if (el.dataset.from === nodeId) el.classList.add("focus-out");
+          else if (el.dataset.to === nodeId) el.classList.add("focus-in");
+          else el.classList.add("focus-dimmed");
         });
 
         // Populate Drawer
@@ -1894,6 +1940,7 @@
 
       // --- SCENARIO STEP ENGINE ---
       function activateScenario(scId) {
+        clearFocusHighlight();
         activeScenario = (ARCH_DATA.scenarios || []).find(s => s.id === scId);
         if (!activeScenario) return;
 
@@ -2036,9 +2083,15 @@
         updateTransform();
       }
 
+      let dragged = false;
+      let downX = 0;
+      let downY = 0;
       container.addEventListener("mousedown", (e) => {
         if (e.target.closest(".node-group")) return;
         isDragging = true;
+        dragged = false;
+        downX = e.clientX;
+        downY = e.clientY;
         startX = e.clientX - panX;
         startY = e.clientY - panY;
         container.classList.add("panning");
@@ -2046,6 +2099,7 @@
 
       window.addEventListener("mousemove", (e) => {
         if (!isDragging) return;
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 4) dragged = true;
         panX = e.clientX - startX;
         panY = e.clientY - startY;
         updateTransform();
@@ -2054,6 +2108,13 @@
       window.addEventListener("mouseup", () => {
         isDragging = false;
         container.classList.remove("panning");
+      });
+
+      container.addEventListener("click", (e) => {
+        if (!dragged && !e.target.closest(".node-group, .ghost-card, .bridge-edge-table, .bridge-edge-api")) {
+          drawer.classList.remove("open");
+          clearFocusHighlight();
+        }
       });
 
       container.addEventListener("wheel", (e) => {
@@ -2093,6 +2154,11 @@
 
       // Keyboard shortcut Ctrl+K & studio view switching
       window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && (drawer.classList.contains("open") || selectedNodeId)) {
+          drawer.classList.remove("open");
+          clearFocusHighlight();
+          return;
+        }
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
           searchInput.focus();
@@ -2224,7 +2290,10 @@
       document.getElementById("btnPrevStep").addEventListener("click", prevStep);
       document.getElementById("btnPlayScenario").addEventListener("click", playScenario);
       document.getElementById("btnCloseScenario").addEventListener("click", closeScenario);
-      document.getElementById("btnCloseDrawer").addEventListener("click", () => drawer.classList.remove("open"));
+      document.getElementById("btnCloseDrawer").addEventListener("click", () => {
+        drawer.classList.remove("open");
+        clearFocusHighlight();
+      });
       document.getElementById("btnResetView").addEventListener("click", resetView);
       document.getElementById("btnZoomIn").addEventListener("click", () => { zoom *= 1.15; updateTransform(); });
       document.getElementById("btnZoomOut").addEventListener("click", () => { zoom *= 0.85; updateTransform(); });
