@@ -28,7 +28,7 @@ CACHE_VERSION = 5
 
 _TEST_DIR_NAMES = {"tests", "test", "__tests__", "spec", "specs", "e2e"}
 _TEST_FILE_PATTERNS = (
-    "test_*.py", "*_test.py", "conftest.py",
+    "test_*.py", "*_test.py", "tests.py", "conftest.py",
     "*.test.js", "*.test.jsx", "*.test.ts", "*.test.tsx",
     "*.spec.js", "*.spec.jsx", "*.spec.ts", "*.spec.tsx",
     "*_test.go", "*Test.java",
