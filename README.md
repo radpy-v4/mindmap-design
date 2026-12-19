@@ -105,6 +105,8 @@ mindmap build . -o mindmap-out --docs --cache   # run in your project root
 
   (You can also pass `"--root", "/path/to/your/projects"` in `args` instead of `env`.)
 * Ground an agent before it edits code: `mindmap query callers <Symbol> -g mindmap-out/code_graph.json`.
+* Copy-paste prompts for exploration, bug-hunts with HTML/reports, and impact checks: [`docs/prompts.md`](docs/prompts.md).
+  * Quick examples: *"Before changing `X`, use `mindmap_query` (`callers`, `tests_for`) to show the blast radius."* · *"Review `src/pkg/` with mindmap-design, write `reviews.json`, and run `mindmap_build` with `report='mindmap-out/audit_report.md'`."*
 * Add `mindmap-out/` to your project's `.gitignore`.
 
 ## Make it fit your project

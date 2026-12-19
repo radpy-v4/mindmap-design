@@ -127,6 +127,11 @@ mindmap install-skill --agent antigravity --global # -> ~/.gemini/config/skills/
 }
 ```
 
+**En iyi sonuç için prompt örnekleri:** [`docs/prompts.md`](docs/prompts.md) — kopyala-yapıştır keşif, etki analizi ve HTML raporlu bug-hunt örnekleri:
+* *"Bu repoyu `mindmap_build` (`lang='tr'`) ile haritala ve döngüsel bağımlılıkları özetle."*
+* *"`X` üzerinde değişiklik yapmadan önce `mindmap_query` (`callers`, `tests_for`) ile etki alanını göster."*
+* *"`<modül>` içindeki darboğazları mindmap-design ile araştır; bulguları `reviews.json` dosyasına yaz ve `mindmap_build` (`report='mindmap-out/audit_report.md'`) ile HTML çıktısını üret."*
+
 ## Güvenlik ve gizlilik
 
 * Tarayıcı dosyaları **yalnızca metin olarak okur**; kodunuzu çalıştırmaz, sembolik bağları izlemez.
