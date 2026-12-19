@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.4.2] - 2026-12-19
+
+### Added
+
+- **Official MCP Registry metadata:** added `server.json` manifest (`registry.modelcontextprotocol.io`) and PyPI `mcp-name` ownership marker in `README.md`.
+
 ## [2.4.1] - 2026-12-19
 
 ### Added
