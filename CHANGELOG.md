@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [2.4.0] - 2026-12-19
 
 ### Added
+
 - **Change impact analysis (`mindmap diff` & `mindmap_diff`):** maps read-only `git diff --unified=0 <base>` hunks onto `code_graph.json` `[line, end_line]` symbol ranges, returning risk-ranked changed symbols, callers with confidence, affected modules, and `tests_for` test files (`--json`, `--lang en|tr`, experimental `--dead-code-candidates`).
 - **MCP `2025-06-18` `outputSchema` & `structuredContent`:** all 7 MCP tools (`mindmap_build`, `mindmap_query`, `mindmap_flow`, `mindmap_findings`, `mindmap_review_context`, `mindmap_diff`, `mindmap_audit`) define machine-readable `outputSchema` and return `structuredContent` alongside `content`.
 - **Architectural rule checks (`forbid_deps` / `allowed_deps`) & import line numbers:** tracks `import_lines` and `edge_lines` (`CACHE_VERSION` bumped from `4` to `5`, triggering an automatic one-time cache refresh), validates rule target names in `mindmap.config.json`, reports `file:line` violations in `static_findings.md`/`static_findings.json`, and adds `--fail-on-arch-violations` to `mindmap build`.
@@ -15,12 +16,14 @@ All notable changes to this project will be documented in this file.
 ## [2.3.5] - 2026-12-17
 
 ### Changed
+
 - **Direct `MindMapNode` intermediate representation for code mode:** `mindmap build` now constructs the Mind Map tree directly from `CodeGraph` + `modules` via `build_mindmap_tree` instead of round-tripping through Markdown text (`outline` -> `parser`). Nodes carry structural `file`, `line`, `end_line`, `symbol_id`, and `module_id` fields, preserve exact `file:line` even when docstrings exist, and keep `#` / `[` / `]` verbatim in citations. Human-readable `mindmap.md` export and `mindmap render` remain intact.
 - **Structural Mind Map -> Architecture/Flow drill-down & review matching:** `mindmap_template.html`, `unified_template.html`, `archmap_template.html`, and `flow_template.html` route drill-downs and symbol review cards using `module_id`, `symbol_id`, `file`, and `[line, end_line]` before falling back to text matching.
 
 ## [2.3.4] - 2026-12-17
 
 ### Added
+
 - **Circular dependency detection (iterative Tarjan SCC):** `mindmap build` detects deterministic file-level and module-level import cycles across all supported languages and reports them in build output, `docs/README.md`, `static_findings.md`, and `static_findings.json`.
 - **Architectural health diff (`mindmap diff-arch`):** compares two `mindmap-out` directories or `code_graph.json` snapshots for file/module edge deltas, newly introduced or resolved SCC cycles, and static bug-risk / `CC >= 10` regressions (`--json`, `--lang en|tr`, `--fail-on-regression`).
 
