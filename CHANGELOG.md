@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.4.1] - 2026-12-19
+
+### Added
+
+- **Diagnostics Mode dashboard (`architecture.html`):** collapsible left Analysis Modules panel and right Audit Report panel with SVG health gauges (`Acyclic Modules`, `Tested Hub Files`, `Structural Counts`) and clickable verified vs AI hypothesis findings.
+- **Architecture Map Node Focus Mode & dense-edge decluttering:** selecting a node highlights 1-hop neighbors plus outgoing (blue) and incoming (green) edges while dimming unrelated nodes/edges (cleared via `Escape`, background click, drawer close, or scenario start); graphs with `>= 40` edges automatically enable `body.dense-edges` decluttering.
+- **Cross-file Express `app.use(...)` route prefix propagation:** propagates router mount prefixes across JS/TS modules so cross-stack `api_call` bridges resolve mounted Express sub-routers accurately.
+- **Headless Chromium browser smoke tests & CI job:** added `tests/test_browser_smoke.py` and the `browser-smoke` GitHub Actions job in `.github/workflows/python.yml` (keeping `pyproject.toml` zero-dependency).
+- **Zero-config multi-archetype tests & Django `tests.py` detection:** added `"tests.py"` to `_TEST_FILE_PATTERNS` in `scanner.py` and added `tests/test_archetypes_zero_config.py` covering FastAPI+React, Django, Flask Blueprint, and data-science/CLI layouts.
+
+### Changed
+
+- **Unified Studio chrome:** consolidated to a single 44px sub-toolbar across Mind Map, Architecture Map, and Flow Map, hid inner `.app-header` bars inside Studio iframes, and unified zoom HUD controls.
+- **Refreshed docs, live demos & visuals:** added `3 Core Workflows` / `3 Temel Kullanım Senaryosu` and all 7 MCP tools (`outputSchema`/`structuredContent`) to `README.md` / `README.tr.md`, enriched the 1,000+ file GitHub Pages synthetic demo (`tests/synthetic_fixture.py` + `pages.yml`) with cross-stack bridges and grounded AI reviews, and updated `examples/sample-shop-out/` plus `docs/images/` screenshots and `demo.gif`.
+
+### Fixed
+
+- Fixed `architecture.html` JS runtime errors that broke node rendering and zoom controls.
+- Guarded `cfg.include_tests` in `resolve_scope` when `cfg` is `None`.
+- Loaded scoped `static_findings.json` in `mindmap audit` and stopped `sym:` search from matching file paths.
+
 ## [2.4.0] - 2026-12-19
 
 ### Added
