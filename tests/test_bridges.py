@@ -157,6 +157,64 @@ class TestCrossStackBridges(unittest.TestCase):
             self.assertIn("toggleBridgeTable", html)
             self.assertIn("toggleBridgeApi", html)
 
+    def test_cross_file_express_app_use_prefix_propagation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "express_app"
+            (proj / "src" / "routes").mkdir(parents=True)
+            (proj / "src" / "client").mkdir(parents=True)
+            (proj / "src" / "serverApp.ts").write_text(
+                'import express from "express";\n'
+                'import nobetRouter from "./routes/nobet.routes";\n'
+                "const app = express();\n"
+                'app.use("/api/nobet", nobetRouter);\n',
+                encoding="utf-8",
+            )
+            (proj / "src" / "routes" / "nobet.routes.ts").write_text(
+                'import { Router } from "express";\n'
+                "const router = Router();\n"
+                'router.get("/personel-nobetleri", (_req, res) => res.json({}));\n'
+                "export default router;\n",
+                encoding="utf-8",
+            )
+            (proj / "src" / "client" / "api.ts").write_text(
+                'export async function loadRoster() {\n'
+                '  return fetch("/api/nobet/personel-nobetleri");\n'
+                "}\n",
+                encoding="utf-8",
+            )
+            (proj / "mindmap.config.json").write_text(
+                json.dumps({
+                    "modules": [
+                        {"id": "routes", "title": "Routes", "include": ["src/routes/*", "src/serverApp.ts"]},
+                        {"id": "client", "title": "Client", "include": ["src/client/*"]},
+                    ],
+                }),
+                encoding="utf-8",
+            )
+
+            cfg = load_config(proj)
+            graph_path = proj / "mindmap-out" / "code_graph.json"
+            g1 = CodeGraph(cfg).scan()
+            routes = [r["route"] for r in g1.files["src/routes/nobet.routes.ts"]["routes"]]
+            self.assertEqual(routes, ["GET /api/nobet/personel-nobetleri"])
+            mods = build_modules(g1, cfg)
+            bridges = build_bridge_edges(g1, mods)
+            self.assertEqual(len(bridges["api_call"]), 1)
+            self.assertEqual(bridges["api_call"][0]["confidence"], "exact")
+            self.assertEqual(bridges["api_call"][0]["endpoints"], ["GET /api/nobet/personel-nobetleri"])
+            g1.save(graph_path)
+
+            # Cached rescan must not double-prefix
+            g2 = CodeGraph(cfg).scan(cache_path=graph_path)
+            self.assertEqual(
+                [r["route"] for r in g2.files["src/routes/nobet.routes.ts"]["routes"]],
+                ["GET /api/nobet/personel-nobetleri"],
+            )
+            data = load_graph_data(project_root=proj)
+            r_res = query_search(data, "route:nobet")
+            self.assertEqual(r_res["matches"][0]["label"], "GET /api/nobet/personel-nobetleri")
+            self.assertEqual(r_res["matches"][0]["clients"][0]["file"], "src/client/api.ts")
+
 
 if __name__ == "__main__":
     unittest.main()

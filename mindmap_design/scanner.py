@@ -209,6 +209,9 @@ _JS_FUNC = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s
 _JS_ARROW = re.compile(r"^\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:React\.)?(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::\s*[^=]+)?=>")
 _JS_ROUTE = re.compile(r"""\b(?:router|app|server)\.(get|post|put|delete|patch|all)\s*\(\s*["'`]([^"'`]+)["'`]""")
 _JS_ROUTER_USE = re.compile(r"""\b(?:app|server|router)\.use\s*\(\s*["']([^"']+)["']""")
+_JS_IMPORT_BIND = re.compile(r"""^\s*import\s+([A-Za-z_$][\w$]*)(?:\s*,\s*\{[^}]*\})?\s+from\s+['"]([^'"]+)['"]""", re.M)
+_JS_REQUIRE_BIND = re.compile(r"""\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*require\(\s*['"]([^'"]+)['"]\s*\)""")
+_JS_MOUNT_ROUTER = re.compile(r"""\b(?:app|server|router)\.use\s*\(\s*['"]([^'"]+)['"]\s*,\s*(?:[^,()\n]+,\s*)*([A-Za-z_$][\w$]*)\s*\)""")
 _JS_FETCH = re.compile(r"""\bfetch\s*\(\s*["'](/[^"']*)["'](?:\s*,\s*\{[^}]*?\bmethod\s*:\s*["']([A-Za-z]+)["'])?""")
 _JS_AXIOS = re.compile(r"""\baxios\.(get|post|put|delete|patch)\s*\(\s*["'](/[^"']*)["']""")
 _JS_STRING = re.compile(r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`""")
@@ -287,6 +290,7 @@ class CodeGraph:
         self._raw_calls: dict[str, list[list[Any]]] = {}
         self._raw_idents: dict[str, list[str]] = {}
         self._raw_py_meta: dict[str, dict[str, Any]] = {}
+        self._raw_js_mounts: dict[str, dict[str, Any]] = {}
         self._exact_edge_targets: dict[str, set[str]] = defaultdict(set)
         self._exact_edge_lines: dict[tuple[str, str], int] = {}
         self._tsconfigs: list[tuple[str, str, list[tuple[str, list[str]]]]] = []
@@ -300,6 +304,8 @@ class CodeGraph:
         cached_calls: dict[str, Any] = {}
         cached_idents: dict[str, Any] = {}
         cached_py_meta: dict[str, Any] = {}
+        cached_js_mounts: dict[str, Any] = {}
+        has_js_mounts_cache = False
         cached_truncated: set[str] = set()
         cached_unparsed: set[str] = set()
         if cache_path is not None and cache_path.is_file():
@@ -317,23 +323,30 @@ class CodeGraph:
                         cached_calls = sc_payload.get("file_calls") or {}
                         cached_idents = sc_payload.get("file_idents") or {}
                         cached_py_meta = sc_payload.get("file_py_meta") or {}
+                        has_js_mounts_cache = "file_js_mounts" in sc_payload
+                        cached_js_mounts = sc_payload.get("file_js_mounts") or {}
                         cached_truncated = set(sc_payload.get("truncated_files") or [])
                         cached_unparsed = set(sc_payload.get("unparsed_files") or [])
                 except (OSError, ValueError, TypeError):
-                    cached_files, cached_calls, cached_idents, cached_py_meta = {}, {}, {}, {}
+                    cached_files, cached_calls, cached_idents, cached_py_meta, cached_js_mounts = {}, {}, {}, {}, {}
+                    has_js_mounts_cache = False
                     cached_truncated, cached_unparsed = set(), set()
 
         for path, rel, st in iter_source_file_stats(self.cfg):
             lang = LANGUAGES.get(path.suffix.lower())
             prev = cached_files.get(rel)
+            js_cache_ok = has_js_mounts_cache or lang not in ("javascript", "typescript")
             if (isinstance(prev, dict)
                     and prev.get("mtime_ns") == st.st_mtime_ns
                     and prev.get("size") == st.st_size
                     and prev.get("lang") == lang
-                    and rel in cached_calls):
+                    and rel in cached_calls
+                    and js_cache_ok):
                 info = {**prev, "calls": list(cached_calls[rel]), "idents": list(cached_idents.get(rel) or [])}
                 if rel in cached_py_meta:
                     self._raw_py_meta[rel] = cached_py_meta[rel]
+                if rel in cached_js_mounts:
+                    self._raw_js_mounts[rel] = cached_js_mounts[rel]
                 if rel in cached_truncated:
                     self.truncated_files.add(rel)
                 if rel in cached_unparsed:
@@ -359,6 +372,7 @@ class CodeGraph:
             for sym in info["symbols"]:
                 self.definitions[sym["name"]].append({**sym, "file": rel})
         self._tsconfigs = self._load_tsconfig_paths()
+        self._propagate_js_route_prefixes()
         self._collect_callers()
         self._resolve_edges()
         return self
@@ -626,8 +640,18 @@ class CodeGraph:
                         break
 
         api_calls = info.setdefault("api_calls", [])
+        imp_binds: dict[str, str] = {}
+        for bm in _JS_IMPORT_BIND.finditer(joined_js):
+            imp_binds[bm.group(1)] = bm.group(2)
+        for rm in _JS_REQUIRE_BIND.finditer(joined_js):
+            imp_binds.setdefault(rm.group(1), rm.group(2))
+        mounts: list[list[str]] = []
+        for mm in _JS_MOUNT_ROUTER.finditer(joined_js):
+            mounts.append([normalize_route_path(mm.group(1)), mm.group(2)])
+        if imp_binds or mounts:
+            self._raw_js_mounts[rel] = {"imports": imp_binds, "mounts": mounts}
         use_prefixes = [m.group(1) for m in _JS_ROUTER_USE.finditer(joined_js)]
-        file_prefix = use_prefixes[0] if len(use_prefixes) == 1 else ""
+        file_prefix = use_prefixes[0] if len(use_prefixes) == 1 and not mounts else ""
         for idx, code in enumerate(stripped_lines):
             lineno = idx + 1
             if not code.strip() or code.lstrip().startswith("import "):
@@ -1010,6 +1034,45 @@ class CodeGraph:
                 return next(iter(hits))
         return None
 
+    def _propagate_js_route_prefixes(self) -> None:
+        """Apply cross-file Express ``app.use('/prefix', routerVar)`` mounts onto target route files."""
+        target_prefixes: dict[str, list[str]] = defaultdict(list)
+        for rel, mdata in self._raw_js_mounts.items():
+            imp_binds = mdata.get("imports") or {}
+            for prefix, ident in mdata.get("mounts") or []:
+                spec = imp_binds.get(ident)
+                if not spec:
+                    continue
+                target = self._resolve_js(rel, spec)
+                if target and target in self.files:
+                    pfx = normalize_route_path(prefix)
+                    if pfx != "/" and pfx not in target_prefixes[target]:
+                        target_prefixes[target].append(pfx)
+        for target, prefixes in target_prefixes.items():
+            routes = self.files[target].get("routes") or []
+            if not routes:
+                continue
+            updated: list[dict[str, Any]] = []
+            seen_keys: set[tuple[str, int, str]] = set()
+            for r in routes:
+                raw_route = str(r.get("route") or "")
+                parts = raw_route.split(" ", 1)
+                if len(parts) == 2:
+                    method, r_path = parts[0], normalize_route_path(parts[1])
+                else:
+                    method, r_path = "", normalize_route_path(raw_route)
+                for pfx in prefixes:
+                    if r_path == pfx or r_path.startswith(pfx + "/"):
+                        full_path = r_path
+                    else:
+                        full_path = normalize_route_path(f"{pfx}/{r_path}")
+                    full_route = f"{method} {full_path}".strip()
+                    key = (full_route, int(r.get("line") or 1), str(r.get("handler") or ""))
+                    if key not in seen_keys:
+                        seen_keys.add(key)
+                        updated.append({**r, "route": full_route})
+            self.files[target]["routes"] = updated
+
     def _load_tsconfig_paths(self) -> list[tuple[str, str, list[tuple[str, list[str]]]]]:
         """Discover ``tsconfig.json`` / ``jsconfig.json`` files without following symlinks."""
         candidate_dirs: set[Path] = {self.root}
@@ -1141,6 +1204,7 @@ class CodeGraph:
             "file_calls": self._raw_calls,
             "file_idents": self._raw_idents,
             "file_py_meta": self._raw_py_meta,
+            "file_js_mounts": self._raw_js_mounts,
             "unparsed_files": sorted(set(self.unparsed_files)),
             "truncated_files": sorted(set(self.truncated_files)),
         }
