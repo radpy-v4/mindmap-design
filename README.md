@@ -195,3 +195,5 @@ Contributions are welcome — see [CONTRIBUTING.md](https://github.com/radpy-v4/
 ## License
 
 MIT - see [LICENSE](LICENSE).
+
+<!-- mcp-name: io.github.radpy-v4/mindmap-design -->
