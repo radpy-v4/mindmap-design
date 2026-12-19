@@ -30,5 +30,16 @@
     "title": "Intentional None return for empty cart",
     "explanation": "Return type is explicitly Order | None; returning None early when raw_items is empty avoids charging or persisting an empty order.",
     "suggestion": "No fix needed; static INCONSISTENT_RETURN flag is expected."
+  },
+  {
+    "code": "SHOP-04",
+    "target": "create_app",
+    "file": "src/shop/api/routes.py",
+    "line": 19,
+    "verdict": "gap",
+    "kind": "ghost",
+    "title": "Missing idempotency key on POST /checkout",
+    "explanation": "Retrying POST /checkout after a network timeout can charge the customer twice because no idempotency key is checked or persisted.",
+    "suggestion": "Accept an Idempotency-Key header and deduplicate checkout requests before calling OrderService.process_checkout."
   }
 ]

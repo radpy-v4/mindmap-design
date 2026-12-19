@@ -6,6 +6,7 @@
 | :--- | :--- | :--- | :--- |
 | SHOP-01 | 🔴 Critical | `OrderService.process_checkout` | Payment TimeoutError is swallowed before persisting order |
 | SHOP-02 | 🟡 Medium | `OrderService.process_checkout` | Silent exception swallow when sending receipt email |
+| SHOP-04 | 🟢 Low | `create_app` | Missing idempotency key on POST /checkout |
 
 ---
 
@@ -35,6 +36,12 @@
 * **Location:** `src/shop/services/orders.py:59` (`OrderService.process_checkout`)
 * **Explanation:** Receipt delivery failures are ignored via except Exception: pass without logging or queuing a retry.
 * **Concrete Solution:** Log a warning with order context so failed notifications can be retried.
+
+### 3. SHOP-04 — Missing idempotency key on POST /checkout
+* **Severity:** 🟢 Low
+* **Location:** `src/shop/api/routes.py:19` (`create_app`)
+* **Explanation:** Retrying POST /checkout after a network timeout can charge the customer twice because no idempotency key is checked or persisted.
+* **Concrete Solution:** Accept an Idempotency-Key header and deduplicate checkout requests before calling OrderService.process_checkout.
 
 ---
 
