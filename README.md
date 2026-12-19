@@ -27,6 +27,12 @@ python mindmap.py build examples/sample-shop -o mindmap-out
 
 Open `mindmap-out/index.html` in your browser (`1` Mind Map · `2` Architecture Map · `3` Flow Map). Requires **Python 3.9+** and nothing else.
 
+## 3 Core Workflows
+
+1. **Understand a codebase offline:** `mindmap build . -o mindmap-out --docs --cache` generates the unified 3-tab Studio (`index.html`), module-first Markdown docs, and `code_graph.json`.
+2. **Check blast radius before editing:** `mindmap query callers <Symbol>` / `tests_for` / `trace` (or `mindmap_query` via MCP) maps impact before you touch code.
+3. **Audit architecture & hunt bugs with AI:** `mindmap audit` detects SPOFs, bottlenecks, and blind spots; `mindmap flow` inspects function CFGs; `mindmap build --reviews reviews.json --report ...` embeds AI verdicts; `mindmap diff-arch` catches cycle/complexity regressions.
+
 ## What it does
 
 Point it at any code base and get an offline **3-tab HTML studio** (`index.html`), plus standalone files:
@@ -89,7 +95,7 @@ mindmap build . -o mindmap-out --docs --cache   # run in your project root
   uvx --from mindmap-design mindmap install-skill --agent antigravity --global
   ```
 
-* **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` (or `uvx --from mindmap-design mindmap-mcp` once on PyPI) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`, `mindmap_findings`, and `mindmap_review_context`. For global IDE MCP configs (where the server does not start inside your project folder), set `MINDMAP_MCP_ROOT` or pass `--root /path/to/your/projects`:
+* **MCP server** (any MCP-capable IDE/agent): `python -m mindmap_design.mcp_server` (or `uvx --from mindmap-design mindmap-mcp` once on PyPI) exposes 7 tools — `mindmap_build`, `mindmap_query`, `mindmap_flow`, `mindmap_findings`, `mindmap_review_context`, `mindmap_diff`, and `mindmap_audit` — with `outputSchema` / `structuredContent` typed JSON output. For global IDE MCP configs (where the server does not start inside your project folder), set `MINDMAP_MCP_ROOT` or pass `--root /path/to/your/projects`:
 
   ```json
   {
@@ -140,6 +146,8 @@ Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`,
 | `mindmap merge outline.md spec.json [--flow file.py] -o studio.html` | combine Mind Map + Architecture Map (+ optional Flow Map) into one unified HTML |
 | `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
 | `mindmap report reviews.json -o report.md` | structured Markdown audit report (summary table + findings + code fixes) |
+| `mindmap audit [dir] [--scope ...] [--preset quick_triage\|strict_audit] [--json]` | deterministic structural graph diagnostics (SPOF, bottlenecks, MST, blind spots) |
+| `mindmap diff <base..head> [-g code_graph.json]` | git-diff impact analysis: changed symbols, callers, and affected tests |
 | `mindmap diff-arch <before> <after> [--json] [--fail-on-regression]` | compare two snapshots for Tarjan SCC import cycles, edge deltas, and complexity regressions |
 | `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses> [target] [-g code_graph.json] [--depth 1..5]` | instant lookup of callers, callees, deps, file info, search (`sym:`/`doc:`/`route:`/`table:`/`path:`), repo overview, multi-hop trace, tests, or subclasses |
 | `mindmap install-skill [dir] [--agent agents\|antigravity\|claude\|cursor] [--global]` | install the bundled AI agent skill (`SKILL.md` + contracts) into a project or global skills folder |

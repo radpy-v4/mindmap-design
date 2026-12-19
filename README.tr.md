@@ -25,6 +25,12 @@ python mindmap.py build examples/sample-shop -o mindmap-out --lang tr
 
 Tarayıcıda `mindmap-out/index.html` dosyasını açın (`1` Zihin Haritası · `2` Mimari Harita · `3` Kod Akışı). Yalnızca **Python 3.9+** gerekir.
 
+## 3 Temel Kullanım Senaryosu
+
+1. **Kod tabanını çevrimdışı anlama:** `mindmap build . -o mindmap-out --docs --cache` tek dosyada 3 sekmeli Stüdyo (`index.html`), modül bazlı Markdown dokümanları ve `code_graph.json` üretir.
+2. **Düzenlemeden önce etki alanını kontrol etme:** `mindmap query callers <Sembol>` / `tests_for` / `trace` (veya MCP üzerinden `mindmap_query`) değişiklik öncesi etki yarıçapını çıkarır.
+3. **Mimari denetim ve AI ile hata avı:** `mindmap audit` SPOF, darboğaz ve kör noktaları bulur; `mindmap flow` fonksiyon akışını inceler; `mindmap build --reviews reviews.json --report ...` AI kararlarını gömer; `mindmap diff-arch` döngü/karmaşıklık regresyonlarını yakalar.
+
 ## Ne yapar?
 
 Herhangi bir kod tabanını gösterin; tek bir **3 sekmeli çevrimdışı HTML stüdyosu** (`index.html`) ve ayrı dosyalar alın:
@@ -94,6 +100,8 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 | `mindmap merge taslak.md spec.json [--flow dosya.py] -o studio.html` | Zihin Haritası + Mimari Harita (+ isteğe bağlı Kod Akışı) tek birleşik HTML'de |
 | `mindmap flow dosya.py [fn] -o flow.html [--json]` | Visustin tarzı akış diyagramı + statik hata bayrakları + AI hata analizi promptu |
 | `mindmap report reviews.json -o rapor.md` | yapılandırılmış Markdown denetim raporu (özet tablo + bulgular + çözüm kodları) |
+| `mindmap audit [dizin] [--scope ...] [--preset quick_triage\|strict_audit] [--json]` | deterministik yapısal graf tanılaması (SPOF, darboğazlar, MST, kör noktalar) |
+| `mindmap diff <base..head> [-g code_graph.json]` | git-diff etki analizi: değişen semboller, çağıranlar ve etkilenen testler |
 | `mindmap diff-arch <önce> <sonra> [--json] [--fail-on-regression]` | iki anlık görüntü arasında Tarjan SCC döngülerini, kenar ve karmaşıklık farklarını kıyaslar |
 | `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses> [hedef] [-g code_graph.json] [--depth 1..5]` | çağıranlar, çağrılanlar, bağımlılıklar, dosya özeti, arama (`sym:`/`doc:`/`route:`/`table:`/`path:`), proje özeti, çok adımlı izleme, testler veya alt sınıflar |
 | `mindmap install-skill [dizin] [--agent agents\|antigravity\|claude\|cursor] [--global]` | paketlenmiş AI ajan skill'ini (`SKILL.md` + sözleşmeler) proje veya global skill klasörüne kurar |
@@ -113,7 +121,7 @@ mindmap install-skill                              # -> ./.agents/skills/mindmap
 mindmap install-skill --agent antigravity --global # -> ~/.gemini/config/skills/mindmap-design (ayrıca: claude, cursor)
 ```
 
-**MCP sunucusu** (MCP destekli IDE/ajanlar): `python -m mindmap_design.mcp_server` (veya PyPI üzerinden `uvx --from mindmap-design mindmap-mcp`) komutu `mindmap_build`, `mindmap_query`, `mindmap_flow`, `mindmap_findings` ve `mindmap_review_context` araçlarını sunar. Global IDE yapılandırmalarında sunucu proje klasörünüzün içinde başlamayabileceği için `MINDMAP_MCP_ROOT` tanımlayın (veya `args` içinde `"--root", "/projelerinizin/ust/dizini"` geçin):
+**MCP sunucusu** (MCP destekli IDE/ajanlar): `python -m mindmap_design.mcp_server` (veya PyPI üzerinden `uvx --from mindmap-design mindmap-mcp`) komutu `outputSchema` / `structuredContent` tipli JSON çıktısıyla 7 aracı sunar: `mindmap_build`, `mindmap_query`, `mindmap_flow`, `mindmap_findings`, `mindmap_review_context`, `mindmap_diff` ve `mindmap_audit`. Global IDE yapılandırmalarında sunucu proje klasörünüzün içinde başlamayabileceği için `MINDMAP_MCP_ROOT` tanımlayın (veya `args` içinde `"--root", "/projelerinizin/ust/dizini"` geçin):
 
 ```json
 {
