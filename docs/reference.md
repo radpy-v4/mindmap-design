@@ -25,6 +25,9 @@ Auto-detected in the project directory (also `.mindmap.json`) or passed with `-c
 | `test_patterns` | string[] | `[]` | *(v2.3.0+)* extra glob patterns treated as `role: "test"` |
 | `outline_markdown` | string | – | use this hand-written outline instead of the generated one |
 | `architecture_spec` | string | – | use this hand-written spec instead of the generated one |
+| `forbid_deps` | object | `{}` | *(v2.4.0+)* map module/layer ID to forbidden target module/layer IDs (validated against configured modules/layers) |
+| `allowed_deps` | object | `{}` | *(v2.4.0+)* map module/layer ID to the only allowed target module/layer IDs |
+| `api_prefixes` | string[] | `[]` | *(v2.4.0+)* extra literal URL prefixes (e.g. `["/api"]`) matched as observational client `api_calls` |
 
 All paths must be relative and stay inside the project.
 
@@ -36,6 +39,9 @@ All paths must be relative and stay inside the project.
 - `mindmap build ... [--hotspots N]`: also writes `static_findings.md` and `static_findings.json` (Python projects) - every static flag as a compact, unverified-candidate table/index, bug-risk flags first ordered by descending cyclomatic complexity (`UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `SWALLOWED_EXCEPTION`, `INCONSISTENT_RETURN`), then at most 100 maintainability signals (`DEEP_NESTING`, `HIGH_COMPLEXITY`). With `--reviews`, rows in a function the AI already reviewed show that review's code.
 - `mindmap flow <file.py> --json [--include-source]`: emits compact AST control-flow & static findings JSON (`source_lines` is omitted by default; pass `--include-source` to include it).
 - `mindmap diff-arch <before> <after> [--json] [--lang en|tr] [--fail-on-regression]`: compares two `mindmap-out` directories or `code_graph.json` snapshots for file/module edge deltas, Tarjan SCC import cycles, and static finding / high-CC deltas (exits `1` when `--fail-on-regression` is set and cycles or risk/CC counts increase). `mindmap build` also reports detected Tarjan SCC file and module cycles in stdout, `docs/README.md`, and `static_findings.md`.
+- `mindmap build ... [--fail-on-arch-violations]`: checks `forbid_deps` / `allowed_deps` rules with `file:line` evidence, writes violations to `static_findings.md` / `static_findings.json`, and exits `1` when violations exist.
+- `mindmap diff [dir] [--base HEAD] [--json] [--lang en|tr] [--dead-code-candidates]`: maps read-only `git diff` hunks to impacted symbols, callers, modules, and `tests_for` tests.
+- `mindmap audit [dir] [--scope ...] [--preset quick_triage|strict_audit] [--no-mst] [--reviews ...] [--json]`: runs deterministic structural graph diagnostics (SPOF, bottlenecks, MST backbone, tree balance, blind spots, and AI ghost separation).
 
 ## MCP server
 
@@ -46,7 +52,9 @@ All paths must be relative and stay inside the project.
 - `mindmap_query` tool (read-only): supports `kind` in `callers`, `callees`, `deps`, `file`, `search`, `overview` (`target` optional), `trace`, `tests_for`, `subclasses`, plus optional `depth` (1..5 for `trace` and `callees`).
 - `mindmap_findings` tool (read-only): filters precomputed `static_findings.json` by `scope` (module slug/prefix/glob), `flag`, `min_cc`, `unreviewed_only` (with optional `reviews`), and `limit` without re-parsing AST, checking per-file freshness stamps.
 - `mindmap_review_context` tool (read-only): bundles source code slice (`context_lines`), callers, `tests_for`, and static CFG findings (`static_findings.json` or single-file AST flow) for 1–10 symbols in a single call.
-- Protocol version negotiation: supports `2024-11-05`, `2025-03-26`, and `2025-06-18` (falls back to `2024-11-05`).
+- `mindmap_diff` tool (read-only): maps read-only `git diff` hunks against `code_graph.json` symbols, returning risk-ranked changed symbols, callers, affected modules, and `tests_for` tests.
+- `mindmap_audit` tool (read-only): runs deterministic structural graph diagnostics (`scope`, `preset`, `include_mst`, `reviews`) and returns `verified` findings separately from `ai_hypothesis` ghost nodes.
+- Protocol version negotiation: supports `2024-11-05`, `2025-03-26`, and `2025-06-18` (falls back to `2024-11-05`). Every tool defines `outputSchema` and returns `structuredContent` alongside `content`.
 
 ## Architecture spec (`mindmap archmap spec.json`)
 

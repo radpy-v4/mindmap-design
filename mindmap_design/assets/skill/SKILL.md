@@ -3,7 +3,7 @@ name: mindmap-design
 description: Turn any code base or Markdown notes into an offline 3-tab HTML studio (NotebookLM-style mind map, Archify-style layered architecture map, Visustin-style control-flow flowchart), module-first Markdown docs, instant code-graph queries (callers/deps/file), and AI code-review verdicts embedded into HTML. Use when the user asks to map a codebase, visualize architecture or execution flows, find bugs or inspect complex functions, analyze impact before editing, or turn notes/documents into a mind map.
 license: MIT
 metadata:
-  version: "2.3.5"
+  version: "2.4.0"
 ---
 
 # MindMap Design
@@ -60,8 +60,10 @@ mindmap query file <file>      -g mindmap-out/code_graph.json
 # 3. Visustin-style control-flow analysis
 mindmap flow <file.py> [Class.method] [--json] [-o flow.html] [--lang tr] [--reviews reviews.json]
 
-# 4. Architectural health diff (SCC cycles, edges, bug-risk & complexity deltas)
+# 4. Architectural health diff, git diff impact & structural audit
 mindmap diff-arch <before_out_or_graph> <after_out_or_graph> [--json] [--lang tr] [--fail-on-regression]
+mindmap diff <project> [--base HEAD] [--json] [--lang tr]
+mindmap audit <project> [--scope <module|glob>] [--preset quick_triage|strict_audit] [--json] [--lang tr]
 
 # 5. Curated outputs
 mindmap render <outline.md> -o mindmap.html [--title "..."] [--lang tr] [--reviews reviews.json]
@@ -69,7 +71,7 @@ mindmap archmap <spec.json> -o architecture.html [--title "..."] [--reviews revi
 mindmap merge <outline.md> <spec.json> [--flow <file.py>] -o studio.html [--lang tr] [--reviews reviews.json]
 ```
 
-**MCP server:** `python -m mindmap_design.mcp_server` (or `mindmap-mcp`) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`, `mindmap_findings`, and `mindmap_review_context` with bounded output.
+**MCP server:** `python -m mindmap_design.mcp_server` (or `mindmap-mcp`) exposes `mindmap_build`, `mindmap_query`, `mindmap_flow`, `mindmap_findings`, `mindmap_review_context`, `mindmap_diff`, and `mindmap_audit` with `outputSchema` + `structuredContent` and bounded output.
 
 ## Safety
 

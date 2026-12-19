@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.4.0] - 2026-12-19
+
+### Added
+- **Change impact analysis (`mindmap diff` & `mindmap_diff`):** maps read-only `git diff --unified=0 <base>` hunks onto `code_graph.json` `[line, end_line]` symbol ranges, returning risk-ranked changed symbols, callers with confidence, affected modules, and `tests_for` test files (`--json`, `--lang en|tr`, experimental `--dead-code-candidates`).
+- **MCP `2025-06-18` `outputSchema` & `structuredContent`:** all 7 MCP tools (`mindmap_build`, `mindmap_query`, `mindmap_flow`, `mindmap_findings`, `mindmap_review_context`, `mindmap_diff`, `mindmap_audit`) define machine-readable `outputSchema` and return `structuredContent` alongside `content`.
+- **Architectural rule checks (`forbid_deps` / `allowed_deps`) & import line numbers:** tracks `import_lines` and `edge_lines` (`CACHE_VERSION` bumped from `4` to `5`, triggering an automatic one-time cache refresh), validates rule target names in `mindmap.config.json`, reports `file:line` violations in `static_findings.md`/`static_findings.json`, and adds `--fail-on-arch-violations` to `mindmap build`.
+- **JS/TS `tsconfig.json` alias & barrel re-exports:** parses JSONC `tsconfig.json` / `jsconfig.json` `compilerOptions.baseUrl` and `paths` (ignoring corrupt files safely), and follows `export ... from` barrel re-exports with cycle guards.
+- **Cross-stack bridges (`shared_table` & observational `api_call`):** normalizes `APIRouter(prefix=...)` / `Blueprint(url_prefix=...)` / `app.use(...)` routes, matches literal client `fetch`/`axios` calls (and `api_prefixes` config) without emitting false 404 alarms, balances `search table:` results across modules/stacks, attaches matched clients to `search route:`, and adds toggleable dashed bridge layers in `architecture.html`.
+- **Structural graph diagnostics (`diagnostics.py`, `mindmap audit` & `mindmap_audit`):** pure-Python iterative Tarjan SPOF (articulation points & bridges), Brandes betweenness centrality (with deterministic module-level fallback above 300 files), Kruskal maximum-weight spanning forest MST backbone, module tree balance, blind spots (`untested_hubs`, `isolated_files`, `swallowed_exception_hotspots`), `verified` vs `ai_hypothesis` evidence separation, and toggleable diagnostic overlays in `architecture.html`.
+
 ## [2.3.5] - 2026-12-17
 
 ### Changed
