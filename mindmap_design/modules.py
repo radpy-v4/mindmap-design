@@ -426,7 +426,7 @@ def resolve_scope(
     prefix = norm.rstrip("/")
     scoped_files = {
         rel for rel, info in graph.files.items()
-        if (cfg.include_tests or info.get("role") != "test")
+        if (getattr(cfg, "include_tests", False) or info.get("role") != "test")
         and (rel == norm or rel.startswith(prefix + "/") or glob_match(rel, [norm]))
     }
     if not scoped_files:
