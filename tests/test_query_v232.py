@@ -17,6 +17,7 @@ from mindmap_design.query import (  # noqa: E402
     format_query_result,
     load_graph_data,
     query_review_context,
+    query_search,
     run_query,
 )
 
@@ -158,6 +159,22 @@ class QueryV232Tests(unittest.TestCase):
             self.assertEqual(m_tests.call_count, 1)
             self.assertTrue(res["items"][0]["found"])
             self.assertTrue(res["items"][0]["source"])
+
+    def test_sym_search_does_not_match_filename_without_double_colon(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            (proj / "migrations").mkdir(parents=True)
+            (proj / "services").mkdir(parents=True)
+            (proj / "migrations" / "V1_nobet_init.py").write_text("def up():\n    pass\n", encoding="utf-8")
+            (proj / "services" / "svc.py").write_text("class NobetService:\n    pass\n", encoding="utf-8")
+            data = load_graph_data(project_root=proj)
+
+            res = query_search(data, "sym:Nobet")
+            labels = [m["label"] for m in res["matches"]]
+            self.assertEqual(labels, ["NobetService"])
+
+            exact_id = query_search(data, "sym:migrations/V1_nobet_init.py::up")
+            self.assertEqual([m["label"] for m in exact_id["matches"]], ["up"])
 
 
 if __name__ == "__main__":

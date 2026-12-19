@@ -20,7 +20,7 @@ from typing import Any
 from . import __version__
 from .cli import main as cli_main
 from .config import load_config
-from .diagnostics import format_audit_result, run_audit
+from .diagnostics import format_audit_result, load_audit_findings, run_audit
 from .docs import format_findings, query_findings
 from .flow import analyze_python_file
 from .modules import build_modules
@@ -885,11 +885,7 @@ def _call_audit(args: dict[str, Any], workspace_root: Path | str | None) -> tupl
     gview.edges = {(a, b): int(w) for a, b, w in data.get("edges") or []}
     modules = build_modules(gview, cfg)
 
-    findings_data: dict[str, Any] | None = None
-    sf_path = out_path / "static_findings.json"
-    if sf_path.is_file():
-        with contextlib.suppress(OSError, json.JSONDecodeError):
-            findings_data = json.loads(sf_path.read_text(encoding="utf-8"))
+    findings_data = load_audit_findings(out_path, scope, gview, modules, cfg)
 
     reviews_items: list[dict[str, Any]] | None = None
     if args.get("reviews"):

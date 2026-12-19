@@ -120,6 +120,19 @@ class TestDiagnosticsEngine(unittest.TestCase):
             self.assertEqual(sc["schema_version"], SCHEMA_VERSION)
             self.assertEqual(sc["ghost_nodes"][0]["evidence"], "ai_hypothesis")
 
+            # Scoped build writes static_findings.json under scopes/<dir>/; audit --scope must load it
+            scoped_out = proj / "scoped-out"
+            self.assertEqual(cli_main(["build", str(proj), "-o", str(scoped_out), "--scope", "core", "--cache"]), 0)
+            self.assertFalse((scoped_out / "static_findings.json").exists())
+            resp_scoped = mcp_handle(
+                {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                 "params": {"name": "mindmap_audit", "arguments": {"project": str(proj), "output": str(scoped_out), "scope": "core"}}},
+                workspace_root=tmp,
+            )
+            self.assertFalse(resp_scoped["result"]["isError"], resp_scoped)
+            hotspots = resp_scoped["result"]["structuredContent"]["blind_spots"]["swallowed_exception_hotspots"]
+            self.assertTrue(any(s["file"] == "core/hub.py" for s in hotspots))
+
 
 if __name__ == "__main__":
     unittest.main()

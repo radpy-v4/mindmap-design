@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import json
 from collections import defaultdict, deque
 from collections.abc import Iterable
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from statistics import median
 from typing import Any
 
@@ -300,6 +302,29 @@ def extract_ghost_nodes(reviews_items: list[dict[str, Any]] | None) -> list[dict
                 "evidence": "ai_hypothesis",
             })
     return ghosts
+
+
+def load_audit_findings(
+    out_dir: Path,
+    scope: str | None,
+    graph: Any,
+    modules: list[dict[str, Any]],
+    cfg: Any = None,
+) -> dict[str, Any] | None:
+    """Load scoped ``static_findings.json`` first when ``scope`` is set, falling back to root."""
+    candidates: list[Path] = []
+    if scope:
+        with contextlib.suppress(ValueError):
+            scope_dir_name = resolve_scope(scope, graph, modules, cfg)[0]
+            candidates.append(out_dir / "scopes" / scope_dir_name / "static_findings.json")
+    candidates.append(out_dir / "static_findings.json")
+    for path in candidates:
+        if path.is_file():
+            with contextlib.suppress(OSError, json.JSONDecodeError):
+                payload = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(payload, dict):
+                    return payload
+    return None
 
 
 def run_audit(

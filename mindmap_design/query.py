@@ -453,8 +453,10 @@ def query_search(data: dict[str, Any], target: str, limit: int = 40) -> dict[str
                 sid = _symbol_id(rel, sym)
                 if sid == term or qual == term or name == term:
                     rank = 0
-                elif q in name.lower() or q in qual.lower() or q in sid.lower():
+                elif name.lower().startswith(q) or qual.lower().startswith(q):
                     rank = 1
+                elif q in name.lower() or q in qual.lower() or ("::" in term and q in sid.lower()):
+                    rank = 2
                 else:
                     continue
                 add(rank, "sym", rel, int(sym["line"]), qual, {

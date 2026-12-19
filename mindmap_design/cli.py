@@ -11,7 +11,7 @@ from pathlib import Path
 from . import __version__
 from .autospec import build_arch_spec
 from .config import CONFIG_NAMES, ConfigError, load_config
-from .diagnostics import format_audit_result, run_audit
+from .diagnostics import format_audit_result, load_audit_findings, run_audit
 from .docs import write_docs, write_review_report, write_static_findings, write_static_findings_json
 from .flow import analyze_project, analyze_python_file
 from .modules import (
@@ -357,13 +357,7 @@ def cmd_audit(args: argparse.Namespace) -> int:
     gview.edges = {(a, b): int(w) for a, b, w in data.get("edges") or []}
     modules = build_modules(gview, cfg)
 
-    findings_data = None
-    sf_path = out_dir / "static_findings.json"
-    if sf_path.is_file():
-        try:
-            findings_data = json.loads(sf_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            findings_data = None
+    findings_data = load_audit_findings(out_dir, getattr(args, "scope", None), gview, modules, cfg)
     reviews_items = load_reviews(args.reviews) if getattr(args, "reviews", None) else None
     res = run_audit(
         data,
