@@ -24,7 +24,16 @@ from .modules import (
     unmatched_patterns,
 )
 from .outline import build_mindmap_tree, build_outline
-from .query import QUERY_KINDS, format_query_result, load_graph_data, run_query
+from .query import (
+    QUERY_KINDS,
+    format_dead_code_candidates,
+    format_diff_result,
+    format_query_result,
+    load_graph_data,
+    query_dead_code_candidates,
+    query_diff,
+    run_query,
+)
 from .render import (
     build_archmap,
     build_mindmap,
@@ -34,7 +43,7 @@ from .render import (
 )
 from .scanner import CodeGraph
 
-COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow", "report", "diff-arch", "install-skill"}
+COMMANDS = {"build", "init", "scan", "render", "archmap", "merge", "query", "flow", "report", "diff-arch", "diff", "install-skill"}
 
 SKILL_FILES = (
     "SKILL.md",
@@ -304,6 +313,28 @@ def cmd_query(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_diff(args: argparse.Namespace) -> int:
+    proj_dir = Path(args.project).resolve()
+    data = load_graph_data(
+        Path(args.graph).resolve() if args.graph else None,
+        proj_dir,
+        Path(args.config).resolve() if args.config else None,
+    )
+    if getattr(args, "dead_code_candidates", False):
+        res = query_dead_code_candidates(data, limit=args.limit)
+        if args.json:
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+        else:
+            print(format_dead_code_candidates(res, lang=args.lang))
+        return 0
+    res = query_diff(data, proj_dir, base=args.base, limit=args.limit)
+    if args.json:
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        print(format_diff_result(res, lang=args.lang))
+    return 0
+
+
 def cmd_install_skill(args: argparse.Namespace) -> int:
     if args.dest:
         base = Path(args.dest).expanduser()
@@ -437,6 +468,18 @@ def make_parser() -> argparse.ArgumentParser:
     q.add_argument("--depth", type=_positive_int, default=None, help="traversal depth (1-5) for trace (default: 3) and callees (default: 1)")
     q.set_defaults(func=cmd_query)
 
+    df = sub.add_parser("diff", help="map git diff hunks to impacted symbols, callers, modules, and tests")
+    df.add_argument("project", nargs="?", default=".", help="project directory (default: .)")
+    df.add_argument("--base", default="HEAD", help="git base ref or range to diff against (default: HEAD)")
+    df.add_argument("-g", "--graph", help="path to code_graph.json (default: <project>/mindmap-out/code_graph.json or live scan)")
+    df.add_argument("-c", "--config", help="path to mindmap.config.json")
+    df.add_argument("--limit", type=_positive_int, default=40, help="max symbols/tests to show (default: 40)")
+    df.add_argument("--lang", default="en", choices=["en", "tr"], help="output language (en or tr)")
+    df.add_argument("--json", action="store_true", help="print diff impact as JSON")
+    df.add_argument("--dead-code-candidates", action="store_true",
+                    help="experimental: list unreferenced symbol candidates with dynamic-call caveats")
+    df.set_defaults(func=cmd_diff)
+
     isk = sub.add_parser("install-skill", help="install the mindmap-design AI agent skill into a project or global skills folder")
     isk.add_argument("dest", nargs="?", help="optional target skills directory (default: agent-specific skills folder)")
     isk.add_argument("--agent", choices=sorted(_AGENT_SKILL_DIRS), default="agents",
@@ -456,6 +499,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args = make_parser().parse_args(argv)
         return args.func(args)
-    except (ConfigError, FileNotFoundError, ValueError, SyntaxError, json.JSONDecodeError) as exc:
+    except (ConfigError, FileNotFoundError, RuntimeError, ValueError, SyntaxError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

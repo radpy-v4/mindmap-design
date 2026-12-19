@@ -12,6 +12,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -22,9 +23,11 @@ from .docs import format_findings, query_findings
 from .flow import analyze_python_file
 from .query import (
     QUERY_KINDS,
+    format_diff_result,
     format_query_result,
     format_review_context,
     load_graph_data,
+    query_diff,
     query_review_context,
     run_query,
 )
@@ -136,6 +139,18 @@ TOOLS: list[dict[str, Any]] = [
             "idempotentHint": True,
             "openWorldHint": False,
         },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "status": {"type": "string"},
+                "output": {"type": "string"},
+                "summary": {"type": "string"},
+                "files_scanned": {"type": "integer"},
+                "modules": {"type": "integer"},
+                "truncated": {"type": "boolean"},
+            },
+            "required": ["status", "output", "summary"],
+        },
     },
     {
         "name": "mindmap_query",
@@ -195,6 +210,16 @@ TOOLS: list[dict[str, Any]] = [
             "idempotentHint": True,
             "openWorldHint": False,
         },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string"},
+                "stale": {"type": "boolean"},
+                "truncated": {"type": "boolean"},
+            },
+            "required": ["kind"],
+            "additionalProperties": True,
+        },
     },
     {
         "name": "mindmap_flow",
@@ -234,6 +259,17 @@ TOOLS: list[dict[str, Any]] = [
             "destructiveHint": False,
             "idempotentHint": True,
             "openWorldHint": False,
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "file": {"type": "string"},
+                "lang": {"type": "string"},
+                "total_functions": {"type": "integer"},
+                "functions": {"type": "array"},
+                "truncated": {"type": "boolean"},
+            },
+            "required": ["file", "lang", "total_functions", "functions"],
         },
     },
     {
@@ -318,6 +354,24 @@ TOOLS: list[dict[str, Any]] = [
             "idempotentHint": True,
             "openWorldHint": False,
         },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "file": {"type": "string"},
+                "lang": {"type": "string"},
+                "total_functions": {"type": "integer"},
+                "flagged_functions": {"type": "integer"},
+                "total_findings": {"type": "integer"},
+                "matched": {"type": "integer"},
+                "shown": {"type": "integer"},
+                "truncated": {"type": "boolean"},
+                "stale_count": {"type": "integer"},
+                "stale_files": {"type": "array"},
+                "filters": {"type": "object"},
+                "findings": {"type": "array"},
+            },
+            "required": ["file", "lang", "total_findings", "matched", "shown", "truncated", "stale_count", "findings"],
+        },
     },
     {
         "name": "mindmap_review_context",
@@ -377,6 +431,73 @@ TOOLS: list[dict[str, Any]] = [
             "idempotentHint": True,
             "openWorldHint": False,
         },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "lang": {"type": "string"},
+                "stale": {"type": "boolean"},
+                "items": {"type": "array"},
+            },
+            "required": ["lang", "stale", "items"],
+        },
+    },
+    {
+        "name": "mindmap_diff",
+        "description": (
+            "Map read-only 'git diff' changed line ranges against code_graph.json symbols to "
+            "report changed symbols (risk-ranked), affected callers with confidence, affected "
+            "modules, and related test files (tests_for). Enforces workspace-root confinement, "
+            "requires git and a valid repository, and returns both text and structuredContent."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": _PROJECT,
+                "base": {
+                    "type": "string",
+                    "default": "HEAD",
+                    "description": "Git base ref or range to diff against (e.g. 'HEAD', 'HEAD~1', 'main').",
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "default": 40,
+                    "description": "Maximum changed symbols and related tests to return (1..200).",
+                },
+                "lang": {
+                    "type": "string",
+                    "enum": ["en", "tr"],
+                    "default": "en",
+                    "description": "Output language ('en' or 'tr').",
+                },
+            },
+        },
+        "annotations": {
+            "title": "Analyze Git Diff Impact",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string"},
+                "base": {"type": "string"},
+                "changed_files": {"type": "array"},
+                "total_changed_symbols": {"type": "integer"},
+                "changed_symbols": {"type": "array"},
+                "affected_modules": {"type": "array"},
+                "related_tests": {"type": "array"},
+                "truncated": {"type": "boolean"},
+                "stale": {"type": "boolean"},
+            },
+            "required": [
+                "kind", "base", "changed_files", "changed_symbols",
+                "affected_modules", "related_tests", "truncated", "stale",
+            ],
+        },
     },
 ]
 
@@ -395,7 +516,9 @@ def _summarize_flow_fn(fn: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _format_flow_mcp(file_path: str, func_name: str | None = None, max_chars: int = MAX_OUTPUT_CHARS) -> str:
+def _format_flow_mcp_structured(
+    file_path: str, func_name: str | None = None, max_chars: int = MAX_OUTPUT_CHARS
+) -> tuple[str, dict[str, Any]]:
     data = analyze_python_file(file_path, func_name=func_name)
     funcs = data["functions"]
     base: dict[str, Any] = {
@@ -406,7 +529,7 @@ def _format_flow_mcp(file_path: str, func_name: str | None = None, max_chars: in
     }
     text = json.dumps(base, ensure_ascii=False, separators=(",", ":"))
     if len(text) <= max_chars:
-        return text
+        return text, base
 
     entries = [_summarize_flow_fn(fn) for fn in funcs]
     for i, fn in enumerate(funcs):
@@ -418,26 +541,25 @@ def _format_flow_mcp(file_path: str, func_name: str | None = None, max_chars: in
         else:
             break
 
-    compact = json.dumps({**base, "functions": entries, "truncated": True}, ensure_ascii=False, separators=(",", ":"))
+    compact_obj = {**base, "functions": entries, "truncated": True}
+    compact = json.dumps(compact_obj, ensure_ascii=False, separators=(",", ":"))
     if len(compact) <= max_chars:
-        return compact
+        return compact, compact_obj
 
     kept: list[dict[str, Any]] = []
     for entry in entries:
         trial_list = [*kept, entry]
-        trial = json.dumps(
-            {**base, "functions": trial_list, "truncated": True, "omitted_functions": len(funcs) - len(trial_list)},
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
+        trial_obj = {**base, "functions": trial_list, "truncated": True, "omitted_functions": len(funcs) - len(trial_list)}
+        trial = json.dumps(trial_obj, ensure_ascii=False, separators=(",", ":"))
         if len(trial) > max_chars:
             break
         kept = trial_list
-    return json.dumps(
-        {**base, "functions": kept, "truncated": True, "omitted_functions": len(funcs) - len(kept)},
-        ensure_ascii=False,
-        separators=(",", ":"),
-    )
+    final_obj = {**base, "functions": kept, "truncated": True, "omitted_functions": len(funcs) - len(kept)}
+    return json.dumps(final_obj, ensure_ascii=False, separators=(",", ":")), final_obj
+
+
+def _format_flow_mcp(file_path: str, func_name: str | None = None, max_chars: int = MAX_OUTPUT_CHARS) -> str:
+    return _format_flow_mcp_structured(file_path, func_name=func_name, max_chars=max_chars)[0]
 
 
 def _truncate_text(text: str, max_chars: int = MAX_OUTPUT_CHARS) -> str:
@@ -485,197 +607,207 @@ def _resolve_confined(value: str, root: Path | str | None = None) -> str:
     return str(target)
 
 
-def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None = None) -> str:
-    if name == "mindmap_build":
-        project = _resolve_confined(str(args.get("project") or "."), workspace_root)
-        raw_out = str(args.get("output") or "mindmap-out")
-        out_candidate = raw_out if Path(raw_out).is_absolute() else str(Path(project) / raw_out)
-        try:
-            output = _resolve_confined(out_candidate, workspace_root)
-        except ValueError:
-            raise ValueError(f"path escapes workspace root: {raw_out}") from None
-        argv = ["build", project, "-o", output, "--docs", "--cache"]
-        if args.get("lang") is not None:
-            lang = str(args["lang"])
-            if lang not in ("en", "tr"):
-                raise ValueError("'lang' must be 'en' or 'tr'")
-            argv.extend(["--lang", lang])
-        if args.get("hotspots") is not None:
-            raw_hotspots = args["hotspots"]
-            if isinstance(raw_hotspots, bool) or int(raw_hotspots) < 1:
-                raise ValueError("'hotspots' must be a positive integer")
-            argv.extend(["--hotspots", str(int(raw_hotspots))])
-        if args.get("reviews"):
-            raw_reviews = str(args["reviews"])
-            rev_candidate = raw_reviews if Path(raw_reviews).is_absolute() else str(Path(project) / raw_reviews)
-            try:
-                reviews_path = _resolve_confined(rev_candidate, workspace_root)
-            except ValueError:
-                raise ValueError(f"path escapes workspace root: {raw_reviews}") from None
-            argv.extend(["--reviews", reviews_path])
-        if args.get("report"):
-            if not args.get("reviews"):
-                raise ValueError("'report' requires 'reviews' to be provided")
-            raw_report = str(args["report"])
-            rep_candidate = raw_report if Path(raw_report).is_absolute() else str(Path(project) / raw_report)
-            try:
-                report_path = _resolve_confined(rep_candidate, workspace_root)
-            except ValueError:
-                raise ValueError(f"path escapes workspace root: {raw_report}") from None
-            argv.extend(["--report", report_path])
-        if args.get("scope") is not None:
-            scope_val = str(args["scope"]).strip()
-            if not scope_val:
-                raise ValueError("'scope' must not be empty")
-            argv.extend(["--scope", scope_val])
-        if args.get("refresh_readmes") is not None:
-            raw_refresh = args["refresh_readmes"]
-            if not isinstance(raw_refresh, bool):
-                raise ValueError("'refresh_readmes' must be a boolean")
-            if raw_refresh:
-                argv.append("--refresh-readmes")
-        if args.get("include_tests") is not None:
-            raw_tests = args["include_tests"]
-            if not isinstance(raw_tests, bool):
-                raise ValueError("'include_tests' must be a boolean")
-            if raw_tests:
-                argv.append("--include-tests")
-    elif name == "mindmap_query":
-        kind = args.get("kind")
-        if kind not in QUERY_KINDS:
-            raise ValueError(f"'kind' must be one of {', '.join(QUERY_KINDS)}")
-        raw_target = args.get("target")
-        if kind != "overview" and (raw_target is None or not str(raw_target).strip()):
-            raise ValueError(f"'target' is required for kind='{kind}'")
-        raw_limit = args.get("limit")
-        if raw_limit is not None:
-            if isinstance(raw_limit, bool):
-                raise ValueError("'limit' must be an integer")
-            limit = max(1, min(200, int(raw_limit)))
-        else:
-            limit = 40
-        depth_val: int | None = None
-        if args.get("depth") is not None:
-            raw_depth = args["depth"]
-            if isinstance(raw_depth, bool) or int(raw_depth) < 1 or int(raw_depth) > 5:
-                raise ValueError("'depth' must be an integer between 1 and 5")
-            depth_val = int(raw_depth)
-        project = _resolve_confined(str(args.get("project") or "."), workspace_root)
-        data = load_graph_data(project_root=Path(project))
-        res = run_query(
-            data,
-            str(kind),
-            str(raw_target) if raw_target is not None else None,
-            limit=limit,
-            depth=depth_val,
-        )
-        return _truncate_text(format_query_result(res))
-    elif name == "mindmap_flow":
-        if not args.get("file"):
-            raise ValueError("'file' is required")
-        file_path = _resolve_confined(str(args["file"]), workspace_root)
-        func_name = str(args["function"]) if args.get("function") else None
-        return _format_flow_mcp(file_path, func_name=func_name)
-    elif name == "mindmap_findings":
-        project = _resolve_confined(str(args.get("project") or "."), workspace_root)
-        raw_out = str(args.get("output") or "mindmap-out")
-        out_candidate = raw_out if Path(raw_out).is_absolute() else str(Path(project) / raw_out)
-        try:
-            output = _resolve_confined(out_candidate, workspace_root)
-        except ValueError:
-            raise ValueError(f"path escapes workspace root: {raw_out}") from None
-        reviews_file: Path | None = None
-        if args.get("reviews"):
-            raw_reviews = str(args["reviews"])
-            rev_candidate = raw_reviews if Path(raw_reviews).is_absolute() else str(Path(project) / raw_reviews)
-            try:
-                reviews_file = Path(_resolve_confined(rev_candidate, workspace_root))
-            except ValueError:
-                raise ValueError(f"path escapes workspace root: {raw_reviews}") from None
-        flag_val = str(args["flag"]).upper() if args.get("flag") is not None else None
-        valid_flags = {
-            "UNREACHABLE_CODE", "INFINITE_LOOP_RISK", "SWALLOWED_EXCEPTION",
-            "INCONSISTENT_RETURN", "DEEP_NESTING", "HIGH_COMPLEXITY",
-        }
-        if flag_val is not None and flag_val not in valid_flags:
-            raise ValueError(f"invalid flag '{flag_val}'")
-        min_cc_val: int | None = None
-        if args.get("min_cc") is not None:
-            raw_cc = args["min_cc"]
-            if isinstance(raw_cc, bool) or int(raw_cc) < 1:
-                raise ValueError("'min_cc' must be a positive integer")
-            min_cc_val = int(raw_cc)
-        unreviewed = False
-        if args.get("unreviewed_only") is not None:
-            if not isinstance(args["unreviewed_only"], bool):
-                raise ValueError("'unreviewed_only' must be a boolean")
-            unreviewed = args["unreviewed_only"]
-        raw_limit = args.get("limit")
-        if raw_limit is not None:
-            if isinstance(raw_limit, bool):
-                raise ValueError("'limit' must be an integer")
-            limit_val = max(1, min(200, int(raw_limit)))
-        else:
-            limit_val = 50
-        lang_val: str | None = None
-        if args.get("lang") is not None:
-            lang_val = str(args["lang"])
-            if lang_val not in ("en", "tr"):
-                raise ValueError("'lang' must be 'en' or 'tr'")
-        res = query_findings(
-            Path(project),
-            output,
-            scope=str(args["scope"]) if args.get("scope") else None,
-            flag=flag_val,
-            min_cc=min_cc_val,
-            unreviewed_only=unreviewed,
-            reviews_path=reviews_file,
-            limit=limit_val,
-            lang=lang_val,
-        )
-        text = format_findings(res)
-        return _truncate_text(text)
-    elif name == "mindmap_review_context":
-        raw_syms = args.get("symbols")
-        if not isinstance(raw_syms, list) or not raw_syms or len(raw_syms) > 10:
-            raise ValueError("'symbols' must be a non-empty list of 1..10 symbol names")
-        symbols = [str(s).strip() for s in raw_syms if isinstance(s, str) and s.strip()]
-        if len(symbols) != len(raw_syms):
-            raise ValueError("'symbols' must contain non-empty strings")
-        project = _resolve_confined(str(args.get("project") or "."), workspace_root)
-        raw_out = str(args.get("output") or "mindmap-out")
-        out_candidate = raw_out if Path(raw_out).is_absolute() else str(Path(project) / raw_out)
-        try:
-            output = _resolve_confined(out_candidate, workspace_root)
-        except ValueError:
-            raise ValueError(f"path escapes workspace root: {raw_out}") from None
-        ctx_lines = 5
-        if args.get("context_lines") is not None:
-            raw_ctx = args["context_lines"]
-            if isinstance(raw_ctx, bool) or int(raw_ctx) < 0 or int(raw_ctx) > 50:
-                raise ValueError("'context_lines' must be an integer between 0 and 50")
-            ctx_lines = int(raw_ctx)
-        lim = 15
-        if args.get("limit") is not None:
-            raw_lim = args["limit"]
-            if isinstance(raw_lim, bool) or int(raw_lim) < 1 or int(raw_lim) > 50:
-                raise ValueError("'limit' must be an integer between 1 and 50")
-            lim = int(raw_lim)
-        lang_val = str(args.get("lang") or "en")
-        if lang_val not in ("en", "tr"):
-            raise ValueError("'lang' must be 'en' or 'tr'")
-        res = query_review_context(
-            Path(project),
-            symbols,
-            output=output,
-            context_lines=ctx_lines,
-            limit=lim,
-            lang=lang_val,
-        )
-        return _truncate_text(format_review_context(res))
-    else:
+_VALID_FLAGS = frozenset({
+    "UNREACHABLE_CODE", "INFINITE_LOOP_RISK", "SWALLOWED_EXCEPTION",
+    "INCONSISTENT_RETURN", "DEEP_NESTING", "HIGH_COMPLEXITY",
+})
+
+
+def _resolve_relative_confined(raw_path: str, project: str, workspace_root: Path | str | None) -> str:
+    candidate = raw_path if Path(raw_path).is_absolute() else str(Path(project) / raw_path)
+    try:
+        return _resolve_confined(candidate, workspace_root)
+    except ValueError:
+        raise ValueError(f"path escapes workspace root: {raw_path}") from None
+
+
+def _validate_lang(raw: Any) -> str:
+    lang = str(raw)
+    if lang not in ("en", "tr"):
+        raise ValueError("'lang' must be 'en' or 'tr'")
+    return lang
+
+
+def _validate_bool(raw: Any, name: str) -> bool:
+    if not isinstance(raw, bool):
+        raise ValueError(f"'{name}' must be a boolean")
+    return raw
+
+
+def _validate_int_range(raw: Any, name: str, minimum: int, maximum: int | None = None) -> int:
+    if isinstance(raw, bool):
+        if maximum is not None:
+            raise ValueError(f"'{name}' must be an integer between {minimum} and {maximum}")
+        raise ValueError(f"'{name}' must be a positive integer")
+    val = int(raw)
+    if val < minimum or (maximum is not None and val > maximum):
+        if maximum is not None:
+            raise ValueError(f"'{name}' must be an integer between {minimum} and {maximum}")
+        raise ValueError(f"'{name}' must be a positive integer")
+    return val
+
+
+def _validate_clamped_limit(raw: Any, default: int) -> int:
+    if raw is None:
+        return default
+    if isinstance(raw, bool):
+        raise ValueError("'limit' must be an integer")
+    return max(1, min(200, int(raw)))
+
+
+_SCAN_SUMMARY_RE = re.compile(r"Scanned (\d+) files, (\d+) symbols, (\d+) modules")
+
+
+def _call_build(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
+    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    output = _resolve_relative_confined(str(args.get("output") or "mindmap-out"), project, workspace_root)
+    argv = ["build", project, "-o", output, "--docs", "--cache"]
+    if args.get("lang") is not None:
+        argv.extend(["--lang", _validate_lang(args["lang"])])
+    if args.get("hotspots") is not None:
+        argv.extend(["--hotspots", str(_validate_int_range(args["hotspots"], "hotspots", 1))])
+    if args.get("reviews"):
+        reviews_path = _resolve_relative_confined(str(args["reviews"]), project, workspace_root)
+        argv.extend(["--reviews", reviews_path])
+    if args.get("report"):
+        if not args.get("reviews"):
+            raise ValueError("'report' requires 'reviews' to be provided")
+        report_path = _resolve_relative_confined(str(args["report"]), project, workspace_root)
+        argv.extend(["--report", report_path])
+    if args.get("scope") is not None:
+        scope_val = str(args["scope"]).strip()
+        if not scope_val:
+            raise ValueError("'scope' must not be empty")
+        argv.extend(["--scope", scope_val])
+    if args.get("refresh_readmes") is not None and _validate_bool(args["refresh_readmes"], "refresh_readmes"):
+        argv.append("--refresh-readmes")
+    if args.get("include_tests") is not None and _validate_bool(args["include_tests"], "include_tests"):
+        argv.append("--include-tests")
+    text = _run_cli(argv)
+    structured: dict[str, Any] = {
+        "status": "ok",
+        "output": output,
+        "summary": text,
+        "truncated": text.endswith("chars omitted]"),
+    }
+    m = _SCAN_SUMMARY_RE.search(text)
+    if m:
+        structured["files_scanned"] = int(m.group(1))
+        structured["modules"] = int(m.group(3))
+    return text, structured
+
+
+def _call_query(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
+    kind = args.get("kind")
+    if kind not in QUERY_KINDS:
+        raise ValueError(f"'kind' must be one of {', '.join(QUERY_KINDS)}")
+    raw_target = args.get("target")
+    if kind != "overview" and (raw_target is None or not str(raw_target).strip()):
+        raise ValueError(f"'target' is required for kind='{kind}'")
+    limit = _validate_clamped_limit(args.get("limit"), 40)
+    depth_val = _validate_int_range(args["depth"], "depth", 1, 5) if args.get("depth") is not None else None
+    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    data = load_graph_data(project_root=Path(project))
+    res = run_query(
+        data,
+        str(kind),
+        str(raw_target) if raw_target is not None else None,
+        limit=limit,
+        depth=depth_val,
+    )
+    return _truncate_text(format_query_result(res)), res
+
+
+def _call_flow(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
+    if not args.get("file"):
+        raise ValueError("'file' is required")
+    file_path = _resolve_confined(str(args["file"]), workspace_root)
+    func_name = str(args["function"]) if args.get("function") else None
+    return _format_flow_mcp_structured(file_path, func_name=func_name)
+
+
+def _call_findings(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
+    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    output = _resolve_relative_confined(str(args.get("output") or "mindmap-out"), project, workspace_root)
+    reviews_file: Path | None = None
+    if args.get("reviews"):
+        reviews_file = Path(_resolve_relative_confined(str(args["reviews"]), project, workspace_root))
+    flag_val = str(args["flag"]).upper() if args.get("flag") is not None else None
+    if flag_val is not None and flag_val not in _VALID_FLAGS:
+        raise ValueError(f"invalid flag '{flag_val}'")
+    min_cc_val = _validate_int_range(args["min_cc"], "min_cc", 1) if args.get("min_cc") is not None else None
+    unreviewed = _validate_bool(args["unreviewed_only"], "unreviewed_only") if args.get("unreviewed_only") is not None else False
+    limit_val = _validate_clamped_limit(args.get("limit"), 50)
+    lang_val = _validate_lang(args["lang"]) if args.get("lang") is not None else None
+    res = query_findings(
+        Path(project),
+        output,
+        scope=str(args["scope"]) if args.get("scope") else None,
+        flag=flag_val,
+        min_cc=min_cc_val,
+        unreviewed_only=unreviewed,
+        reviews_path=reviews_file,
+        limit=limit_val,
+        lang=lang_val,
+    )
+    return _truncate_text(format_findings(res)), res
+
+
+def _call_review_context(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
+    raw_syms = args.get("symbols")
+    if not isinstance(raw_syms, list) or not raw_syms or len(raw_syms) > 10:
+        raise ValueError("'symbols' must be a non-empty list of 1..10 symbol names")
+    symbols = [str(s).strip() for s in raw_syms if isinstance(s, str) and s.strip()]
+    if len(symbols) != len(raw_syms):
+        raise ValueError("'symbols' must contain non-empty strings")
+    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    output = _resolve_relative_confined(str(args.get("output") or "mindmap-out"), project, workspace_root)
+    ctx_lines = _validate_int_range(args["context_lines"], "context_lines", 0, 50) if args.get("context_lines") is not None else 5
+    lim = _validate_int_range(args["limit"], "limit", 1, 50) if args.get("limit") is not None else 15
+    lang_val = _validate_lang(args.get("lang") or "en")
+    res = query_review_context(
+        Path(project),
+        symbols,
+        output=output,
+        context_lines=ctx_lines,
+        limit=lim,
+        lang=lang_val,
+    )
+    return _truncate_text(format_review_context(res)), res
+
+
+def _call_diff(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
+    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    base = str(args.get("base") or "HEAD")
+    limit = _validate_clamped_limit(args.get("limit"), 40)
+    lang_val = _validate_lang(args.get("lang") or "en")
+    proj_path = Path(project)
+    data = load_graph_data(project_root=proj_path)
+    res = query_diff(data, proj_path, base=base, limit=limit)
+    return _truncate_text(format_diff_result(res, lang=lang_val)), res
+
+
+_TOOL_HANDLERS = {
+    "mindmap_build": _call_build,
+    "mindmap_query": _call_query,
+    "mindmap_flow": _call_flow,
+    "mindmap_findings": _call_findings,
+    "mindmap_review_context": _call_review_context,
+    "mindmap_diff": _call_diff,
+}
+
+
+def call_tool_structured(
+    name: str, args: dict[str, Any], workspace_root: Path | str | None = None
+) -> tuple[str, dict[str, Any]]:
+    handler = _TOOL_HANDLERS.get(name)
+    if handler is None:
         raise ValueError(f"unknown tool: {name}")
-    return _run_cli(argv)
+    return handler(args, workspace_root)
+
+
+def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None = None) -> str:
+    return call_tool_structured(name, args, workspace_root=workspace_root)[0]
 
 
 def handle(msg: Any, workspace_root: Path | str | None = None) -> dict[str, Any] | list[dict[str, Any]] | None:
@@ -713,8 +845,10 @@ def handle(msg: Any, workspace_root: Path | str | None = None) -> dict[str, Any]
     if method == "tools/call":
         params = msg.get("params") or {}
         try:
-            text = call_tool(params.get("name", ""), params.get("arguments") or {}, workspace_root=workspace_root)
-            return ok({"content": [{"type": "text", "text": text}], "isError": False})
+            text, structured = call_tool_structured(
+                params.get("name", ""), params.get("arguments") or {}, workspace_root=workspace_root
+            )
+            return ok({"content": [{"type": "text", "text": text}], "structuredContent": structured, "isError": False})
         except Exception as exc:  # noqa: BLE001 — tool errors are reported in-band
             return ok({"content": [{"type": "text", "text": f"error: {exc}"}], "isError": True})
     return fail(-32601, f"method not found: {method}")

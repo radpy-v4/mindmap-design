@@ -26,7 +26,7 @@ class McpServerTests(unittest.TestCase):
         names = {t["name"] for t in rpc("tools/list")["result"]["tools"]}
         self.assertEqual(
             names,
-            {"mindmap_build", "mindmap_query", "mindmap_flow", "mindmap_findings", "mindmap_review_context"},
+            {"mindmap_build", "mindmap_query", "mindmap_flow", "mindmap_findings", "mindmap_review_context", "mindmap_diff"},
         )
 
     def test_notification_has_no_response(self):
@@ -546,6 +546,58 @@ class McpServerTests(unittest.TestCase):
                 })
                 self.assertFalse(f_unrev["result"]["isError"], f_unrev)
                 self.assertIn("INCONSISTENT_RETURN", f_unrev["result"]["content"][0]["text"])
+
+    def test_all_tools_define_output_schema_and_return_matching_structured_content(self):
+        tools_res = rpc("tools/list")["result"]["tools"]
+        by_name = {t["name"]: t for t in tools_res}
+        for name, tool in by_name.items():
+            self.assertIn("outputSchema", tool, f"{name} missing outputSchema")
+            self.assertEqual(tool["outputSchema"].get("type"), "object")
+
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            proj = Path(tmp) / "proj"
+            (proj / "app").mkdir(parents=True)
+            (proj / "app" / "mod.py").write_text(
+                "def risky(x):\n"
+                "    try:\n"
+                "        return x + 1\n"
+                "    except Exception:\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": tmp}):
+                calls = [
+                    ("mindmap_build", {"project": str(proj)}),
+                    ("mindmap_query", {"project": str(proj), "kind": "overview"}),
+                    ("mindmap_flow", {"file": str(proj / "app" / "mod.py")}),
+                    ("mindmap_findings", {"project": str(proj)}),
+                    ("mindmap_review_context", {"project": str(proj), "symbols": ["risky"]}),
+                ]
+                for tool_name, arguments in calls:
+                    res = rpc("tools/call", {"name": tool_name, "arguments": arguments})
+                    self.assertFalse(res["result"]["isError"], f"{tool_name}: {res}")
+                    self.assertIn("structuredContent", res["result"], f"{tool_name} missing structuredContent")
+                    _assert_matches_schema(self, res["result"]["structuredContent"], by_name[tool_name]["outputSchema"])
+
+
+def _assert_matches_schema(tc: unittest.TestCase, value: object, schema: dict) -> None:
+    expected = schema.get("type")
+    if expected == "object":
+        tc.assertIsInstance(value, dict)
+        for req in schema.get("required") or []:
+            tc.assertIn(req, value, f"missing required field {req!r}")
+        for prop, sub in (schema.get("properties") or {}).items():
+            if prop in value and value[prop] is not None:
+                _assert_matches_schema(tc, value[prop], sub)
+    elif expected == "array":
+        tc.assertIsInstance(value, list)
+    elif expected == "string":
+        tc.assertIsInstance(value, str)
+    elif expected == "integer":
+        tc.assertIsInstance(value, int)
+        tc.assertNotIsInstance(value, bool)
+    elif expected == "boolean":
+        tc.assertIsInstance(value, bool)
 
 
 if __name__ == "__main__":
