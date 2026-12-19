@@ -274,6 +274,61 @@ def module_edges(graph: CodeGraph, modules: list[dict[str, Any]]) -> dict[tuple[
     return dict(agg)
 
 
+def check_arch_rules(
+    graph: CodeGraph,
+    modules: list[dict[str, Any]],
+    cfg: Config,
+    *,
+    active_files: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Check ``forbid_deps`` and ``allowed_deps`` rules at module and layer levels with file:line evidence."""
+    if not cfg.forbid_deps and not cfg.allowed_deps:
+        return []
+    owner = module_of_file(modules)
+    mod_ids = {m["id"] for m in modules}
+    layer_by_mod = {m["id"]: detect_layer(m, cfg)[0] for m in modules}
+    violations: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str, str, str, int]] = set()
+
+    def add_violation(rule: str, from_id: str, to_id: str, src: str, dst: str, line: int) -> None:
+        key = (rule, from_id, to_id, src, dst, line)
+        if key not in seen:
+            seen.add(key)
+            violations.append({
+                "rule": rule,
+                "from_id": from_id,
+                "to_id": to_id,
+                "src_file": src,
+                "dst_file": dst,
+                "line": line,
+            })
+
+    for (src, dst) in sorted(graph.edges):
+        if active_files is not None and src not in active_files:
+            continue
+        src_mod = owner.get(src)
+        dst_mod = owner.get(dst)
+        if not src_mod or not dst_mod:
+            continue
+        src_layer = layer_by_mod.get(src_mod, "")
+        dst_layer = layer_by_mod.get(dst_mod, "")
+        line = int(graph.edge_lines.get((src, dst), 1))
+
+        if src_mod != dst_mod:
+            if dst_mod in cfg.forbid_deps.get(src_mod, ()):
+                add_violation("forbid_deps", src_mod, dst_mod, src, dst, line)
+            if src_mod in cfg.allowed_deps and dst_mod not in cfg.allowed_deps[src_mod]:
+                add_violation("allowed_deps", src_mod, dst_mod, src, dst, line)
+        if src_layer and dst_layer and src_layer != dst_layer:
+            if src_layer not in mod_ids and dst_layer in cfg.forbid_deps.get(src_layer, ()):
+                add_violation("forbid_deps", src_layer, dst_layer, src, dst, line)
+            if src_layer not in mod_ids and src_layer in cfg.allowed_deps and dst_layer not in cfg.allowed_deps[src_layer]:
+                add_violation("allowed_deps", src_layer, dst_layer, src, dst, line)
+
+    violations.sort(key=lambda v: (v["rule"], v["from_id"], v["to_id"], v["src_file"], v["line"], v["dst_file"]))
+    return violations
+
+
 def resolve_scope(
     scope: str,
     graph: CodeGraph,

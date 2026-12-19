@@ -397,6 +397,10 @@ STATIC_TEXT = {
         "mod_cycles": "Module cycles ({n})",
         "file_cycles": "File cycles ({n})",
         "cycles_cap": "_Showing {k} of {n} file cycles._",
+        "arch_h": "Architectural Rule Violations ({n})",
+        "col_rule": "Rule",
+        "col_edge": "Dependency",
+        "col_target": "Target file",
         "meaning": {
             "UNREACHABLE_CODE": "Code after return/raise/break/continue never runs.",
             "INFINITE_LOOP_RISK": "`while True` without break, return or raise.",
@@ -426,6 +430,10 @@ STATIC_TEXT = {
         "mod_cycles": "Modül döngüleri ({n})",
         "file_cycles": "Dosya döngüleri ({n})",
         "cycles_cap": "_{n} dosya döngüsünden {k} tanesi gösteriliyor._",
+        "arch_h": "Mimari Kural İhlalleri ({n})",
+        "col_rule": "Kural",
+        "col_edge": "Bağımlılık",
+        "col_target": "Hedef dosya",
         "meaning": {
             "UNREACHABLE_CODE": "return/raise/break/continue sonrası kod hiç çalışmaz.",
             "INFINITE_LOOP_RISK": "`while True` içinde break, return veya raise yok.",
@@ -521,7 +529,8 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
                           lang: str = "en", reviews: list[dict[str, Any]] | None = None,
                           total_functions: int = 0, flagged_functions: int | None = None,
                           shown: int = 0,
-                          cycles: dict[str, list[list[str]]] | None = None) -> Path:
+                          cycles: dict[str, list[list[str]]] | None = None,
+                          arch_violations: list[dict[str, Any]] | None = None) -> Path:
     """Write every static flag as a compact Markdown table (no code, no CFG) so nothing beyond the Flow Map's
     top-N is lost. Rows whose function was already reviewed by the AI carry that review's code."""
     t = STATIC_TEXT.get(lang, STATIC_TEXT["en"])
@@ -604,6 +613,20 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
             if len(file_cycles) > len(shown_fc):
                 lines.extend([t["cycles_cap"].format(k=len(shown_fc), n=len(file_cycles)), ""])
 
+    if arch_violations:
+        lines.extend([
+            f"## {t['arch_h'].format(n=len(arch_violations))}",
+            "",
+            f"| {t['col_no']} | {t['col_rule']} | {t['col_edge']} | {t['col_loc']} | {t['col_target']} |",
+            "| --: | :-- | :-- | :-- | :-- |",
+        ])
+        for i, v in enumerate(arch_violations, 1):
+            lines.append(
+                f"| {i} | `{_cell(v['rule'])}` | `{_cell(v['from_id'])} -> {_cell(v['to_id'])}` "
+                f"| `{_cell(v['src_file'])}:{v['line']}` | `{_cell(v['dst_file'])}` |"
+            )
+        lines.append("")
+
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
@@ -640,6 +663,7 @@ def write_static_findings_json(
     shown: int = 0,
     include_tests: bool = False,
     cycles: dict[str, list[list[str]]] | None = None,
+    arch_violations: list[dict[str, Any]] | None = None,
 ) -> Path:
     """Write machine-readable ``static_findings.json`` with module, role, and per-file freshness stamps."""
     mod_map = module_by_file or {}
@@ -668,6 +692,8 @@ def write_static_findings_json(
     }
     if cycles is not None:
         payload["cycles"] = cycles
+    if arch_violations is not None:
+        payload["arch_violations"] = arch_violations
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

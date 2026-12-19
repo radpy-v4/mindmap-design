@@ -15,6 +15,7 @@ from .docs import write_docs, write_review_report, write_static_findings, write_
 from .flow import analyze_project, analyze_python_file
 from .modules import (
     build_modules,
+    check_arch_rules,
     detect_cycles,
     diff_arch_snapshots,
     flat_mega_warnings,
@@ -141,14 +142,21 @@ def cmd_build(args: argparse.Namespace) -> int:
     flow_data, static_findings = analyze_project(root, flow_files, max_functions=max_hotspots, lang=cfg.lang)
     cycles = detect_cycles(graph, render_modules, active_files=set(flow_files), include_tests=cfg.include_tests)
     has_cycles = bool(cycles["file_cycles"] or cycles["module_cycles"])
+    arch_violations = check_arch_rules(
+        graph, all_modules, cfg, active_files=set(flow_files) if scope_arg else None
+    )
     if has_cycles:
         print(f"Import cycles       -> {len(cycles['file_cycles'])} file cycle(s), {len(cycles['module_cycles'])} module cycle(s)")
-    if flow_data["total_functions"] or has_cycles:
+    if arch_violations:
+        sample = ", ".join(f"{v['src_file']}:{v['line']}" for v in arch_violations[:3])
+        more = f" (+{len(arch_violations) - 3} more)" if len(arch_violations) > 3 else ""
+        print(f"Arch violations     -> {len(arch_violations)} violation(s) ({sample}{more})")
+    if flow_data["total_functions"] or has_cycles or arch_violations:
         findings_path = write_static_findings(
             static_findings, render_out_dir / "static_findings.md", title=render_title, lang=cfg.lang, reviews=reviews,
             total_functions=flow_data["total_functions"], flagged_functions=flow_data["flagged_functions"],
-            shown=len(flow_data["functions"]), cycles=cycles)
-        if flow_data["total_functions"]:
+            shown=len(flow_data["functions"]), cycles=cycles, arch_violations=arch_violations)
+        if flow_data["total_functions"] or arch_violations:
             write_static_findings_json(
                 static_findings,
                 render_out_dir / "static_findings.json",
@@ -166,6 +174,7 @@ def cmd_build(args: argparse.Namespace) -> int:
                 shown=len(flow_data["functions"]),
                 include_tests=cfg.include_tests,
                 cycles=cycles,
+                arch_violations=arch_violations,
             )
         flow_data["findings_file"] = findings_path.name
         print(f"Static findings     -> {findings_path} ({len(static_findings)} unverified flag(s) in "
@@ -186,6 +195,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     if getattr(args, "report", None):
         rep = write_review_report(reviews, args.report, title=render_title, lang=cfg.lang)
         print(f"Audit report        -> {rep.resolve()}")
+    if getattr(args, "fail_on_arch_violations", False) and arch_violations:
+        return 1
     return 0
 
 
@@ -391,6 +402,8 @@ def make_parser() -> argparse.ArgumentParser:
                         "static_findings.md always lists every flag")
     b.add_argument("--include-tests", action="store_true",
                    help="include test files in maps and static findings (hidden by default)")
+    b.add_argument("--fail-on-arch-violations", action="store_true",
+                   help="exit 1 when forbid_deps / allowed_deps architectural rules are violated")
     b.set_defaults(func=cmd_build)
 
     i = sub.add_parser("init", help="write a starter mindmap.config.json with auto-detected modules")

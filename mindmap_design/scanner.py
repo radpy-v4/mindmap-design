@@ -24,7 +24,7 @@ from .config import LANGUAGES, Config
 
 MAX_CALLS_PER_FILE = 4000
 MAX_CALLERS_PER_SYMBOL = 40
-CACHE_VERSION = 4
+CACHE_VERSION = 5
 
 _TEST_DIR_NAMES = {"tests", "test", "__tests__", "spec", "specs", "e2e"}
 _TEST_FILE_PATTERNS = (
@@ -268,6 +268,7 @@ class CodeGraph:
         self.callers: dict[str, list[dict[str, Any]]] = defaultdict(list)
         self.callers_by_id: dict[str, list[dict[str, Any]]] = defaultdict(list)
         self.edges: dict[tuple[str, str], int] = {}
+        self.edge_lines: dict[tuple[str, str], int] = {}
         self.known_tables: set[str] = set()
         self.table_schemas: dict[str, str] = {}
         self.truncated_callers: dict[str, int] = {}
@@ -280,6 +281,7 @@ class CodeGraph:
         self._raw_idents: dict[str, list[str]] = {}
         self._raw_py_meta: dict[str, dict[str, Any]] = {}
         self._exact_edge_targets: dict[str, set[str]] = defaultdict(set)
+        self._exact_edge_lines: dict[tuple[str, str], int] = {}
 
     # ---- scanning
 
@@ -337,8 +339,8 @@ class CodeGraph:
                     continue
                 role = "test" if is_test_file(rel, self.cfg.test_patterns) else "code"
                 info = {"lang": lang, "role": role, "lines": text.count("\n") + 1, "doc": "", "symbols": [],
-                        "imports": [], "calls": [], "tables": self._tables_in(text), "routes": [], "idents": [],
-                        "mtime_ns": st.st_mtime_ns, "size": st.st_size}
+                        "imports": [], "import_lines": {}, "calls": [], "tables": self._tables_in(text),
+                        "routes": [], "idents": [], "mtime_ns": st.st_mtime_ns, "size": st.st_size}
                 if lang == "python":
                     self._parse_python(text, rel, info)
                 elif lang in ("javascript", "typescript"):
@@ -430,6 +432,7 @@ class CodeGraph:
             return
         info["doc"] = first_doc_line(ast.get_docstring(tree))
         symbols, calls, imports, routes = info["symbols"], info["calls"], info["imports"], info["routes"]
+        import_lines = info.setdefault("import_lines", {})
         import_modules: dict[str, str] = {}
         import_symbols: dict[str, list[str]] = {}
         class_attrs: dict[str, dict[str, str]] = {}
@@ -501,6 +504,7 @@ class CodeGraph:
                 elif isinstance(child, ast.Import):
                     for alias in child.names:
                         imports.append(alias.name)
+                        import_lines.setdefault(alias.name, child.lineno)
                         if alias.asname:
                             import_modules[alias.asname] = alias.name
                         else:
@@ -510,10 +514,13 @@ class CodeGraph:
                 elif isinstance(child, ast.ImportFrom):
                     prefix = "." * child.level + (child.module or "")
                     imports.append(prefix)
+                    import_lines.setdefault(prefix, child.lineno)
                     for a in child.names:
                         if a.name == "*":
                             continue
-                        imports.append(f"{prefix}.{a.name}" if prefix and not prefix.endswith(".") else f"{prefix}{a.name}")
+                        full_imp = f"{prefix}.{a.name}" if prefix and not prefix.endswith(".") else f"{prefix}{a.name}"
+                        imports.append(full_imp)
+                        import_lines.setdefault(full_imp, child.lineno)
                         import_symbols[a.asname or a.name] = [prefix, a.name]
                 else:
                     if isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
@@ -553,8 +560,12 @@ class CodeGraph:
         for line in lines:
             code, in_block = _strip_js_comments(line, in_block)
             stripped_lines.append(code)
-        for m in _JS_IMPORT.finditer("\n".join(stripped_lines)):
-            info["imports"].append(next(g for g in m.groups() if g))
+        joined_js = "\n".join(stripped_lines)
+        import_lines = info.setdefault("import_lines", {})
+        for m in _JS_IMPORT.finditer(joined_js):
+            imp_spec = next(g for g in m.groups() if g)
+            info["imports"].append(imp_spec)
+            import_lines.setdefault(imp_spec, joined_js.count("\n", 0, m.start()) + 1)
 
         brace_depth = 0
         class_stack: list[tuple[str, int]] = []
@@ -648,8 +659,15 @@ class CodeGraph:
 
     # ---- relationships
 
-    def _collect_callers(self) -> None:
-        module_index = self._python_module_index()
+    def _build_symbol_index(
+        self,
+    ) -> tuple[
+        dict[str, dict[str, Any]],
+        dict[str, dict[str, str]],
+        dict[tuple[str, str], dict[str, str]],
+        dict[tuple[str, str], list[str]],
+        dict[str, list[str]],
+    ]:
         sym_by_id: dict[str, dict[str, Any]] = {}
         file_defs: dict[str, dict[str, str]] = defaultdict(dict)
         class_methods: dict[tuple[str, str], dict[str, str]] = defaultdict(dict)
@@ -668,23 +686,79 @@ class CodeGraph:
                     class_methods[(rel, sym["parent"])][sym["name"]] = sid
                 else:
                     file_defs[rel][sym["name"]] = sid
+        return sym_by_id, file_defs, class_methods, class_bases, classes_by_name
+
+    def _resolve_typed_call_target(
+        self,
+        rel: str,
+        kind: str,
+        target: str,
+        attr: str,
+        cur_cls: str,
+        local_type: str,
+        meta: dict[str, Any],
+        file_defs: dict[str, dict[str, str]],
+        module_index: dict[str, str],
+        resolve_class: Any,
+        lookup_method: Any,
+    ) -> str | None:
+        imp_mods = meta.get("import_modules") or {}
+        imp_syms = meta.get("import_symbols") or {}
+        cls_attrs = meta.get("class_attrs") or {}
+
+        if kind == "self" and cur_cls:
+            return lookup_method(rel, cur_cls, attr)
+        if kind == "self_attr" and cur_cls:
+            attr_type = (cls_attrs.get(cur_cls) or {}).get(target, "")
+            resolved_cls = resolve_class(rel, attr_type)
+            return lookup_method(resolved_cls[0], resolved_cls[1], attr) if resolved_cls else None
+        if kind == "name":
+            if target in file_defs.get(rel, {}):
+                return file_defs[rel][target]
+            if target in imp_syms:
+                mod_spec, orig = imp_syms[target]
+                tfile = self._resolve_python(rel, mod_spec, module_index)
+                if tfile and orig in file_defs.get(tfile, {}):
+                    return file_defs[tfile][orig]
+            return None
+        if kind == "attr":
+            if target in imp_mods:
+                tfile = self._resolve_python(rel, imp_mods[target], module_index)
+                if tfile and attr in file_defs.get(tfile, {}):
+                    return file_defs[tfile][attr]
+            elif local_type:
+                resolved_cls = resolve_class(rel, local_type)
+                if resolved_cls:
+                    return lookup_method(resolved_cls[0], resolved_cls[1], attr)
+        return None
+
+    def _record_caller(
+        self,
+        name: str,
+        entry: dict[str, Any],
+        total_counts: dict[str, int],
+    ) -> None:
+        total_counts[name] += 1
+        if len(self.callers[name]) < MAX_CALLERS_PER_SYMBOL:
+            self.callers[name].append(entry)
+
+    def _collect_callers(self) -> None:
+        module_index = self._python_module_index()
+        sym_by_id, file_defs, class_methods, class_bases, classes_by_name = self._build_symbol_index()
 
         def resolve_class(from_file: str, type_name: str) -> tuple[str, str] | None:
             if not type_name:
                 return None
             if (from_file, type_name) in class_bases:
                 return (from_file, type_name)
-            meta = self._raw_py_meta.get(from_file) or {}
-            imp_syms = meta.get("import_symbols") or {}
+            imp_syms = (self._raw_py_meta.get(from_file) or {}).get("import_symbols") or {}
             if type_name in imp_syms:
                 mod_spec, orig = imp_syms[type_name]
                 tfile = self._resolve_python(from_file, mod_spec, module_index)
                 if tfile and (tfile, orig) in class_bases:
                     return (tfile, orig)
             hits = classes_by_name.get(type_name) or []
-            if len(hits) == 1:
-                return (hits[0], type_name)
-            return None
+            return (hits[0], type_name) if len(hits) == 1 else None
 
         def lookup_method(cls_file: str, cls_name: str, meth: str, depth: int = 0) -> str | None:
             if depth > 5:
@@ -706,9 +780,6 @@ class CodeGraph:
 
         for rel, info in self.files.items():
             meta = self._raw_py_meta.get(rel) or {}
-            imp_mods = meta.get("import_modules") or {}
-            imp_syms = meta.get("import_symbols") or {}
-            cls_attrs = meta.get("class_attrs") or {}
             called_names: set[str] = set()
 
             for rec in info["calls"]:
@@ -717,47 +788,30 @@ class CodeGraph:
                     if bare in self.definitions:
                         name_only_calls += 1
                         called_names.add(bare)
-                        total_counts[bare] += 1
-                        if len(self.callers[bare]) < MAX_CALLERS_PER_SYMBOL:
-                            self.callers[bare].append({"file": rel, "line": line, "caller": scope, "confidence": "name-only"})
+                        self._record_caller(
+                            bare,
+                            {"file": rel, "line": line, "caller": scope, "confidence": "name-only"},
+                            total_counts,
+                        )
                     else:
                         unresolved_calls += 1
                     continue
 
                 kind, target, attr, line, scope, cur_cls, local_type = rec
                 bare = attr or target
-                target_id: str | None = None
-
-                if kind == "self" and cur_cls:
-                    target_id = lookup_method(rel, cur_cls, attr)
-                elif kind == "self_attr" and cur_cls:
-                    attr_type = (cls_attrs.get(cur_cls) or {}).get(target, "")
-                    resolved_cls = resolve_class(rel, attr_type)
-                    if resolved_cls:
-                        target_id = lookup_method(resolved_cls[0], resolved_cls[1], attr)
-                elif kind == "name":
-                    if target in file_defs.get(rel, {}):
-                        target_id = file_defs[rel][target]
-                    elif target in imp_syms:
-                        mod_spec, orig = imp_syms[target]
-                        tfile = self._resolve_python(rel, mod_spec, module_index)
-                        if tfile and orig in file_defs.get(tfile, {}):
-                            target_id = file_defs[tfile][orig]
-                elif kind == "attr":
-                    if target in imp_mods:
-                        tfile = self._resolve_python(rel, imp_mods[target], module_index)
-                        if tfile and attr in file_defs.get(tfile, {}):
-                            target_id = file_defs[tfile][attr]
-                    elif local_type:
-                        resolved_cls = resolve_class(rel, local_type)
-                        if resolved_cls:
-                            target_id = lookup_method(resolved_cls[0], resolved_cls[1], attr)
+                target_id = self._resolve_typed_call_target(
+                    rel, kind, target, attr, cur_cls, local_type, meta,
+                    file_defs, module_index, resolve_class, lookup_method,
+                )
 
                 if target_id and target_id in sym_by_id:
                     exact_calls += 1
                     tfile = target_id.split("::", 1)[0]
                     if tfile != rel:
                         self._exact_edge_targets[rel].add(tfile)
+                        prev_ln = self._exact_edge_lines.get((rel, tfile))
+                        if prev_ln is None or int(line) < prev_ln:
+                            self._exact_edge_lines[(rel, tfile)] = int(line)
                     sym_name = sym_by_id[target_id]["name"]
                     called_names.add(sym_name)
                     total_id_counts[target_id] += 1
@@ -765,20 +819,22 @@ class CodeGraph:
                         self.callers_by_id[target_id].append({
                             "file": rel, "line": line, "caller": scope, "confidence": "exact",
                         })
-                    total_counts[sym_name] += 1
-                    if len(self.callers[sym_name]) < MAX_CALLERS_PER_SYMBOL:
-                        self.callers[sym_name].append({
+                    self._record_caller(
+                        sym_name,
+                        {
                             "file": rel, "line": line, "caller": scope,
                             "confidence": "exact", "target_id": target_id,
-                        })
+                        },
+                        total_counts,
+                    )
                 elif bare in self.definitions:
                     name_only_calls += 1
                     called_names.add(bare)
-                    total_counts[bare] += 1
-                    if len(self.callers[bare]) < MAX_CALLERS_PER_SYMBOL:
-                        self.callers[bare].append({
-                            "file": rel, "line": line, "caller": scope, "confidence": "name-only",
-                        })
+                    self._record_caller(
+                        bare,
+                        {"file": rel, "line": line, "caller": scope, "confidence": "name-only"},
+                        total_counts,
+                    )
                 else:
                     unresolved_calls += 1
 
@@ -804,19 +860,36 @@ class CodeGraph:
         class_owner = {n: defs[0]["file"] for n, defs in self.definitions.items()
                        if len(defs) == 1 and defs[0]["kind"] == "class"}
         edges: dict[tuple[str, str], int] = defaultdict(int)
+        edge_lines: dict[tuple[str, str], int] = {}
+
+        def record_line(src_file: str, dst_file: str, line_no: int) -> None:
+            if line_no <= 0:
+                return
+            prev = edge_lines.get((src_file, dst_file))
+            if prev is None or line_no < prev:
+                edge_lines[(src_file, dst_file)] = line_no
+
         for rel, info in self.files.items():
             targets: set[str] = set(self._exact_edge_targets.get(rel, ()))
+            for dst in targets:
+                if (rel, dst) in self._exact_edge_lines:
+                    record_line(rel, dst, self._exact_edge_lines[(rel, dst)])
+            imp_lines = info.get("import_lines") or {}
             lang = info["lang"]
             if lang == "python":
                 for imp in info["imports"]:
                     t = self._resolve_python(rel, imp, module_index)
                     if t:
                         targets.add(t)
+                        if imp in imp_lines:
+                            record_line(rel, t, int(imp_lines[imp]))
             elif lang in ("javascript", "typescript"):
                 for imp in info["imports"]:
                     t = self._resolve_js(rel, imp)
                     if t:
                         targets.add(t)
+                        if imp in imp_lines:
+                            record_line(rel, t, int(imp_lines[imp]))
             else:
                 idents = self._raw_idents.get(rel) or info.get("idents") or []
                 targets.update(class_owner[i] for i in idents if i in class_owner)
@@ -829,6 +902,7 @@ class CodeGraph:
             for t in targets:
                 edges[(rel, t)] += 1
         self.edges = dict(edges)
+        self.edge_lines = edge_lines
 
     def _python_module_index(self) -> dict[str, set[str]]:
         index: dict[str, set[str]] = defaultdict(set)
@@ -893,6 +967,7 @@ class CodeGraph:
             "root": self.root.name,
             "files": compact_files,
             "edges": [[a, b, n] for (a, b), n in sorted(self.edges.items())],
+            "edge_lines": [[a, b, ln] for (a, b), ln in sorted(self.edge_lines.items())],
             "callers": self.callers,
             "callers_by_id": self.callers_by_id,
             "tables": sorted(self.known_tables),
