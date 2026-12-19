@@ -168,7 +168,12 @@ TOOLS: list[dict[str, Any]] = [
             "(compact repo summary; 'target' optional), 'tests_for' (related test files with "
             "confidence), and 'subclasses' (direct/indirect Python subclasses). Automatically "
             "reuses <project>/mindmap-out/code_graph.json when fresh or scans in memory, "
-            "enforces workspace-root confinement, and returns plain text (truncated at 16,000 chars)."
+            "enforces workspace-root confinement, returns an empty/no-match result (without "
+            "failing) if a target resolves to nothing, and returns both text (truncated at "
+            "16,000 chars) and structuredContent. For single-call review bundling use "
+            "mindmap_review_context; for git changes use mindmap_diff; for structural health "
+            "use mindmap_audit; for Python CFGs use mindmap_flow; to generate HTML/docs use "
+            "mindmap_build."
         ),
         "inputSchema": {
             "type": "object",
@@ -382,10 +387,13 @@ TOOLS: list[dict[str, Any]] = [
         "name": "mindmap_review_context",
         "description": (
             "Bundle source code slice, callers, related tests (tests_for), and static CFG "
-            "findings for one or more symbols in a single read-only call. Uses static_findings.json "
-            "when present (never re-parses the full repo) or single-file AST flow analysis, enforces "
-            "workspace-root confinement and symlink safety, and returns plain text (truncated at "
-            "16,000 chars)."
+            "findings for one or more symbols in a single read-only call. Prefer this over "
+            "chaining mindmap_query + mindmap_flow during code review. Uses "
+            "static_findings.json when present (never re-parses the full repo) or single-file "
+            "AST flow analysis, enforces workspace-root confinement and symlink safety, and "
+            "returns both text (truncated at 16,000 chars) and structuredContent. Use "
+            "mindmap_diff to find git-changed symbols, mindmap_findings to triage project-wide "
+            "static flags first, or mindmap_build to write HTML/docs."
         ),
         "inputSchema": {
             "type": "object",
@@ -451,8 +459,14 @@ TOOLS: list[dict[str, Any]] = [
         "description": (
             "Map read-only 'git diff' changed line ranges against code_graph.json symbols to "
             "report changed symbols (risk-ranked), affected callers with confidence, affected "
-            "modules, and related test files (tests_for). Enforces workspace-root confinement, "
-            "requires git and a valid repository, and returns both text and structuredContent."
+            "modules, and related test files (tests_for). Does not require a prior "
+            "mindmap_build: automatically reuses <project>/mindmap-out/code_graph.json when "
+            "fresh (flagging stale: true if outdated) or scans in memory. Enforces "
+            "workspace-root confinement, returns an error if git is unavailable or 'project' "
+            "is not a git repository, and returns both text (truncated at 16,000 chars) and "
+            "structuredContent. Use before committing or reviewing a PR/diff; use "
+            "mindmap_query for ad-hoc symbol/file lookups, mindmap_audit for repo-wide "
+            "structural diagnostics, or mindmap_build to generate HTML/docs."
         ),
         "inputSchema": {
             "type": "object",
@@ -511,7 +525,13 @@ TOOLS: list[dict[str, Any]] = [
             "articulation points and bridges, Brandes centrality bottlenecks (with automatic "
             "module-level fallback above 300 files), Kruskal MST backbone, module tree balance, "
             "untested hubs, isolated files, and AI ghost separation. Read-only, zero external "
-            "dependencies, enforces workspace-root confinement, and returns text + structuredContent."
+            "dependencies, and does not require a prior mindmap_build: automatically reuses "
+            "cached code_graph.json / static_findings.json in 'output' when fresh (flagging "
+            "stale: true if outdated) or scans in memory. Enforces workspace-root confinement "
+            "and returns both text (truncated at 16,000 chars) and structuredContent. Use for "
+            "architectural health triage and structural risk audits; use mindmap_diff for "
+            "git-change impact, mindmap_findings for per-function static bug flags, "
+            "mindmap_query for targeted lookups, or mindmap_build to write HTML/docs."
         ),
         "inputSchema": {
             "type": "object",
