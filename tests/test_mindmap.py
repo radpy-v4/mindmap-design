@@ -464,8 +464,13 @@ class EdgeCaseTests(unittest.TestCase):
                 self.assertIn("btnExportSvg", html)
                 self.assertIn("maaş_hesapla", html)
             arch_html = (out_dir / "architecture.html").read_text(encoding="utf-8")
-            for required_id in ("bridgeTableLayer", "bridgeApiLayer", "mstLayer", "ghostLayer", "overlayControls", "escapeHtml"):
+            for required_id in ("bridgeTableLayer", "bridgeApiLayer", "mstLayer", "ghostLayer", "overlayControls"):
                 self.assertIn(required_id, arch_html)
+            self.assertNotIn("currentY", arch_html)
+            self.assertLess(arch_html.index("archMeasureCtx"), arch_html.index("fitArchText("))
+            dom_ids = set(re.findall(r'id="([A-Za-z0-9_-]+)"', arch_html))
+            for used_id in re.findall(r'getElementById\("([A-Za-z0-9_-]+)"\)', arch_html):
+                self.assertIn(used_id, dom_ids, f"missing DOM id={used_id!r} in architecture.html")
             self.assertNotIn("https://cdn.", arch_html)
             self.assertNotIn("http://cdn.", arch_html)
 

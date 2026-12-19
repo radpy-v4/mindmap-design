@@ -916,7 +916,7 @@
 
   <!-- EMBEDDED ARCHITECTURE DATA -->
   <script>
-    const ARCH_DATA = {"system_name": "Sample Shop", "version": "", "description": "", "lang": "en", "zones": [{"id": "presentation", "name": "Layer 1: Presentation \u0026 Entry Points", "subtitle": "UI, views, routes, controllers, CLI", "color": "#3B82F6"}, {"id": "application", "name": "Layer 2: Application \u0026 Services", "subtitle": "Use cases, services, workers, orchestration", "color": "#8B5CF6"}, {"id": "domain", "name": "Layer 3: Domain \u0026 Core Logic", "subtitle": "Business rules, models, pure engines, shared utilities", "color": "#10B981"}, {"id": "persistence", "name": "Layer 4: Data \u0026 Infrastructure", "subtitle": "Databases, repositories, storage, integrations", "color": "#F59E0B"}, {"id": "other", "name": "Modules", "subtitle": "Project modules", "color": "#38BDF8"}], "nodes": [{"id": "mod_src_shop", "zone_id": "other", "title": "Shop", "type": "Module · 2 files", "file": "src/shop/main.py", "loc": "L8", "summary": "2 files, 0 classes, 1 functions. Depends on: Services, DB, API", "methods": ["main() — src/shop/main.py:8 — Start the HTTP server."], "rules": []}, {"id": "mod_src_shop_api", "zone_id": "presentation", "title": "API", "type": "Module · 3 files", "file": "src/shop/api/routes.py", "loc": "L8", "summary": "3 files, 2 classes, 1 functions. Depends on: Services, Auth Used by: Shop", "methods": ["App — src/shop/api/routes.py:39 — Minimal stand-in for a web framework application.", "OrderRequest — src/shop/api/schemas.py:7 — Body of POST /orders.", "create_app() — src/shop/api/routes.py:8 — Build the web application and register routes."], "rules": []}, {"id": "mod_src_shop_auth", "zone_id": "other", "title": "Auth", "type": "Module · 1 file", "file": "src/shop/auth/tokens.py", "loc": "L6", "summary": "1 file, 1 classes, 0 functions. Used by: API", "methods": ["AuthGuard — src/shop/auth/tokens.py:6 — Validates session tokens and extracts the acting customer id."], "rules": []}, {"id": "mod_src_shop_db", "zone_id": "persistence", "title": "DB", "type": "Module · 3 files", "file": "src/shop/db/repository.py", "loc": "L8", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain Used by: Services, Inventory, Shop Tables: coupons, inventory, order_items, orders", "methods": ["OrderRepository — src/shop/db/repository.py:8 — Stores and loads orders.", "InventoryRepository — src/shop/db/inventory_repo.py:8 — Tracks available SKU stock and validates discount coupons."], "rules": []}, {"id": "mod_src_shop_domain", "zone_id": "domain", "title": "Domain", "type": "Module · 3 files", "file": "src/shop/domain/models.py", "loc": "L7", "summary": "3 files, 2 classes, 1 functions. Used by: Services, DB", "methods": ["OrderItem — src/shop/domain/models.py:7 — One line of an order.", "Order — src/shop/domain/models.py:16 — A customer order.", "calculate_total() — src/shop/domain/pricing.py:8 — Sum the order lines, applying the bulk discount."], "rules": []}, {"id": "mod_src_shop_inventory", "zone_id": "other", "title": "Inventory", "type": "Module · 1 file", "file": "src/shop/inventory/stock.py", "loc": "L8", "summary": "1 file, 1 classes, 0 functions. Depends on: DB Used by: Services", "methods": ["StockManager — src/shop/inventory/stock.py:8 — Coordinates SKU stock checks and reservations."], "rules": []}, {"id": "mod_src_shop_notifications", "zone_id": "other", "title": "Notifications", "type": "Module · 1 file", "file": "src/shop/notifications/mailer.py", "loc": "L6", "summary": "1 file, 1 classes, 0 functions. Used by: Services", "methods": ["ReceiptNotifier — src/shop/notifications/mailer.py:6 — Dispatches order confirmation receipts."], "rules": []}, {"id": "mod_src_shop_services", "zone_id": "application", "title": "Services", "type": "Module · 3 files", "file": "src/shop/services/orders.py", "loc": "L13", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain, Notifications, Inventory, DB Used by: API, Shop Tables: inventory", "methods": ["OrderService — src/shop/services/orders.py:13 — Coordinates pricing, stock reservation, payment and persistence for an order.", "PaymentGateway — src/shop/services/payments.py:4 — Talks to the (fake) payment provider."], "rules": []}, {"id": "mod_web_src", "zone_id": "presentation", "title": "Web", "type": "Module · 4 files", "file": "web/src/api.ts", "loc": "L2", "summary": "4 files, 0 classes, 6 functions.", "methods": ["createOrder() — web/src/api.ts:2 — Thin client for the shop HTTP API.", "Cart() — web/src/components/Cart.tsx:4", "checkout() — web/src/components/Cart.tsx:5", "CheckoutPanel() — web/src/components/CheckoutPanel.tsx:4", "submitCheckout() — web/src/components/CheckoutPanel.tsx:8", "App() — web/src/App.tsx:4"], "rules": []}], "edges": [{"from": "mod_src_shop_services", "to": "mod_src_shop_domain", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_auth", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_domain", "weight": 1}, {"from": "mod_src_shop_inventory", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_inventory", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_notifications", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_db", "weight": 1}], "scenarios": [{"id": "scenario_tour", "name": "Dependency tour", "badge": "Dependency tour", "color": "#38BDF8", "description": "Follow the dependencies outward from the entry point, layer by layer.", "steps": [{"step": 1, "active_nodes": ["mod_src_shop"], "active_edges": [], "title": "Entry point", "text": "Shop is where execution starts."}, {"step": 2, "active_nodes": ["mod_src_shop_api", "mod_src_shop_db", "mod_src_shop_services"], "active_edges": ["mod_src_shop-\u003emod_src_shop_api", "mod_src_shop-\u003emod_src_shop_db", "mod_src_shop-\u003emod_src_shop_services"], "title": "API, DB, Services", "text": "Shop relies on API, DB, Services."}, {"step": 3, "active_nodes": ["mod_src_shop_auth", "mod_src_shop_domain", "mod_src_shop_inventory", "mod_src_shop_notifications"], "active_edges": ["mod_src_shop_api-\u003emod_src_shop_auth", "mod_src_shop_db-\u003emod_src_shop_domain", "mod_src_shop_services-\u003emod_src_shop_inventory", "mod_src_shop_services-\u003emod_src_shop_notifications"], "title": "Auth, Domain, Inventory", "text": "API, DB, Services relies on Auth, Domain, Inventory, Notifications."}]}], "bridges": {"shared_table": [{"from": "mod_src_shop_db", "to": "mod_src_shop_services", "kind": "shared_table", "tables": ["inventory"], "count": 1}], "api_call": [{"from": "mod_web_src", "to": "mod_src_shop_api", "kind": "api_call", "endpoints": ["POST /orders"], "confidence": "exact", "count": 1}]}, "diagnostics": {"spof_nodes": ["mod_src_shop_api", "mod_src_shop_services"], "bridges": [{"from": "mod_src_shop_api", "to": "mod_src_shop_auth"}, {"from": "mod_src_shop_notifications", "to": "mod_src_shop_services"}], "bottleneck_nodes": ["mod_src_shop_services", "mod_src_shop_db", "mod_src_shop_api", "mod_src_shop", "mod_src_shop_domain", "mod_src_shop_inventory"], "mst_edges": [{"from": "mod_src_shop_domain", "to": "mod_src_shop_services", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_auth", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_inventory", "weight": 1}, {"from": "mod_src_shop_notifications", "to": "mod_src_shop_services", "weight": 1}], "summary": {"spof_count": 2, "bridge_count": 2, "cycle_count": 0, "acyclic_module_ratio": 1.0}}};
+    const ARCH_DATA = {"system_name": "Sample Shop", "version": "", "description": "", "lang": "en", "zones": [{"id": "presentation", "name": "Layer 1: Presentation \u0026 Entry Points", "subtitle": "UI, views, routes, controllers, CLI", "color": "#3B82F6"}, {"id": "application", "name": "Layer 2: Application \u0026 Services", "subtitle": "Use cases, services, workers, orchestration", "color": "#8B5CF6"}, {"id": "domain", "name": "Layer 3: Domain \u0026 Core Logic", "subtitle": "Business rules, models, pure engines, shared utilities", "color": "#10B981"}, {"id": "persistence", "name": "Layer 4: Data \u0026 Infrastructure", "subtitle": "Databases, repositories, storage, integrations", "color": "#F59E0B"}, {"id": "other", "name": "Modules", "subtitle": "Project modules", "color": "#38BDF8"}], "nodes": [{"id": "mod_src_shop", "zone_id": "other", "title": "Shop", "type": "Module · 2 files", "file": "src/shop/main.py", "loc": "L8", "summary": "2 files, 0 classes, 1 functions. Depends on: Services, DB, API", "methods": ["main() — src/shop/main.py:8 — Start the HTTP server."], "rules": []}, {"id": "mod_src_shop_api", "zone_id": "presentation", "title": "API", "type": "Module · 3 files", "file": "src/shop/api/routes.py", "loc": "L8", "summary": "3 files, 2 classes, 1 functions. Depends on: Services, Auth Used by: Shop", "methods": ["App — src/shop/api/routes.py:39 — Minimal stand-in for a web framework application.", "OrderRequest — src/shop/api/schemas.py:7 — Body of POST /orders.", "create_app() — src/shop/api/routes.py:8 — Build the web application and register routes."], "rules": []}, {"id": "mod_src_shop_auth", "zone_id": "other", "title": "Auth", "type": "Module · 1 file", "file": "src/shop/auth/tokens.py", "loc": "L6", "summary": "1 file, 1 classes, 0 functions. Used by: API", "methods": ["AuthGuard — src/shop/auth/tokens.py:6 — Validates session tokens and extracts the acting customer id."], "rules": []}, {"id": "mod_src_shop_db", "zone_id": "persistence", "title": "DB", "type": "Module · 3 files", "file": "src/shop/db/repository.py", "loc": "L8", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain Used by: Services, Inventory, Shop Tables: coupons, inventory, order_items, orders", "methods": ["OrderRepository — src/shop/db/repository.py:8 — Stores and loads orders.", "InventoryRepository — src/shop/db/inventory_repo.py:8 — Tracks available SKU stock and validates discount coupons."], "rules": []}, {"id": "mod_src_shop_domain", "zone_id": "domain", "title": "Domain", "type": "Module · 3 files", "file": "src/shop/domain/models.py", "loc": "L7", "summary": "3 files, 2 classes, 1 functions. Used by: Services, DB", "methods": ["OrderItem — src/shop/domain/models.py:7 — One line of an order.", "Order — src/shop/domain/models.py:16 — A customer order.", "calculate_total() — src/shop/domain/pricing.py:8 — Sum the order lines, applying the bulk discount."], "rules": []}, {"id": "mod_src_shop_inventory", "zone_id": "other", "title": "Inventory", "type": "Module · 1 file", "file": "src/shop/inventory/stock.py", "loc": "L8", "summary": "1 file, 1 classes, 0 functions. Depends on: DB Used by: Services", "methods": ["StockManager — src/shop/inventory/stock.py:8 — Coordinates SKU stock checks and reservations."], "rules": []}, {"id": "mod_src_shop_notifications", "zone_id": "other", "title": "Notifications", "type": "Module · 1 file", "file": "src/shop/notifications/mailer.py", "loc": "L6", "summary": "1 file, 1 classes, 0 functions. Used by: Services", "methods": ["ReceiptNotifier — src/shop/notifications/mailer.py:6 — Dispatches order confirmation receipts."], "rules": []}, {"id": "mod_src_shop_services", "zone_id": "application", "title": "Services", "type": "Module · 3 files", "file": "src/shop/services/orders.py", "loc": "L13", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain, Notifications, Inventory, DB Used by: API, Shop Tables: inventory", "methods": ["OrderService — src/shop/services/orders.py:13 — Coordinates pricing, stock reservation, payment and persistence for an order.", "PaymentGateway — src/shop/services/payments.py:4 — Talks to the (fake) payment provider."], "rules": []}, {"id": "mod_web_src", "zone_id": "presentation", "title": "Web", "type": "Module · 4 files", "file": "web/src/api.ts", "loc": "L2", "summary": "4 files, 0 classes, 6 functions.", "methods": ["createOrder() — web/src/api.ts:2 — Thin client for the shop HTTP API.", "Cart() — web/src/components/Cart.tsx:4", "checkout() — web/src/components/Cart.tsx:5", "CheckoutPanel() — web/src/components/CheckoutPanel.tsx:4", "submitCheckout() — web/src/components/CheckoutPanel.tsx:8", "App() — web/src/App.tsx:4"], "rules": []}], "edges": [{"from": "mod_src_shop_services", "to": "mod_src_shop_domain", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_auth", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_domain", "weight": 1}, {"from": "mod_src_shop_inventory", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_inventory", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_notifications", "weight": 1}], "scenarios": [{"id": "scenario_tour", "name": "Dependency tour", "badge": "Dependency tour", "color": "#38BDF8", "description": "Follow the dependencies outward from the entry point, layer by layer.", "steps": [{"step": 1, "active_nodes": ["mod_src_shop"], "active_edges": [], "title": "Entry point", "text": "Shop is where execution starts."}, {"step": 2, "active_nodes": ["mod_src_shop_db", "mod_src_shop_services", "mod_src_shop_api"], "active_edges": ["mod_src_shop-\u003emod_src_shop_db", "mod_src_shop-\u003emod_src_shop_services", "mod_src_shop-\u003emod_src_shop_api"], "title": "DB, Services, API", "text": "Shop relies on DB, Services, API."}, {"step": 3, "active_nodes": ["mod_src_shop_domain", "mod_src_shop_inventory", "mod_src_shop_auth"], "active_edges": ["mod_src_shop_db-\u003emod_src_shop_domain", "mod_src_shop_services-\u003emod_src_shop_inventory", "mod_src_shop_api-\u003emod_src_shop_auth"], "title": "Domain, Inventory, Auth", "text": "API, DB, Services relies on Domain, Inventory, Auth."}]}], "bridges": {"shared_table": [{"from": "mod_src_shop_db", "to": "mod_src_shop_services", "kind": "shared_table", "tables": ["inventory"], "count": 1}], "api_call": [{"from": "mod_web_src", "to": "mod_src_shop_api", "kind": "api_call", "endpoints": ["POST /orders"], "confidence": "exact", "count": 1}]}, "diagnostics": {"spof_nodes": ["mod_src_shop_api", "mod_src_shop_services"], "bridges": [{"from": "mod_src_shop_api", "to": "mod_src_shop_auth"}, {"from": "mod_src_shop_notifications", "to": "mod_src_shop_services"}], "bottleneck_nodes": ["mod_src_shop_services", "mod_src_shop_db", "mod_src_shop_api", "mod_src_shop", "mod_src_shop_domain", "mod_src_shop_inventory"], "mst_edges": [{"from": "mod_src_shop_domain", "to": "mod_src_shop_services", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_auth", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_inventory", "weight": 1}, {"from": "mod_src_shop_notifications", "to": "mod_src_shop_services", "weight": 1}], "summary": {"spof_count": 2, "bridge_count": 2, "cycle_count": 0, "acyclic_module_ratio": 1.0}}};
     const REVIEWS_DATA = [{"code": "SHOP-01", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 53, "flag": "", "occurrence": null, "verdict": "bug", "kind": "", "title": "Payment TimeoutError is swallowed before persisting order", "explanation": "Catching TimeoutError with pass lets repo.save(order) run even when payment failed or timed out, creating an unpaid confirmed order.", "suggestion": "Abort checkout and release reserved stock if payments.charge raises TimeoutError.", "before": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError:\n    pass", "after": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError as exc:\n    raise RuntimeError(\"Payment timed out; order not saved\") from exc"}, {"code": "SHOP-02", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 59, "flag": "", "occurrence": null, "verdict": "risk", "kind": "", "title": "Silent exception swallow when sending receipt email", "explanation": "Receipt delivery failures are ignored via except Exception: pass without logging or queuing a retry.", "suggestion": "Log a warning with order context so failed notifications can be retried.", "before": "", "after": ""}, {"code": "SHOP-03", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 34, "flag": "", "occurrence": null, "verdict": "ok", "kind": "", "title": "Intentional None return for empty cart", "explanation": "Return type is explicitly Order | None; returning None early when raw_items is empty avoids charging or persisting an empty order.", "suggestion": "No fix needed; static INCONSISTENT_RETURN flag is expected.", "before": "", "after": ""}, {"code": "SHOP-04", "target": "create_app", "file": "src/shop/api/routes.py", "line": 19, "flag": "", "occurrence": null, "verdict": "info", "kind": "ghost", "title": "Missing idempotency key on POST /checkout", "explanation": "Retrying POST /checkout after a network timeout can charge the customer twice because no idempotency key is checked or persisted.", "suggestion": "Accept an Idempotency-Key header and deduplicate checkout requests before calling OrderService.process_checkout.", "before": "", "after": ""}];
   </script>
 
@@ -1095,6 +1095,19 @@
         edgesLayer.appendChild(path);
       });
 
+      const archMeasureCanvas = document.createElement("canvas");
+      const archMeasureCtx = archMeasureCanvas.getContext("2d");
+      function fitArchText(text, maxW, font) {
+        const s = String(text || "");
+        archMeasureCtx.font = font;
+        if (archMeasureCtx.measureText(s).width <= maxW) return s;
+        let out = s;
+        while (out.length > 2 && archMeasureCtx.measureText(out + "…").width > maxW) {
+          out = out.slice(0, -1);
+        }
+        return out + "…";
+      }
+
       // --- RENDER CROSS-STACK BRIDGES (OFF BY DEFAULT) ---
       const overlayControls = document.getElementById("overlayControls");
       const bridgeTableLayer = document.getElementById("bridgeTableLayer");
@@ -1108,26 +1121,39 @@
         const y1 = fromPos.y + fromPos.height;
         const x2 = toPos.x + toPos.width / 2;
         const y2 = toPos.y;
-        if (Math.abs(fromPos.y - toPos.y) < 10) {
+        if (Math.abs(fromPos.y - toPos.y) < 40) {
           const sx = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
           const ex = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
           const sy = fromPos.y + fromPos.height / 2;
           return `M ${sx} ${sy} C ${(sx + ex) / 2} ${sy - 36}, ${(sx + ex) / 2} ${sy - 36}, ${ex} ${sy}`;
         }
-        const midY = (y1 + y2) / 2;
-        return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+        if (y1 < y2) {
+          const midY = y1 + (y2 - y1) / 2;
+          return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+        }
+        const midY = y2 + (y1 - y2) / 2;
+        return `M ${x1} ${fromPos.y} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${toPos.y + toPos.height}`;
       }
 
-      function escapeHtml(s) {
-        return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-      }
-
-      function showBridgeDrawer(title, subtitle, items) {
+      function showBridgeDrawer(title, subtitle, items, summaryText = "") {
         document.getElementById("drawerType").textContent = subtitle;
         document.getElementById("drawerTitle").textContent = title;
+        document.getElementById("drawerFilePath").textContent = subtitle;
         document.getElementById("drawerLoc").textContent = "";
-        document.getElementById("drawerBody").innerHTML = `<div class="drawer-section"><h4>${escapeHtml(subtitle)}</h4><ul class="method-list">${items.map(it => `<li>${escapeHtml(it)}</li>`).join("")}</ul></div>`;
-        document.getElementById("detailDrawer").classList.add("open");
+        document.getElementById("drawerSummary").textContent = summaryText || subtitle;
+        document.getElementById("drawerReviewsSection").style.display = "none";
+        document.getElementById("btnArchOpenMindmap").style.display = "none";
+        document.getElementById("btnArchOpenFlow").style.display = "none";
+        const methodsEl = document.getElementById("drawerMethods");
+        methodsEl.innerHTML = "";
+        (items || []).forEach(it => {
+          const li = document.createElement("li");
+          li.textContent = String(it);
+          methodsEl.appendChild(li);
+        });
+        document.getElementById("drawerRules").innerHTML = "";
+        document.getElementById("drawerConnectedPills").innerHTML = "";
+        drawer.classList.add("open");
       }
 
       function addOverlayToggle(id, label, count, onToggle) {
@@ -1222,11 +1248,13 @@
         ["gap", "missing"].includes(String(r.verdict || "").toLowerCase()) ||
         ["gap", "missing", "ghost"].includes(String(r.category || r.kind || "").toLowerCase())
       );
+      const ghostBaseY = zoneBounds.length ? (zoneBounds[zoneBounds.length - 1].y + zoneBounds[zoneBounds.length - 1].height + 24) : 40;
       if (aiGhosts.length) {
         aiGhosts.forEach((g, idx) => {
-          const gx = 20 + idx * 240;
-          const gy = Math.max(20, currentY + 16);
+          const gx = 40 + idx * 240;
+          const gy = ghostBaseY;
           const grp = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          grp.style.cursor = "pointer";
           const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
           rect.setAttribute("class", "ghost-card");
           rect.setAttribute("x", gx);
@@ -1249,6 +1277,11 @@
           grp.appendChild(rect);
           grp.appendChild(lbl);
           grp.appendChild(sub);
+          grp.addEventListener("click", e => {
+            e.stopPropagation();
+            const details = [g.file ? `${g.file}${g.line ? ":" + g.line : ""}` : "", g.suggestion ? `${L.fix_prefix}${g.suggestion}` : ""].filter(Boolean);
+            showBridgeDrawer(g.title || g.code || "AI Hypothesis", L.diag_ghosts, details, g.explanation || "");
+          });
           ghostLayer.appendChild(grp);
         });
         addOverlayToggle("toggleDiagGhosts", L.diag_ghosts, aiGhosts.length, on => {
@@ -1262,19 +1295,6 @@
         const pct = Math.round((diag.summary.acyclic_module_ratio || 0) * 100);
         pill.textContent = `${L.diag_acyclic}: ${pct}% · ${L.diag_spof}: ${diag.summary.spof_count || 0} · ${L.diag_cycles}: ${diag.summary.cycle_count || 0}`;
         overlayControls.appendChild(pill);
-      }
-
-      const archMeasureCanvas = document.createElement("canvas");
-      const archMeasureCtx = archMeasureCanvas.getContext("2d");
-      function fitArchText(text, maxW, font) {
-        const s = String(text || "");
-        archMeasureCtx.font = font;
-        if (archMeasureCtx.measureText(s).width <= maxW) return s;
-        let out = s;
-        while (out.length > 2 && archMeasureCtx.measureText(out + "…").width > maxW) {
-          out = out.slice(0, -1);
-        }
-        return out + "…";
       }
 
       // --- RENDER NODES ---

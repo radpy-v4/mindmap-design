@@ -1095,6 +1095,19 @@
         edgesLayer.appendChild(path);
       });
 
+      const archMeasureCanvas = document.createElement("canvas");
+      const archMeasureCtx = archMeasureCanvas.getContext("2d");
+      function fitArchText(text, maxW, font) {
+        const s = String(text || "");
+        archMeasureCtx.font = font;
+        if (archMeasureCtx.measureText(s).width <= maxW) return s;
+        let out = s;
+        while (out.length > 2 && archMeasureCtx.measureText(out + "…").width > maxW) {
+          out = out.slice(0, -1);
+        }
+        return out + "…";
+      }
+
       // --- RENDER CROSS-STACK BRIDGES (OFF BY DEFAULT) ---
       const overlayControls = document.getElementById("overlayControls");
       const bridgeTableLayer = document.getElementById("bridgeTableLayer");
@@ -1108,26 +1121,39 @@
         const y1 = fromPos.y + fromPos.height;
         const x2 = toPos.x + toPos.width / 2;
         const y2 = toPos.y;
-        if (Math.abs(fromPos.y - toPos.y) < 10) {
+        if (Math.abs(fromPos.y - toPos.y) < 40) {
           const sx = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
           const ex = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
           const sy = fromPos.y + fromPos.height / 2;
           return `M ${sx} ${sy} C ${(sx + ex) / 2} ${sy - 36}, ${(sx + ex) / 2} ${sy - 36}, ${ex} ${sy}`;
         }
-        const midY = (y1 + y2) / 2;
-        return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+        if (y1 < y2) {
+          const midY = y1 + (y2 - y1) / 2;
+          return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+        }
+        const midY = y2 + (y1 - y2) / 2;
+        return `M ${x1} ${fromPos.y} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${toPos.y + toPos.height}`;
       }
 
-      function escapeHtml(s) {
-        return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-      }
-
-      function showBridgeDrawer(title, subtitle, items) {
+      function showBridgeDrawer(title, subtitle, items, summaryText = "") {
         document.getElementById("drawerType").textContent = subtitle;
         document.getElementById("drawerTitle").textContent = title;
+        document.getElementById("drawerFilePath").textContent = subtitle;
         document.getElementById("drawerLoc").textContent = "";
-        document.getElementById("drawerBody").innerHTML = `<div class="drawer-section"><h4>${escapeHtml(subtitle)}</h4><ul class="method-list">${items.map(it => `<li>${escapeHtml(it)}</li>`).join("")}</ul></div>`;
-        document.getElementById("detailDrawer").classList.add("open");
+        document.getElementById("drawerSummary").textContent = summaryText || subtitle;
+        document.getElementById("drawerReviewsSection").style.display = "none";
+        document.getElementById("btnArchOpenMindmap").style.display = "none";
+        document.getElementById("btnArchOpenFlow").style.display = "none";
+        const methodsEl = document.getElementById("drawerMethods");
+        methodsEl.innerHTML = "";
+        (items || []).forEach(it => {
+          const li = document.createElement("li");
+          li.textContent = String(it);
+          methodsEl.appendChild(li);
+        });
+        document.getElementById("drawerRules").innerHTML = "";
+        document.getElementById("drawerConnectedPills").innerHTML = "";
+        drawer.classList.add("open");
       }
 
       function addOverlayToggle(id, label, count, onToggle) {
@@ -1222,11 +1248,13 @@
         ["gap", "missing"].includes(String(r.verdict || "").toLowerCase()) ||
         ["gap", "missing", "ghost"].includes(String(r.category || r.kind || "").toLowerCase())
       );
+      const ghostBaseY = zoneBounds.length ? (zoneBounds[zoneBounds.length - 1].y + zoneBounds[zoneBounds.length - 1].height + 24) : 40;
       if (aiGhosts.length) {
         aiGhosts.forEach((g, idx) => {
-          const gx = 20 + idx * 240;
-          const gy = Math.max(20, currentY + 16);
+          const gx = 40 + idx * 240;
+          const gy = ghostBaseY;
           const grp = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          grp.style.cursor = "pointer";
           const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
           rect.setAttribute("class", "ghost-card");
           rect.setAttribute("x", gx);
@@ -1249,6 +1277,11 @@
           grp.appendChild(rect);
           grp.appendChild(lbl);
           grp.appendChild(sub);
+          grp.addEventListener("click", e => {
+            e.stopPropagation();
+            const details = [g.file ? `${g.file}${g.line ? ":" + g.line : ""}` : "", g.suggestion ? `${L.fix_prefix}${g.suggestion}` : ""].filter(Boolean);
+            showBridgeDrawer(g.title || g.code || "AI Hypothesis", L.diag_ghosts, details, g.explanation || "");
+          });
           ghostLayer.appendChild(grp);
         });
         addOverlayToggle("toggleDiagGhosts", L.diag_ghosts, aiGhosts.length, on => {
@@ -1262,19 +1295,6 @@
         const pct = Math.round((diag.summary.acyclic_module_ratio || 0) * 100);
         pill.textContent = `${L.diag_acyclic}: ${pct}% · ${L.diag_spof}: ${diag.summary.spof_count || 0} · ${L.diag_cycles}: ${diag.summary.cycle_count || 0}`;
         overlayControls.appendChild(pill);
-      }
-
-      const archMeasureCanvas = document.createElement("canvas");
-      const archMeasureCtx = archMeasureCanvas.getContext("2d");
-      function fitArchText(text, maxW, font) {
-        const s = String(text || "");
-        archMeasureCtx.font = font;
-        if (archMeasureCtx.measureText(s).width <= maxW) return s;
-        let out = s;
-        while (out.length > 2 && archMeasureCtx.measureText(out + "…").width > maxW) {
-          out = out.slice(0, -1);
-        }
-        return out + "…";
       }
 
       // --- RENDER NODES ---
