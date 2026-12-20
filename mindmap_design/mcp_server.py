@@ -51,18 +51,21 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_build",
         "description": (
-            "Statically scan a project and write the offline 3-tab HTML studio "
-            "(mindmap, architecture, flow), module-first Markdown docs, static_findings.md, "
-            "static_findings.json, and code_graph.json (plus optional Markdown audit report via "
-            "'report'). Use when generating HTML/docs artifacts (including when the user asks to "
-            "investigate, review, or audit bottlenecks with mindmap-design and embed findings via "
-            "'reviews'), refreshing docs (set refresh_readmes=true to overwrite module README.md files), "
-            "or persisting code_graph.json / static_findings.json for repeated queries; for quick "
-            "single-symbol lookups, mindmap_query works standalone and mindmap_flow handles single-file "
-            "Python CFG JSON. Reads files as text only (never executes code or "
-            "follows symlinks), writes/overwrites files inside output (idempotent, cached), "
-            "enforces workspace-root confinement, and returns a plain-text build summary "
-            "(truncated at 16,000 chars)."
+            "Statically scan 'project' and write the offline 3-tab HTML studio (mindmap, "
+            "architecture, flow), module-first Markdown docs, static_findings.md, "
+            "static_findings.json, and code_graph.json into 'output'. Configure with 'lang' "
+            "('en'/'tr'), 'hotspots' (Flow Map function cap, default 20), 'scope' (write sliced "
+            "views under <output>/scopes/<slug>/ while keeping full code_graph.json), "
+            "'include_tests' (show test files in maps/findings), 'reviews' (embed review "
+            "verdicts), optional 'report' (write a Markdown audit report from 'reviews'), and "
+            "'refresh_readmes'=true (opt-in overwrite of hand-edited module README.md files). "
+            "Use when generating HTML/docs artifacts, auditing bottlenecks with embedded reviews, "
+            "or persisting code_graph.json / static_findings.json for repeated queries; for "
+            "quick single-symbol lookups use mindmap_query and for single-file Python CFG JSON "
+            "use mindmap_flow. Reads files as text only (never executes code or follows "
+            "symlinks), writes/overwrites files inside 'output' (idempotent, cached), enforces "
+            "workspace-root confinement, and returns a plain-text build summary (truncated at "
+            "16,000 chars) plus structuredContent."
         ),
         "inputSchema": {
             "type": "object",
@@ -160,20 +163,22 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_query",
         "description": (
-            "Standalone read-only query over a project's static code graph — does not require "
-            "running mindmap_build first. Supports 'callers' (blast radius), 'callees' "
-            "(downstream calls, optional 'depth' 1..5), 'trace' (upstream impact chain, optional "
-            "'depth' 1..5), 'deps' (file imports/importers), 'file' (symbols, imports, tables), "
-            "'search' (prefixes sym:, doc:, route:, table:, path: or path:line), 'overview' "
-            "(compact repo summary; 'target' optional), 'tests_for' (related test files with "
-            "confidence), and 'subclasses' (direct/indirect Python subclasses). Automatically "
-            "reuses <project>/mindmap-out/code_graph.json when fresh or scans in memory, "
-            "enforces workspace-root confinement, returns an empty/no-match result (without "
-            "failing) if a target resolves to nothing, and returns both text (truncated at "
-            "16,000 chars) and structuredContent. For single-call review bundling use "
-            "mindmap_review_context; for git changes use mindmap_diff; for structural health "
-            "use mindmap_audit; for Python CFGs use mindmap_flow; to generate HTML/docs use "
-            "mindmap_build."
+            "Run a standalone read-only query over a project's static code graph without "
+            "requiring a prior mindmap_build. Select the operation with 'kind' and supply "
+            "'target' (required except for 'overview'): 'callers' (blast radius), 'callees' "
+            "(downstream calls), 'trace' (upstream impact chain), 'deps' (file imports/importers), "
+            "'file' (symbols, imports, tables), 'search' (supports sym:, doc:, route:, table:, "
+            "path:, or path:line), 'overview' (compact repo summary), 'tests_for' (related test "
+            "files with confidence), and 'subclasses' (direct/indirect Python subclasses). "
+            "Optional 'depth' (1..5) controls traversal for 'callees' (default 1) and 'trace' "
+            "(default 3); 'limit' (1..200, default 40) caps results; 'project' sets the root. "
+            "Automatically reuses <project>/mindmap-out/code_graph.json when fresh (all tracked "
+            "source files' mtime and size match disk) or rescans in memory, enforces "
+            "workspace-root confinement, returns a non-failing empty result when nothing matches, "
+            "and returns both text (truncated at 16,000 chars) and structuredContent. For "
+            "single-call review bundling use mindmap_review_context; for git changes use "
+            "mindmap_diff; for structural health use mindmap_audit; for Python CFGs use "
+            "mindmap_flow; to generate HTML/docs use mindmap_build."
         ),
         "inputSchema": {
             "type": "object",
@@ -182,8 +187,8 @@ TOOLS: list[dict[str, Any]] = [
                     "type": "string",
                     "enum": list(QUERY_KINDS),
                     "description": (
-                        "Query type: 'callers', 'callees', 'deps', 'file', 'search', "
-                        "'overview', 'trace', 'tests_for', or 'subclasses'."
+                        "Graph query operation to run (see enum values; 'target' is required "
+                        "for all kinds except 'overview')."
                     ),
                 },
                 "target": {
@@ -235,13 +240,15 @@ TOOLS: list[dict[str, Any]] = [
         "name": "mindmap_flow",
         "description": (
             "Perform AST-based control-flow graph (CFG) and static bug-risk analysis on a "
-            "single Python (.py) file. Use to inspect functions for unreachable code, swallowed "
-            "exceptions, inconsistent returns, possible infinite loops, deep nesting (>= 4), "
-            "or high cyclomatic complexity (>= 10); for cross-file callers, imports, or "
-            "non-Python files use mindmap_query or mindmap_build. Read-only and side-effect "
-            "free (parses AST without executing code), enforces workspace-root confinement, "
-            "and returns valid bounded JSON without raw source_lines (summarizing lower-priority "
-            "CFGs when needed to stay within 16,000 chars) or an error on missing/invalid files."
+            "single Python (.py) 'file', optionally narrowed to one 'function' (e.g. "
+            "'process_order' or 'OrderService.cancel'; omit to analyze all functions). Detects "
+            "unreachable code, swallowed exceptions, inconsistent returns, possible infinite "
+            "loops, deep nesting (>= 4), and high cyclomatic complexity (>= 10). For cross-file "
+            "callers, imports, or non-Python files use mindmap_query or mindmap_build. Read-only "
+            "and side-effect free (parses AST without executing code), enforces workspace-root "
+            "confinement, and returns bounded JSON without raw source_lines (summarizing "
+            "lower-priority CFGs to stay within 16,000 chars) or an error on missing/invalid "
+            "files."
         ),
         "inputSchema": {
             "type": "object",
@@ -287,10 +294,14 @@ TOOLS: list[dict[str, Any]] = [
         "description": (
             "Filter precomputed static bug-risk and maintainability candidates from "
             "static_findings.json without re-parsing Python AST. Requires a prior mindmap_build "
-            "(returns a clear error if static_findings.json is missing). Checks per-file freshness "
-            "and warns when source files changed since the last build, enforces workspace-root "
-            "confinement, and returns compact plain text sorted by severity and cyclomatic "
-            "complexity (truncated at 16,000 chars)."
+            "in 'output' under 'project' (returns a clear error if static_findings.json is "
+            "missing). Narrow results with optional 'scope' (module slug, prefix, or file glob), "
+            "'flag' (static risk code), 'min_cc' (minimum cyclomatic complexity), or "
+            "'unreviewed_only'=true paired with 'reviews' to omit already-reviewed items; "
+            "'limit' (1..200, default 50) caps rows and 'lang' ('en'/'tr') sets output language. "
+            "Checks per-file freshness and warns when source files changed since the last build, "
+            "enforces workspace-root confinement, and returns compact plain text sorted by "
+            "severity and cyclomatic complexity (truncated at 16,000 chars) plus structuredContent."
         ),
         "inputSchema": {
             "type": "object",
@@ -387,13 +398,16 @@ TOOLS: list[dict[str, Any]] = [
         "name": "mindmap_review_context",
         "description": (
             "Bundle source code slice, callers, related tests (tests_for), and static CFG "
-            "findings for one or more symbols in a single read-only call. Prefer this over "
-            "chaining mindmap_query + mindmap_flow during code review. Uses "
-            "static_findings.json when present (never re-parses the full repo) or single-file "
-            "AST flow analysis, enforces workspace-root confinement and symlink safety, and "
-            "returns both text (truncated at 16,000 chars) and structuredContent. Use "
-            "mindmap_diff to find git-changed symbols, mindmap_findings to triage project-wide "
-            "static flags first, or mindmap_build to write HTML/docs."
+            "findings for 1 to 10 'symbols' in 'project' in a single read-only call. Prefer "
+            "this over chaining mindmap_query + mindmap_flow during code review. Control the "
+            "bundle with 'context_lines' (0..50 surrounding source lines, default 5), 'limit' "
+            "(1..50 max callers and test files per symbol, default 15), 'output' (build dir "
+            "checked for cached code_graph.json / static_findings.json), and 'lang' ('en'/'tr'). "
+            "Uses static_findings.json when present (never re-parses the full repo) or "
+            "single-file AST flow analysis, enforces workspace-root confinement and symlink "
+            "safety, and returns both text (truncated at 16,000 chars) and structuredContent. "
+            "Use mindmap_diff to find git-changed symbols, mindmap_findings to triage "
+            "project-wide static flags first, or mindmap_build to write HTML/docs."
         ),
         "inputSchema": {
             "type": "object",
@@ -457,16 +471,19 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_diff",
         "description": (
-            "Map read-only 'git diff' changed line ranges against code_graph.json symbols to "
-            "report changed symbols (risk-ranked), affected callers with confidence, affected "
-            "modules, and related test files (tests_for). Does not require a prior "
-            "mindmap_build: automatically reuses <project>/mindmap-out/code_graph.json when "
-            "fresh (flagging stale: true if outdated) or scans in memory. Enforces "
-            "workspace-root confinement, returns an error if git is unavailable or 'project' "
-            "is not a git repository, and returns both text (truncated at 16,000 chars) and "
-            "structuredContent. Use before committing or reviewing a PR/diff; use "
-            "mindmap_query for ad-hoc symbol/file lookups, mindmap_audit for repo-wide "
-            "structural diagnostics, or mindmap_build to generate HTML/docs."
+            "Map read-only 'git diff' changed line ranges in 'project' against code_graph.json "
+            "symbols to report risk-ranked changed symbols, affected callers with confidence, "
+            "affected modules, and related test files (tests_for). Compare against 'base' "
+            "(git ref or range, default 'HEAD'), cap returned symbols and tests with 'limit' "
+            "(1..200, default 40), and set output language with 'lang' ('en'/'tr'). Does not "
+            "require a prior mindmap_build: automatically reuses "
+            "<project>/mindmap-out/code_graph.json when fresh (all tracked source files' mtime "
+            "and size match disk) or rescans in memory. Enforces workspace-root confinement, "
+            "returns an error if git is unavailable or 'project' is not a git repository, and "
+            "returns both text (truncated at 16,000 chars) and structuredContent. Use before "
+            "committing or reviewing a PR/diff; use mindmap_query for ad-hoc symbol/file "
+            "lookups, mindmap_audit for repo-wide structural diagnostics, or mindmap_build to "
+            "generate HTML/docs."
         ),
         "inputSchema": {
             "type": "object",
@@ -521,17 +538,20 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_audit",
         "description": (
-            "Run deterministic structural graph diagnostics over a project: Tarjan SPOF "
+            "Run deterministic structural graph diagnostics over 'project': Tarjan SPOF "
             "articulation points and bridges, Brandes centrality bottlenecks (with automatic "
             "module-level fallback above 300 files), Kruskal MST backbone, module tree balance, "
-            "untested hubs, isolated files, and AI ghost separation. Read-only, zero external "
-            "dependencies, and does not require a prior mindmap_build: automatically reuses "
-            "cached code_graph.json / static_findings.json in 'output' when fresh (flagging "
-            "stale: true if outdated) or scans in memory. Enforces workspace-root confinement "
-            "and returns both text (truncated at 16,000 chars) and structuredContent. Use for "
-            "architectural health triage and structural risk audits; use mindmap_diff for "
-            "git-change impact, mindmap_findings for per-function static bug flags, "
-            "mindmap_query for targeted lookups, or mindmap_build to write HTML/docs."
+            "untested hubs, isolated files, and AI ghost separation. Tune output with 'preset' "
+            "('quick_triage' for concise top risks vs 'strict_audit' for full lists), 'scope' "
+            "(module slug or file glob), 'include_mst' (toggle backbone edges), 'reviews' "
+            "(surface AI hypothesis ghost nodes), and 'lang' ('en'/'tr'). Read-only, zero "
+            "external dependencies, and does not require a prior mindmap_build: automatically "
+            "reuses cached code_graph.json / static_findings.json in 'output' when fresh (all "
+            "tracked source files' mtime and size match disk) or rescans in memory. Enforces "
+            "workspace-root confinement and returns both text (truncated at 16,000 chars) and "
+            "structuredContent. Use for architectural health triage and structural risk audits; "
+            "use mindmap_diff for git-change impact, mindmap_findings for per-function static "
+            "bug flags, mindmap_query for targeted lookups, or mindmap_build to write HTML/docs."
         ),
         "inputSchema": {
             "type": "object",
