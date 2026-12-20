@@ -14,5 +14,5 @@
 
 | # | Severity | Flag | Location | Function | CC | Related AI review |
 | --: | :-- | :-- | :-- | :-- | --: | :-- |
-| 1 | 🟡 warn | `SWALLOWED_EXCEPTION` | `src/shop/services/orders.py:54` | `OrderService.process_checkout` | 9 | SHOP-01 🔴 (L53), SHOP-03 ✅ intentional (L34) |
+| 1 | 🟡 warn | `SWALLOWED_EXCEPTION` | `src/shop/services/orders.py:54` | `OrderService.process_checkout` | 9 | SHOP-01 🔴 (L52), SHOP-03 ✅ intentional (L34) |
 | 2 | 🟡 warn | `SWALLOWED_EXCEPTION` | `src/shop/services/orders.py:60` | `OrderService.process_checkout` | 9 | SHOP-02 🟡 (L59), SHOP-03 ✅ intentional (L34) |

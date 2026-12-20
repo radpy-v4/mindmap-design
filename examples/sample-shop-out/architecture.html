@@ -706,12 +706,18 @@
     }
 
     .drawer-content {
-      padding: 20px;
+      padding: 16px;
       overflow-y: auto;
       flex: 1;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 10px;
+    }
+
+    .drawer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
     .drawer-section {
@@ -719,6 +725,142 @@
       flex-direction: column;
       gap: 8px;
     }
+
+    .drawer-accordion {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .acc-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .acc-item.open {
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .acc-header {
+      width: 100%;
+      background: var(--bg-surface-elevated);
+      border: none;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--text);
+      text-align: left;
+      transition: background 0.15s ease;
+    }
+    .acc-header:hover {
+      filter: brightness(1.06);
+    }
+
+    .acc-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      color: var(--text-muted);
+    }
+    .acc-item.open .acc-title {
+      color: var(--text);
+    }
+
+    .acc-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    .acc-count {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .acc-sev-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .acc-sev-chip {
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+    }
+    .acc-sev-chip.v-bug { color: #f43f5e; border-color: rgba(244, 63, 94, 0.35); }
+    .acc-sev-chip.v-risk { color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); }
+    .acc-sev-chip.v-ok { color: #34d399; border-color: rgba(52, 211, 153, 0.35); }
+    .acc-sev-chip.v-info { color: var(--accent-blue); border-color: rgba(56, 189, 248, 0.35); }
+
+    .acc-chevron {
+      font-size: 11px;
+      color: var(--text-dim);
+      transition: transform 0.18s ease;
+    }
+    .acc-item.open .acc-chevron {
+      transform: rotate(180deg);
+      color: var(--accent-blue);
+    }
+
+    .acc-body {
+      display: none;
+      padding: 10px 12px;
+      flex-direction: column;
+      gap: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .acc-item.open .acc-body {
+      display: flex;
+    }
+
+    .review-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 2px;
+    }
+    .review-tab {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .review-tab:hover {
+      border-color: var(--accent-blue);
+      color: var(--text);
+    }
+    .review-tab.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+    .review-tab.active.v-bug { background: rgba(244, 63, 94, 0.16); border-color: #f43f5e; color: #f43f5e; }
+    .review-tab.active.v-risk { background: rgba(251, 191, 36, 0.16); border-color: #fbbf24; color: #fbbf24; }
+    .review-tab.active.v-ok { background: rgba(52, 211, 153, 0.16); border-color: #34d399; color: #34d399; }
 
     .section-label {
       font-family: var(--font-mono);
@@ -747,14 +889,17 @@
       border-color: var(--accent-blue);
     }
     .drawer-ai-btn {
-      width: 100%;
-      padding: 8px 12px;
+      flex: 1 1 auto;
+      width: auto;
+      padding: 6px 9px;
       border-radius: 6px;
       border: 1px solid rgba(56, 189, 248, 0.35);
       background: rgba(56, 189, 248, 0.12);
       color: var(--accent-blue);
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
+      white-space: nowrap;
+      text-align: center;
       cursor: pointer;
       transition: all 0.15s ease;
     }
@@ -1050,41 +1195,87 @@
     </div>
 
     <div class="drawer-content">
-      <button class="drawer-ai-btn" id="btnCopyArchContext" data-i18n="copy_ai">📋 Copy AI Context</button>
-      <button class="drawer-ai-btn" id="btnArchOpenMindmap" data-i18n="open_mindmap" style="display:none;">🧠 Show in Mind Map</button>
-      <button class="drawer-ai-btn" id="btnArchOpenFlow" data-i18n="open_flow" style="display:none;">🔀 Inspect in Flow Map</button>
-
-      <div class="drawer-section" id="drawerReviewsSection" style="display:none;">
-        <div class="section-label" data-i18n="lbl_reviews">AI Review Verdicts</div>
-        <div id="drawerReviewsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div class="drawer-actions">
+        <button class="drawer-ai-btn" id="btnCopyArchContext" data-i18n="copy_ai">📋 Copy AI Context</button>
+        <button class="drawer-ai-btn" id="btnArchOpenMindmap" data-i18n="open_mindmap" style="display:none;">🧠 Show in Mind Map</button>
+        <button class="drawer-ai-btn" id="btnArchOpenFlow" data-i18n="open_flow" style="display:none;">🔀 Inspect in Flow Map</button>
       </div>
 
-      <div class="drawer-section">
-        <div class="section-label" data-i18n="lbl_source">Kaynak Kod Konumu (Source Truth)</div>
-        <div class="file-citation-card" id="drawerFileCard" data-i18n-title="copy_path_hint" title="Click to copy path">
-          <span id="drawerFilePath"></span>
-          <span id="drawerLoc" style="color: var(--text-dim);"></span>
+      <div class="drawer-accordion" id="drawerAccordion">
+        <div class="acc-item" id="drawerReviewsSection" style="display:none;">
+          <button type="button" class="acc-header" aria-expanded="false">
+            <span class="acc-title" data-i18n="lbl_reviews">AI Review Verdicts</span>
+            <span class="acc-meta">
+              <span class="acc-sev-badges" id="drawerReviewsSummary"></span>
+              <span class="acc-chevron">▾</span>
+            </span>
+          </button>
+          <div class="acc-body">
+            <div class="review-tabs" id="drawerReviewsTabs"></div>
+            <div id="drawerReviewsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
         </div>
-      </div>
 
-      <div class="drawer-section">
-        <div class="section-label" data-i18n="lbl_summary">Mimari Sorumluluk</div>
-        <p id="drawerSummary" style="font-size: 13px; color: var(--text-muted); line-height: 1.5;"></p>
-      </div>
+        <div class="acc-item" id="drawerOverviewSection">
+          <button type="button" class="acc-header" aria-expanded="false">
+            <span class="acc-title" data-i18n="lbl_overview">Source &amp; Responsibility</span>
+            <span class="acc-meta">
+              <span class="acc-chevron">▾</span>
+            </span>
+          </button>
+          <div class="acc-body">
+            <div class="drawer-section" id="drawerFileWrap">
+              <div class="section-label" data-i18n="lbl_source">Kaynak Kod Konumu (Source Truth)</div>
+              <div class="file-citation-card" id="drawerFileCard" data-i18n-title="copy_path_hint" title="Click to copy path">
+                <span id="drawerFilePath"></span>
+                <span id="drawerLoc" style="color: var(--text-dim);"></span>
+              </div>
+            </div>
+            <div class="drawer-section" id="drawerSummaryWrap">
+              <div class="section-label" data-i18n="lbl_summary">Mimari Sorumluluk</div>
+              <p id="drawerSummary" style="font-size: 13px; color: var(--text-muted); line-height: 1.5;"></p>
+            </div>
+          </div>
+        </div>
 
-      <div class="drawer-section">
-        <div class="section-label" data-i18n="lbl_methods">Kritik Fonksiyon ve Sinyaller</div>
-        <ul class="code-method-list" id="drawerMethods"></ul>
-      </div>
+        <div class="acc-item" id="drawerMethodsSection">
+          <button type="button" class="acc-header" aria-expanded="false">
+            <span class="acc-title" data-i18n="lbl_methods">Kritik Fonksiyon ve Sinyaller</span>
+            <span class="acc-meta">
+              <span class="acc-count" id="drawerMethodsCount">0</span>
+              <span class="acc-chevron">▾</span>
+            </span>
+          </button>
+          <div class="acc-body">
+            <ul class="code-method-list" id="drawerMethods"></ul>
+          </div>
+        </div>
 
-      <div class="drawer-section">
-        <div class="section-label" data-i18n="lbl_rules">İş Kuralları ve Güvenlik Standartları</div>
-        <ul class="rule-bullet-list" id="drawerRules"></ul>
-      </div>
+        <div class="acc-item" id="drawerRulesSection">
+          <button type="button" class="acc-header" aria-expanded="false">
+            <span class="acc-title" data-i18n="lbl_rules">İş Kuralları ve Güvenlik Standartları</span>
+            <span class="acc-meta">
+              <span class="acc-count" id="drawerRulesCount">0</span>
+              <span class="acc-chevron">▾</span>
+            </span>
+          </button>
+          <div class="acc-body">
+            <ul class="rule-bullet-list" id="drawerRules"></ul>
+          </div>
+        </div>
 
-      <div class="drawer-section">
-        <div class="section-label" data-i18n="lbl_links">Bağlantılı Mimari Bileşenler</div>
-        <div class="connected-nodes-pills" id="drawerConnectedPills"></div>
+        <div class="acc-item" id="drawerLinksSection">
+          <button type="button" class="acc-header" aria-expanded="false">
+            <span class="acc-title" data-i18n="lbl_links">Bağlantılı Mimari Bileşenler</span>
+            <span class="acc-meta">
+              <span class="acc-count" id="drawerLinksCount">0</span>
+              <span class="acc-chevron">▾</span>
+            </span>
+          </button>
+          <div class="acc-body">
+            <div class="connected-nodes-pills" id="drawerConnectedPills"></div>
+          </div>
+        </div>
       </div>
     </div>
   </aside>
@@ -1098,8 +1289,8 @@
 
   <!-- EMBEDDED ARCHITECTURE DATA -->
   <script>
-    const ARCH_DATA = {"system_name": "Sample Shop", "version": "", "description": "", "lang": "en", "zones": [{"id": "presentation", "name": "Layer 1: Presentation \u0026 Entry Points", "subtitle": "UI, views, routes, controllers, CLI", "color": "#3B82F6"}, {"id": "application", "name": "Layer 2: Application \u0026 Services", "subtitle": "Use cases, services, workers, orchestration", "color": "#8B5CF6"}, {"id": "domain", "name": "Layer 3: Domain \u0026 Core Logic", "subtitle": "Business rules, models, pure engines, shared utilities", "color": "#10B981"}, {"id": "persistence", "name": "Layer 4: Data \u0026 Infrastructure", "subtitle": "Databases, repositories, storage, integrations", "color": "#F59E0B"}, {"id": "other", "name": "Modules", "subtitle": "Project modules", "color": "#38BDF8"}], "nodes": [{"id": "mod_src_shop", "zone_id": "other", "title": "Shop", "type": "Module · 2 files", "file": "src/shop/main.py", "loc": "L8", "summary": "2 files, 0 classes, 1 functions. Depends on: Services, DB, API", "methods": ["main() — src/shop/main.py:8 — Start the HTTP server."], "rules": []}, {"id": "mod_src_shop_api", "zone_id": "presentation", "title": "API", "type": "Module · 3 files", "file": "src/shop/api/routes.py", "loc": "L8", "summary": "3 files, 2 classes, 1 functions. Depends on: Services, Auth Used by: Shop", "methods": ["App — src/shop/api/routes.py:39 — Minimal stand-in for a web framework application.", "OrderRequest — src/shop/api/schemas.py:7 — Body of POST /orders.", "create_app() — src/shop/api/routes.py:8 — Build the web application and register routes."], "rules": []}, {"id": "mod_src_shop_auth", "zone_id": "other", "title": "Auth", "type": "Module · 1 file", "file": "src/shop/auth/tokens.py", "loc": "L6", "summary": "1 file, 1 classes, 0 functions. Used by: API", "methods": ["AuthGuard — src/shop/auth/tokens.py:6 — Validates session tokens and extracts the acting customer id."], "rules": []}, {"id": "mod_src_shop_db", "zone_id": "persistence", "title": "DB", "type": "Module · 3 files", "file": "src/shop/db/repository.py", "loc": "L8", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain Used by: Services, Inventory, Shop Tables: coupons, inventory, order_items, orders", "methods": ["OrderRepository — src/shop/db/repository.py:8 — Stores and loads orders.", "InventoryRepository — src/shop/db/inventory_repo.py:8 — Tracks available SKU stock and validates discount coupons."], "rules": []}, {"id": "mod_src_shop_domain", "zone_id": "domain", "title": "Domain", "type": "Module · 3 files", "file": "src/shop/domain/models.py", "loc": "L7", "summary": "3 files, 2 classes, 1 functions. Used by: Services, DB", "methods": ["OrderItem — src/shop/domain/models.py:7 — One line of an order.", "Order — src/shop/domain/models.py:16 — A customer order.", "calculate_total() — src/shop/domain/pricing.py:8 — Sum the order lines, applying the bulk discount."], "rules": []}, {"id": "mod_src_shop_inventory", "zone_id": "other", "title": "Inventory", "type": "Module · 1 file", "file": "src/shop/inventory/stock.py", "loc": "L8", "summary": "1 file, 1 classes, 0 functions. Depends on: DB Used by: Services", "methods": ["StockManager — src/shop/inventory/stock.py:8 — Coordinates SKU stock checks and reservations."], "rules": []}, {"id": "mod_src_shop_notifications", "zone_id": "other", "title": "Notifications", "type": "Module · 1 file", "file": "src/shop/notifications/mailer.py", "loc": "L6", "summary": "1 file, 1 classes, 0 functions. Used by: Services", "methods": ["ReceiptNotifier — src/shop/notifications/mailer.py:6 — Dispatches order confirmation receipts."], "rules": []}, {"id": "mod_src_shop_services", "zone_id": "application", "title": "Services", "type": "Module · 3 files", "file": "src/shop/services/orders.py", "loc": "L13", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain, Notifications, Inventory, DB Used by: API, Shop Tables: inventory", "methods": ["OrderService — src/shop/services/orders.py:13 — Coordinates pricing, stock reservation, payment and persistence for an order.", "PaymentGateway — src/shop/services/payments.py:4 — Talks to the (fake) payment provider."], "rules": []}, {"id": "mod_web_src", "zone_id": "presentation", "title": "Web", "type": "Module · 4 files", "file": "web/src/api.ts", "loc": "L2", "summary": "4 files, 0 classes, 6 functions.", "methods": ["createOrder() — web/src/api.ts:2 — Thin client for the shop HTTP API.", "Cart() — web/src/components/Cart.tsx:4", "checkout() — web/src/components/Cart.tsx:5", "CheckoutPanel() — web/src/components/CheckoutPanel.tsx:4", "submitCheckout() — web/src/components/CheckoutPanel.tsx:8", "App() — web/src/App.tsx:4"], "rules": []}], "edges": [{"from": "mod_src_shop_services", "to": "mod_src_shop_domain", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_auth", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_domain", "weight": 1}, {"from": "mod_src_shop_inventory", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_inventory", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_notifications", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_db", "weight": 1}], "scenarios": [{"id": "scenario_tour", "name": "Dependency tour", "badge": "Dependency tour", "color": "#38BDF8", "description": "Follow the dependencies outward from the entry point, layer by layer.", "steps": [{"step": 1, "active_nodes": ["mod_src_shop"], "active_edges": [], "title": "Entry point", "text": "Shop is where execution starts."}, {"step": 2, "active_nodes": ["mod_src_shop_db", "mod_src_shop_services", "mod_src_shop_api"], "active_edges": ["mod_src_shop-\u003emod_src_shop_db", "mod_src_shop-\u003emod_src_shop_services", "mod_src_shop-\u003emod_src_shop_api"], "title": "DB, Services, API", "text": "Shop relies on DB, Services, API."}, {"step": 3, "active_nodes": ["mod_src_shop_domain", "mod_src_shop_inventory", "mod_src_shop_notifications", "mod_src_shop_auth"], "active_edges": ["mod_src_shop_db-\u003emod_src_shop_domain", "mod_src_shop_services-\u003emod_src_shop_inventory", "mod_src_shop_services-\u003emod_src_shop_notifications", "mod_src_shop_api-\u003emod_src_shop_auth"], "title": "Domain, Inventory, Notifications", "text": "API, DB, Services relies on Domain, Inventory, Notifications, Auth."}]}], "bridges": {"shared_table": [{"from": "mod_src_shop_db", "to": "mod_src_shop_services", "kind": "shared_table", "tables": ["inventory"], "count": 1}], "api_call": [{"from": "mod_web_src", "to": "mod_src_shop_api", "kind": "api_call", "endpoints": ["POST /orders"], "confidence": "exact", "count": 1}]}, "diagnostics": {"spof_nodes": ["mod_src_shop_api", "mod_src_shop_services"], "bridges": [{"from": "mod_src_shop_api", "to": "mod_src_shop_auth"}, {"from": "mod_src_shop_notifications", "to": "mod_src_shop_services"}], "bottleneck_nodes": ["mod_src_shop_services", "mod_src_shop_db", "mod_src_shop_api", "mod_src_shop", "mod_src_shop_domain", "mod_src_shop_inventory"], "mst_edges": [{"from": "mod_src_shop_domain", "to": "mod_src_shop_services", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_auth", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_inventory", "weight": 1}, {"from": "mod_src_shop_notifications", "to": "mod_src_shop_services", "weight": 1}], "untested_hubs": [{"file": "src/shop/db/repository.py", "in_degree": 2, "evidence": "verified"}, {"file": "src/shop/services/orders.py", "in_degree": 2, "evidence": "verified"}, {"file": "web/src/api.ts", "in_degree": 2, "evidence": "verified"}], "untested_hub_nodes": ["mod_src_shop_db", "mod_src_shop_services", "mod_web_src"], "tree_balance": {"module_count": 9, "min_files": 1, "median_files": 3.0, "max_files": 4, "max_to_median_ratio": 1.33, "outliers": []}, "summary": {"spof_count": 2, "bridge_count": 2, "cycle_count": 0, "acyclic_module_ratio": 1.0, "tested_hub_ratio": 0.4, "untested_hub_count": 3, "hub_count": 5}}};
-    const REVIEWS_DATA = [{"code": "SHOP-01", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 53, "flag": "", "occurrence": null, "verdict": "bug", "kind": "", "title": "Payment TimeoutError is swallowed before persisting order", "explanation": "Catching TimeoutError with pass lets repo.save(order) run even when payment failed or timed out, creating an unpaid confirmed order.", "suggestion": "Abort checkout and release reserved stock if payments.charge raises TimeoutError.", "before": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError:\n    pass", "after": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError as exc:\n    raise RuntimeError(\"Payment timed out; order not saved\") from exc"}, {"code": "SHOP-02", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 59, "flag": "", "occurrence": null, "verdict": "risk", "kind": "", "title": "Silent exception swallow when sending receipt email", "explanation": "Receipt delivery failures are ignored via except Exception: pass without logging or queuing a retry.", "suggestion": "Log a warning with order context so failed notifications can be retried.", "before": "", "after": ""}, {"code": "SHOP-03", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 34, "flag": "", "occurrence": null, "verdict": "ok", "kind": "", "title": "Intentional None return for empty cart", "explanation": "Return type is explicitly Order | None; returning None early when raw_items is empty avoids charging or persisting an empty order.", "suggestion": "No fix needed; static INCONSISTENT_RETURN flag is expected.", "before": "", "after": ""}, {"code": "SHOP-04", "target": "create_app", "file": "src/shop/api/routes.py", "line": 19, "flag": "", "occurrence": null, "verdict": "info", "kind": "ghost", "title": "Missing idempotency key on POST /checkout", "explanation": "Retrying POST /checkout after a network timeout can charge the customer twice because no idempotency key is checked or persisted.", "suggestion": "Accept an Idempotency-Key header and deduplicate checkout requests before calling OrderService.process_checkout.", "before": "", "after": ""}];
+    const ARCH_DATA = {"system_name": "Sample Shop", "version": "", "description": "", "lang": "en", "zones": [{"id": "presentation", "name": "Layer 1: Presentation \u0026 Entry Points", "subtitle": "UI, views, routes, controllers, CLI", "color": "#3B82F6"}, {"id": "application", "name": "Layer 2: Application \u0026 Services", "subtitle": "Use cases, services, workers, orchestration", "color": "#8B5CF6"}, {"id": "domain", "name": "Layer 3: Domain \u0026 Core Logic", "subtitle": "Business rules, models, pure engines, shared utilities", "color": "#10B981"}, {"id": "persistence", "name": "Layer 4: Data \u0026 Infrastructure", "subtitle": "Databases, repositories, storage, integrations", "color": "#F59E0B"}, {"id": "other", "name": "Modules", "subtitle": "Project modules", "color": "#38BDF8"}], "nodes": [{"id": "mod_src_shop", "zone_id": "other", "title": "Shop", "type": "Module · 2 files", "file": "src/shop/main.py", "files": ["src/shop/main.py", "src/shop/__init__.py"], "loc": "L8", "summary": "2 files, 0 classes, 1 functions. Depends on: Services, DB, API", "methods": ["main() — src/shop/main.py:8 — Start the HTTP server."], "rules": []}, {"id": "mod_src_shop_api", "zone_id": "presentation", "title": "API", "type": "Module · 3 files", "file": "src/shop/api/routes.py", "files": ["src/shop/api/routes.py", "src/shop/api/schemas.py", "src/shop/api/__init__.py"], "loc": "L8", "summary": "3 files, 2 classes, 1 functions. Depends on: Services, Auth Used by: Shop", "methods": ["App — src/shop/api/routes.py:39 — Minimal stand-in for a web framework application.", "OrderRequest — src/shop/api/schemas.py:7 — Body of POST /orders.", "create_app() — src/shop/api/routes.py:8 — Build the web application and register routes."], "rules": []}, {"id": "mod_src_shop_auth", "zone_id": "other", "title": "Auth", "type": "Module · 1 file", "file": "src/shop/auth/tokens.py", "files": ["src/shop/auth/tokens.py"], "loc": "L6", "summary": "1 file, 1 classes, 0 functions. Used by: API", "methods": ["AuthGuard — src/shop/auth/tokens.py:6 — Validates session tokens and extracts the acting customer id."], "rules": []}, {"id": "mod_src_shop_db", "zone_id": "persistence", "title": "DB", "type": "Module · 3 files", "file": "src/shop/db/repository.py", "files": ["src/shop/db/repository.py", "src/shop/db/inventory_repo.py", "src/shop/db/__init__.py"], "loc": "L8", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain Used by: Services, Inventory, Shop Tables: coupons, inventory, order_items, orders", "methods": ["OrderRepository — src/shop/db/repository.py:8 — Stores and loads orders.", "InventoryRepository — src/shop/db/inventory_repo.py:8 — Tracks available SKU stock and validates discount coupons."], "rules": []}, {"id": "mod_src_shop_domain", "zone_id": "domain", "title": "Domain", "type": "Module · 3 files", "file": "src/shop/domain/models.py", "files": ["src/shop/domain/models.py", "src/shop/domain/pricing.py", "src/shop/domain/__init__.py"], "loc": "L7", "summary": "3 files, 2 classes, 1 functions. Used by: Services, DB", "methods": ["OrderItem — src/shop/domain/models.py:7 — One line of an order.", "Order — src/shop/domain/models.py:16 — A customer order.", "calculate_total() — src/shop/domain/pricing.py:8 — Sum the order lines, applying the bulk discount."], "rules": []}, {"id": "mod_src_shop_inventory", "zone_id": "other", "title": "Inventory", "type": "Module · 1 file", "file": "src/shop/inventory/stock.py", "files": ["src/shop/inventory/stock.py"], "loc": "L8", "summary": "1 file, 1 classes, 0 functions. Depends on: DB Used by: Services", "methods": ["StockManager — src/shop/inventory/stock.py:8 — Coordinates SKU stock checks and reservations."], "rules": []}, {"id": "mod_src_shop_notifications", "zone_id": "other", "title": "Notifications", "type": "Module · 1 file", "file": "src/shop/notifications/mailer.py", "files": ["src/shop/notifications/mailer.py"], "loc": "L6", "summary": "1 file, 1 classes, 0 functions. Used by: Services", "methods": ["ReceiptNotifier — src/shop/notifications/mailer.py:6 — Dispatches order confirmation receipts."], "rules": []}, {"id": "mod_src_shop_services", "zone_id": "application", "title": "Services", "type": "Module · 3 files", "file": "src/shop/services/orders.py", "files": ["src/shop/services/orders.py", "src/shop/services/payments.py", "src/shop/services/__init__.py"], "loc": "L13", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain, Notifications, Inventory, DB Used by: API, Shop Tables: inventory", "methods": ["OrderService — src/shop/services/orders.py:13 — Coordinates pricing, stock reservation, payment and persistence for an order.", "PaymentGateway — src/shop/services/payments.py:4 — Talks to the (fake) payment provider."], "rules": []}, {"id": "mod_web_src", "zone_id": "presentation", "title": "Web", "type": "Module · 4 files", "file": "web/src/api.ts", "files": ["web/src/api.ts", "web/src/components/Cart.tsx", "web/src/components/CheckoutPanel.tsx", "web/src/App.tsx"], "loc": "L2", "summary": "4 files, 0 classes, 4 functions.", "methods": ["createOrder() — web/src/api.ts:2 — Thin client for the shop HTTP API.", "Cart() — web/src/components/Cart.tsx:4", "CheckoutPanel() — web/src/components/CheckoutPanel.tsx:4", "App() — web/src/App.tsx:4"], "rules": []}], "edges": [{"from": "mod_src_shop_services", "to": "mod_src_shop_domain", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_auth", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_domain", "weight": 1}, {"from": "mod_src_shop_inventory", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_inventory", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_notifications", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_db", "weight": 1}], "scenarios": [{"id": "scenario_tour", "name": "Dependency tour", "badge": "Dependency tour", "color": "#38BDF8", "description": "Follow the dependencies outward from the entry point, layer by layer.", "steps": [{"step": 1, "active_nodes": ["mod_src_shop"], "active_edges": [], "title": "Entry point", "text": "Shop is where execution starts."}, {"step": 2, "active_nodes": ["mod_src_shop_services", "mod_src_shop_api", "mod_src_shop_db"], "active_edges": ["mod_src_shop-\u003emod_src_shop_services", "mod_src_shop-\u003emod_src_shop_api", "mod_src_shop-\u003emod_src_shop_db"], "title": "Services, API, DB", "text": "Shop relies on Services, API, DB."}, {"step": 3, "active_nodes": ["mod_src_shop_domain", "mod_src_shop_inventory", "mod_src_shop_notifications", "mod_src_shop_auth"], "active_edges": ["mod_src_shop_services-\u003emod_src_shop_domain", "mod_src_shop_services-\u003emod_src_shop_inventory", "mod_src_shop_services-\u003emod_src_shop_notifications", "mod_src_shop_api-\u003emod_src_shop_auth"], "title": "Domain, Inventory, Notifications", "text": "API, Services relies on Domain, Inventory, Notifications, Auth."}]}], "bridges": {"shared_table": [{"from": "mod_src_shop_db", "to": "mod_src_shop_services", "kind": "shared_table", "tables": ["inventory"], "count": 1}], "api_call": [{"from": "mod_web_src", "to": "mod_src_shop_api", "kind": "api_call", "endpoints": ["POST /orders"], "confidence": "exact", "count": 1}]}, "diagnostics": {"spof_nodes": ["mod_src_shop_api", "mod_src_shop_services"], "bridges": [{"from": "mod_src_shop_api", "to": "mod_src_shop_auth"}, {"from": "mod_src_shop_notifications", "to": "mod_src_shop_services"}], "bottleneck_nodes": ["mod_src_shop_services", "mod_src_shop_db", "mod_src_shop_api", "mod_src_shop", "mod_src_shop_domain", "mod_src_shop_inventory"], "mst_edges": [{"from": "mod_src_shop_domain", "to": "mod_src_shop_services", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_auth", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_inventory", "weight": 1}, {"from": "mod_src_shop_notifications", "to": "mod_src_shop_services", "weight": 1}], "untested_hubs": [{"file": "src/shop/db/repository.py", "in_degree": 2, "evidence": "verified"}, {"file": "src/shop/services/orders.py", "in_degree": 2, "evidence": "verified"}, {"file": "web/src/api.ts", "in_degree": 2, "evidence": "verified"}], "untested_hub_nodes": ["mod_src_shop_db", "mod_src_shop_services", "mod_web_src"], "tree_balance": {"module_count": 9, "min_files": 1, "median_files": 3.0, "max_files": 4, "max_to_median_ratio": 1.33, "outliers": []}, "summary": {"spof_count": 2, "bridge_count": 2, "cycle_count": 0, "acyclic_module_ratio": 1.0, "tested_hub_ratio": 0.4, "untested_hub_count": 3, "hub_count": 5}}};
+    const REVIEWS_DATA = [{"code": "SHOP-01", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 52, "flag": "", "occurrence": null, "verdict": "bug", "kind": "", "title": "Payment TimeoutError is swallowed before persisting order", "explanation": "Catching TimeoutError with pass lets repo.save(order) run even when payment failed or timed out, creating an unpaid confirmed order.", "suggestion": "Abort checkout and release reserved stock if payments.charge raises TimeoutError.", "before": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError:\n    pass", "after": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError as exc:\n    raise RuntimeError(\"Payment timed out; order not saved\") from exc", "resolved_target": ""}, {"code": "SHOP-02", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 59, "flag": "", "occurrence": null, "verdict": "risk", "kind": "", "title": "Silent exception swallow when sending receipt email", "explanation": "Receipt delivery failures are ignored via except Exception: pass without logging or queuing a retry.", "suggestion": "Log a warning with order context so failed notifications can be retried.", "before": "", "after": "", "resolved_target": ""}, {"code": "SHOP-03", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 34, "flag": "", "occurrence": null, "verdict": "ok", "kind": "", "title": "Intentional None return for empty cart", "explanation": "Return type is explicitly Order | None; returning None early when raw_items is empty avoids charging or persisting an empty order.", "suggestion": "No fix needed; static INCONSISTENT_RETURN flag is expected.", "before": "", "after": "", "resolved_target": ""}, {"code": "SHOP-04", "target": "create_app", "file": "src/shop/api/routes.py", "line": 19, "flag": "", "occurrence": null, "verdict": "info", "kind": "ghost", "title": "Missing idempotency key on POST /checkout", "explanation": "Retrying POST /checkout after a network timeout can charge the customer twice because no idempotency key is checked or persisted.", "suggestion": "Accept an Idempotency-Key header and deduplicate checkout requests before calling OrderService.process_checkout.", "before": "", "after": "", "resolved_target": ""}];
   </script>
 
   <!-- INTERACTIVE APPLICATION SCRIPT -->
@@ -1132,7 +1323,9 @@
               reset: "Reset view", prev: "Previous", next: "Next step", play: "▶ Play", pause: "⏸ Pause", close: "✕ Close",
               step: "Step", line: "Line", copy_ai: "📋 Copy AI Context", open_mindmap: "🧠 Show in Mind Map", open_flow: "🔀 Inspect in Flow Map", copied: "✓ Copied!", copy_path_hint: "Click to copy file path",
               export_svg: "⬇ SVG", export_svg_t: "Download standalone SVG",
-              lbl_reviews: "AI Review Verdicts", v_bug: "🔴 Bug", v_risk: "🟡 Risk", v_ok: "🟢 Intentional", v_info: "🔵 Note", fix_prefix: "Suggestion: ",
+              lbl_reviews: "AI Review Verdicts", lbl_overview: "Source & Responsibility",
+              tab_all: "All", tab_bug: "Bug", tab_risk: "Risk", tab_ok: "Intentional", tab_info: "Note",
+              v_bug: "🔴 Bug", v_risk: "🟡 Risk", v_ok: "🟢 Intentional", v_info: "🔵 Note", fix_prefix: "Suggestion: ",
               lbl_source: "Source location (ground truth)", lbl_summary: "Responsibility", lbl_methods: "Key functions & signals",
               lbl_rules: "Rules & conventions", lbl_links: "Connected components",
               bridge_table: "Shared Data", bridge_api: "API",
@@ -1147,7 +1340,9 @@
               reset: "Merkeze hizala", prev: "Önceki", next: "Sonraki adım", play: "▶ Oynat", pause: "⏸ Duraklat", close: "✕ Kapat",
               step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_mindmap: "🧠 Zihin Haritasında Göster", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
               export_svg: "⬇ SVG", export_svg_t: "SVG olarak indir",
-              lbl_reviews: "AI İnceleme Kararları", v_bug: "🔴 Hata", v_risk: "🟡 Risk", v_ok: "🟢 Bilinçli Tasarım", v_info: "🔵 Not", fix_prefix: "Öneri: ",
+              lbl_reviews: "AI İnceleme Kararları", lbl_overview: "Kaynak & Sorumluluk",
+              tab_all: "Tümü", tab_bug: "Hata", tab_risk: "Risk", tab_ok: "Bilinçli", tab_info: "Not",
+              v_bug: "🔴 Hata", v_risk: "🟡 Risk", v_ok: "🟢 Bilinçli Tasarım", v_info: "🔵 Not", fix_prefix: "Öneri: ",
               lbl_source: "Kaynak kod konumu (gerçek kaynak)", lbl_summary: "Mimari sorumluluk", lbl_methods: "Kritik fonksiyon ve sinyaller",
               lbl_rules: "İş kuralları ve standartlar", lbl_links: "Bağlantılı bileşenler",
               bridge_table: "Paylaşılan Veri", bridge_api: "API",
@@ -1336,24 +1531,149 @@
         return `M ${x1} ${fromPos.y} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${toPos.y + toPos.height}`;
       }
 
+      function setDrawerAccordionOpen(sectionEl) {
+        const items = Array.from(document.querySelectorAll("#drawerAccordion .acc-item"));
+        items.forEach(item => {
+          const open = item === sectionEl;
+          item.classList.toggle("open", open);
+          const hdr = item.querySelector(".acc-header");
+          if (hdr) hdr.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+      }
+
+      function openDrawerAccordion(sectionEl) {
+        const items = Array.from(document.querySelectorAll("#drawerAccordion .acc-item"));
+        const target = (sectionEl && sectionEl.style.display !== "none")
+          ? sectionEl
+          : items.find(el => el.style.display !== "none");
+        setDrawerAccordionOpen(target || null);
+      }
+
+      document.querySelectorAll("#drawerAccordion .acc-header").forEach(hdr => {
+        hdr.addEventListener("click", () => {
+          const item = hdr.closest(".acc-item");
+          if (!item) return;
+          if (item.classList.contains("open")) {
+            setDrawerAccordionOpen(null);
+          } else {
+            setDrawerAccordionOpen(item);
+          }
+        });
+      });
+
+      function renderDrawerReviews(hits) {
+        const revSec = document.getElementById("drawerReviewsSection");
+        const revList = document.getElementById("drawerReviewsList");
+        const revTabs = document.getElementById("drawerReviewsTabs");
+        const revSummary = document.getElementById("drawerReviewsSummary");
+        revList.textContent = "";
+        revTabs.textContent = "";
+        revSummary.textContent = "";
+        if (!hits || !hits.length) {
+          revSec.style.display = "none";
+          return;
+        }
+        revSec.style.display = "";
+        const normVerdict = v => (v === "bug" || v === "risk" || v === "ok") ? v : "info";
+        const counts = { bug: 0, risk: 0, ok: 0, info: 0 };
+        hits.forEach(r => { counts[normVerdict(r.verdict)] += 1; });
+
+        const sevIcons = { bug: "🔴", risk: "🟡", ok: "🟢", info: "🔵" };
+        ["bug", "risk", "ok", "info"].forEach(k => {
+          if (!counts[k]) return;
+          const chip = document.createElement("span");
+          chip.className = `acc-sev-chip v-${k}`;
+          chip.textContent = `${sevIcons[k]} ${counts[k]}`;
+          revSummary.appendChild(chip);
+        });
+
+        let activeFilter = "all";
+        function renderCards() {
+          revList.textContent = "";
+          const filtered = activeFilter === "all" ? hits : hits.filter(r => normVerdict(r.verdict) === activeFilter);
+          filtered.forEach(r => {
+            const v = normVerdict(r.verdict);
+            const card = document.createElement("div");
+            card.className = `arch-review-card v-${v}`;
+            const b = document.createElement("div");
+            b.className = "arch-review-badge";
+            b.textContent = L[`v_${v}`] || L.v_info;
+            card.appendChild(b);
+            if (r.title) {
+              const t = document.createElement("div");
+              t.style.fontWeight = "700";
+              t.textContent = r.line ? `${r.title} (L${r.line})` : r.title;
+              card.appendChild(t);
+            }
+            if (r.explanation) {
+              const p = document.createElement("div");
+              p.style.color = "var(--text-muted)";
+              p.textContent = r.explanation;
+              card.appendChild(p);
+            }
+            if (r.suggestion) {
+              const s = document.createElement("div");
+              s.style.color = "var(--accent-blue)";
+              s.style.marginTop = "4px";
+              s.textContent = L.fix_prefix + r.suggestion;
+              card.appendChild(s);
+            }
+            revList.appendChild(card);
+          });
+        }
+
+        const tabDefs = [{ key: "all", label: `${L.tab_all} (${hits.length})`, cls: "" }];
+        ["bug", "risk", "ok", "info"].forEach(k => {
+          if (counts[k]) {
+            tabDefs.push({ key: k, label: `${sevIcons[k]} ${L["tab_" + k]} (${counts[k]})`, cls: `v-${k}` });
+          }
+        });
+        tabDefs.forEach(td => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `review-tab ${td.cls}${td.key === "all" ? " active" : ""}`;
+          btn.textContent = td.label;
+          btn.addEventListener("click", () => {
+            activeFilter = td.key;
+            revTabs.querySelectorAll(".review-tab").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            renderCards();
+          });
+          revTabs.appendChild(btn);
+        });
+        renderCards();
+      }
+
       function showBridgeDrawer(title, subtitle, items, summaryText = "") {
         document.getElementById("drawerType").textContent = subtitle;
         document.getElementById("drawerTitle").textContent = title;
         document.getElementById("drawerFilePath").textContent = subtitle;
         document.getElementById("drawerLoc").textContent = "";
         document.getElementById("drawerSummary").textContent = summaryText || subtitle;
-        document.getElementById("drawerReviewsSection").style.display = "none";
+        document.getElementById("drawerFileWrap").style.display = subtitle ? "" : "none";
+        document.getElementById("drawerSummaryWrap").style.display = "";
+        document.getElementById("drawerOverviewSection").style.display = "";
+        renderDrawerReviews([]);
         document.getElementById("btnArchOpenMindmap").style.display = "none";
         document.getElementById("btnArchOpenFlow").style.display = "none";
         const methodsEl = document.getElementById("drawerMethods");
         methodsEl.innerHTML = "";
-        (items || []).forEach(it => {
+        const list = items || [];
+        list.forEach(it => {
           const li = document.createElement("li");
+          li.className = "code-method-item";
           li.textContent = String(it);
           methodsEl.appendChild(li);
         });
+        document.getElementById("drawerMethodsCount").textContent = String(list.length);
+        document.getElementById("drawerMethodsSection").style.display = list.length ? "" : "none";
         document.getElementById("drawerRules").innerHTML = "";
+        document.getElementById("drawerRulesCount").textContent = "0";
+        document.getElementById("drawerRulesSection").style.display = "none";
         document.getElementById("drawerConnectedPills").innerHTML = "";
+        document.getElementById("drawerLinksCount").textContent = "0";
+        document.getElementById("drawerLinksSection").style.display = "none";
+        openDrawerAccordion(list.length ? document.getElementById("drawerMethodsSection") : document.getElementById("drawerOverviewSection"));
         drawer.classList.add("open");
       }
 
@@ -1844,86 +2164,70 @@
         // Populate Drawer
         const inStudio = window.parent !== window;
         const btnArchOpenMindmap = document.getElementById("btnArchOpenMindmap");
-        if (btnArchOpenMindmap) btnArchOpenMindmap.style.display = inStudio ? "block" : "none";
+        if (btnArchOpenMindmap) btnArchOpenMindmap.style.display = inStudio ? "" : "none";
         const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
         if (btnArchOpenFlow) {
-          btnArchOpenFlow.style.display = (inStudio && node.file) ? "block" : "none";
+          btnArchOpenFlow.style.display = (inStudio && node.file) ? "" : "none";
         }
-        const revSec = document.getElementById("drawerReviewsSection");
-        const revList = document.getElementById("drawerReviewsList");
-        revList.textContent = "";
+        let reviewHits = [];
         if (Array.isArray(REVIEWS_DATA) && REVIEWS_DATA.length) {
           const hay = `${node.title || ""} ${node.file || ""} ${(node.methods || []).join(" ")}`.toLowerCase();
-          const hits = REVIEWS_DATA.filter(r => {
-            const t = (r.target || "").toLowerCase(), f = (r.file || "").toLowerCase();
-            return (t && hay.includes(t)) || (f && hay.includes(f));
+          const nodeFiles = Array.isArray(node.files) ? node.files.map(x => String(x).replace(/\\/g, "/").toLowerCase()) : [];
+          reviewHits = REVIEWS_DATA.filter(r => {
+            const t = String(r.resolved_target || r.target || "").toLowerCase();
+            const f = String(r.file || "").replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+            const fileHit = f && (hay.includes(f) || nodeFiles.some(nf => nf === f || nf.endsWith("/" + f) || f.endsWith("/" + nf)));
+            return (t && hay.includes(t)) || fileHit;
           });
-          revSec.style.display = hits.length ? "flex" : "none";
-          hits.forEach(r => {
-            const card = document.createElement("div");
-            card.className = `arch-review-card v-${r.verdict || "info"}`;
-            const b = document.createElement("div");
-            b.className = "arch-review-badge";
-            b.textContent = L[`v_${r.verdict || "info"}`] || L.v_info;
-            card.appendChild(b);
-            if (r.title) {
-              const t = document.createElement("div");
-              t.style.fontWeight = "700";
-              t.textContent = r.line ? `${r.title} (L${r.line})` : r.title;
-              card.appendChild(t);
-            }
-            if (r.explanation) {
-              const p = document.createElement("div");
-              p.style.color = "var(--text-muted)";
-              p.textContent = r.explanation;
-              card.appendChild(p);
-            }
-            if (r.suggestion) {
-              const s = document.createElement("div");
-              s.style.color = "var(--accent-blue)";
-              s.style.marginTop = "4px";
-              s.textContent = L.fix_prefix + r.suggestion;
-              card.appendChild(s);
-            }
-            revList.appendChild(card);
-          });
-        } else {
-          revSec.style.display = "none";
         }
+        renderDrawerReviews(reviewHits);
         document.getElementById("drawerTitle").textContent = node.title;
         document.getElementById("drawerType").textContent = node.type;
         document.getElementById("drawerFilePath").textContent = node.file || "";
         document.getElementById("drawerLoc").textContent = node.loc || "";
         document.getElementById("drawerSummary").textContent = node.summary || "";
+        const hasFile = Boolean(node.file);
+        const hasSummary = Boolean(node.summary);
+        document.getElementById("drawerFileWrap").style.display = hasFile ? "" : "none";
+        document.getElementById("drawerSummaryWrap").style.display = hasSummary ? "" : "none";
+        document.getElementById("drawerOverviewSection").style.display = (hasFile || hasSummary) ? "" : "none";
 
         // Populate Methods
         const methodsList = document.getElementById("drawerMethods");
         methodsList.innerHTML = "";
-        (node.methods || []).forEach(m => {
+        const methods = node.methods || [];
+        methods.forEach(m => {
           const li = document.createElement("li");
           li.className = "code-method-item";
           li.textContent = m;
           methodsList.appendChild(li);
         });
+        document.getElementById("drawerMethodsCount").textContent = String(methods.length);
+        document.getElementById("drawerMethodsSection").style.display = methods.length ? "" : "none";
 
         // Populate Rules
         const rulesList = document.getElementById("drawerRules");
         rulesList.innerHTML = "";
-        (node.rules || []).forEach(r => {
+        const rules = node.rules || [];
+        rules.forEach(r => {
           const li = document.createElement("li");
           li.className = "rule-bullet-item";
           li.textContent = r;
           rulesList.appendChild(li);
         });
+        document.getElementById("drawerRulesCount").textContent = String(rules.length);
+        document.getElementById("drawerRulesSection").style.display = rules.length ? "" : "none";
 
         // Populate Connected Pills
         const pillsContainer = document.getElementById("drawerConnectedPills");
         pillsContainer.innerHTML = "";
         const connectedEdges = ARCH_DATA.edges.filter(e => e.from === nodeId || e.to === nodeId);
+        let linkCount = 0;
         connectedEdges.forEach(e => {
           const targetId = e.from === nodeId ? e.to : e.from;
           const targetNode = ARCH_DATA.nodes.find(n => n.id === targetId);
           if (targetNode) {
+            linkCount += 1;
             const pill = document.createElement("span");
             pill.className = "connected-pill";
             pill.textContent = (e.from === nodeId ? "➔ " : "⬅ ") + targetNode.title;
@@ -1934,7 +2238,10 @@
             pillsContainer.appendChild(pill);
           }
         });
+        document.getElementById("drawerLinksCount").textContent = String(linkCount);
+        document.getElementById("drawerLinksSection").style.display = linkCount ? "" : "none";
 
+        openDrawerAccordion(document.getElementById("drawerOverviewSection"));
         drawer.classList.add("open");
       }
 

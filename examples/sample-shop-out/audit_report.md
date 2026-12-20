@@ -14,7 +14,7 @@
 
 ### 1. SHOP-01 — Payment TimeoutError is swallowed before persisting order
 * **Severity:** 🔴 Critical
-* **Location:** `src/shop/services/orders.py:53` (`OrderService.process_checkout`)
+* **Location:** `src/shop/services/orders.py:52` (`OrderService.process_checkout`)
 * **Explanation:** Catching TimeoutError with pass lets repo.save(order) run even when payment failed or timed out, creating an unpaid confirmed order.
 * **Concrete Solution:** Abort checkout and release reserved stock if payments.charge raises TimeoutError.
   ```python

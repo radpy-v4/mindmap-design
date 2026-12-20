@@ -39,7 +39,9 @@ def _file_symbols(info: dict[str, Any], limit: int) -> list[dict[str, Any]]:
                          key=lambda s: (s["name"].startswith("_"), s["line"]))
         picked.append({**cls, "members": methods[:8]})
     for fn in funcs[: max(0, limit - len(picked))]:
-        picked.append({**fn, "members": []})
+        members = sorted((s for s in syms if s["kind"] == "method" and s["parent"] == fn["name"] and not s["name"].startswith("__")),
+                         key=lambda s: (s["name"].startswith("_"), s["line"]))
+        picked.append({**fn, "members": members[:8]})
     return picked
 
 

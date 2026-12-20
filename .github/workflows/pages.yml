@@ -5,6 +5,7 @@ on:
     branches: ["master"]
     paths:
       - "examples/sample-shop-out/**"
+      - "examples/open-webui-demo/**"
       - "mindmap_design/**"
       - "tests/synthetic_fixture.py"
       - ".github/workflows/pages.yml"
@@ -32,10 +33,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Build GitHub Pages site (sample-shop + 1,000+ file synthetic demo)
+      - name: Build GitHub Pages site (sample-shop + open-webui + 1,000+ file synthetic demo)
         run: |
-          mkdir -p _site
+          mkdir -p _site _site/open-webui
           cp -r examples/sample-shop-out/. _site/
+          cp -r examples/open-webui-demo/. _site/open-webui/
           python -c "from pathlib import Path; from tests.synthetic_fixture import generate_synthetic_project, write_synthetic_reviews; generate_synthetic_project(Path('/tmp/synthetic-demo')); write_synthetic_reviews(Path('/tmp/synthetic-reviews.json'))"
           python mindmap.py build /tmp/synthetic-demo -o _site/synthetic --name "Enterprise Demo (1,000+ Files)" --docs --reviews /tmp/synthetic-reviews.json --report _site/synthetic/audit_report.md
       - name: Setup Pages

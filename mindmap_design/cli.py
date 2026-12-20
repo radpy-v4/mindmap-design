@@ -7,6 +7,7 @@ import json
 import sys
 from importlib import resources
 from pathlib import Path
+from typing import Any
 
 from . import __version__
 from .autospec import build_arch_spec
@@ -40,8 +41,10 @@ from .render import (
     build_archmap,
     build_mindmap,
     build_unified,
+    format_review_validation,
     load_reviews,
     render_flow_html,
+    validate_reviews,
 )
 from .scanner import CodeGraph
 
@@ -80,6 +83,21 @@ def _project(args: argparse.Namespace):
     if getattr(args, "include_tests", False):
         cfg.include_tests = True
     return root, cfg
+
+
+def _run_review_validation(
+    reviews: list[dict[str, Any]],
+    graph_files: dict[str, Any] | None,
+    project_root: Path | None,
+    *,
+    strict: bool,
+) -> bool:
+    if not reviews:
+        return True
+    vres = validate_reviews(reviews, graph_files, project_root, strict=strict, require_before=strict)
+    for msg in format_review_validation(vres, strict=strict):
+        print(msg, file=sys.stderr)
+    return not (strict and not vres["ok"])
 
 
 def cmd_build(args: argparse.Namespace) -> int:
@@ -128,6 +146,8 @@ def cmd_build(args: argparse.Namespace) -> int:
         outline_path.write_text(build_outline(graph, render_modules, cfg), encoding="utf-8")
         mindmap_source = build_mindmap_tree(graph, render_modules, cfg)
     reviews = load_reviews(getattr(args, "reviews", None))
+    if not _run_review_validation(reviews, graph.files, root, strict=getattr(args, "strict_reviews", False)):
+        return 1
     mindmap = build_mindmap(mindmap_source, render_out_dir / "mindmap.html", title=render_title, lang=cfg.lang, reviews=reviews)
     print(f"Mind map            -> {mindmap}")
 
@@ -278,8 +298,39 @@ def cmd_flow(args: argparse.Namespace) -> int:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
     reviews = load_reviews(getattr(args, "reviews", None))
-    html, _ = render_flow_html(data, title=args.title, reviews=reviews)
     src = Path(args.file)
+    strict_rev = getattr(args, "strict_reviews", False)
+    if reviews:
+        src_resolved = src.resolve()
+        src_posix = src_resolved.as_posix()
+        flow_syms = [
+            {
+                "id": f"{src_posix}::{fn['name']}",
+                "name": fn["name"].split(".")[-1],
+                "parent": fn["name"].rsplit(".", 1)[0] if "." in fn["name"] else "",
+                "kind": "method" if "." in fn["name"] else "function",
+                "line": fn["line"],
+                "end_line": fn.get("end_line", fn["line"]),
+            }
+            for fn in data.get("functions", [])
+        ]
+        flow_graph_files = {
+            src_posix: {
+                "lang": "python",
+                "lines": len(data.get("source_lines") or []),
+                "symbols": flow_syms,
+                "routes": [],
+            }
+        }
+        rel_reviews = [
+            {**r, "file": src.name} if (r.get("file") or "").replace("\\", "/").endswith("/" + src.name) or (r.get("file") or "") == src.name else r
+            for r in reviews
+            if not r.get("file") or (r.get("file") or "").replace("\\", "/").endswith("/" + src.name) or (r.get("file") or "") == src.name
+        ]
+        flow_graph_files[src.name] = flow_graph_files[src_posix]
+        if not _run_review_validation(rel_reviews, flow_graph_files, src_resolved.parent, strict=strict_rev):
+            return 1
+    html, _ = render_flow_html(data, title=args.title, reviews=reviews)
     out = Path(args.output) if args.output else src.with_name(f"{src.stem}_flow.html")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
@@ -293,6 +344,18 @@ def cmd_flow(args: argparse.Namespace) -> int:
 
 def cmd_report(args: argparse.Namespace) -> int:
     reviews = load_reviews(args.reviews)
+    strict_rev = getattr(args, "strict_reviews", False)
+    if getattr(args, "project", None) or getattr(args, "graph", None) or strict_rev:
+        proj_dir = Path(args.project).resolve() if getattr(args, "project", None) else (
+            None if getattr(args, "graph", None) else Path(".").resolve()
+        )
+        data = load_graph_data(
+            Path(args.graph).resolve() if getattr(args, "graph", None) else None,
+            proj_dir,
+            Path(args.config).resolve() if getattr(args, "config", None) else None,
+        )
+        if not _run_review_validation(reviews, data.get("files"), proj_dir, strict=strict_rev):
+            return 1
     out = write_review_report(reviews, args.output, title=args.title, lang=args.lang)
     print(f"Audit report -> {out.resolve()}")
     return 0
@@ -425,6 +488,8 @@ def make_parser() -> argparse.ArgumentParser:
     b.add_argument("--refresh-readmes", action="store_true", help="overwrite existing module README.md files when using --docs")
     b.add_argument("--cache", action="store_true", help="also write the raw code graph as JSON")
     b.add_argument("--reviews", help="optional JSON file or directory of JSON files of AI review verdicts to embed in HTML")
+    b.add_argument("--strict-reviews", action="store_true",
+                   help="fail (exit 1) if reviews fail file/line/target/before grounding checks")
     b.add_argument("--report", help="also write a Markdown audit report from --reviews")
     b.add_argument("--scope", help="slice HTML, docs, and static findings to a module slug or file glob while keeping the full root code_graph.json")
     b.add_argument("--hotspots", type=_positive_int, metavar="N",
@@ -483,14 +548,21 @@ def make_parser() -> argparse.ArgumentParser:
     f.add_argument("-t", "--title")
     f.add_argument("--lang", default="en")
     f.add_argument("--reviews", help="optional JSON file of AI review verdicts")
+    f.add_argument("--strict-reviews", action="store_true",
+                   help="fail (exit 1) if reviews fail file/line/target/before grounding checks")
     f.add_argument("--report", help="also write a Markdown audit report from --reviews")
     f.set_defaults(func=cmd_flow)
 
     rp = sub.add_parser("report", help="reviews.json -> structured Markdown audit report")
-    rp.add_argument("reviews", help="JSON file of AI review verdicts")
+    rp.add_argument("reviews", help="JSON file or directory of AI review verdicts")
     rp.add_argument("-o", "--output", required=True, help="output Markdown report path")
     rp.add_argument("-t", "--title", help="report title")
     rp.add_argument("--lang", default="en")
+    rp.add_argument("-p", "--project", default=None, help="project directory for file/line/target validation")
+    rp.add_argument("-g", "--graph", default=None, help="path to code_graph.json for symbol validation")
+    rp.add_argument("-c", "--config", default=None, help="path to mindmap.config.json")
+    rp.add_argument("--strict-reviews", action="store_true",
+                    help="fail (exit 1) if reviews fail file/line/target/before grounding checks")
     rp.set_defaults(func=cmd_report)
 
     da = sub.add_parser("diff-arch", help="compare architectural health metrics and SCC cycles between two snapshots")

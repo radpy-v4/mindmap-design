@@ -51,21 +51,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_build",
         "description": (
-            "Statically scan 'project' and write the offline 3-tab HTML studio (mindmap, "
-            "architecture, flow), module-first Markdown docs, static_findings.md, "
-            "static_findings.json, and code_graph.json into 'output'. Configure with 'lang' "
-            "('en'/'tr'), 'hotspots' (Flow Map function cap, default 20), 'scope' (write sliced "
-            "views under <output>/scopes/<slug>/ while keeping full code_graph.json), "
-            "'include_tests' (show test files in maps/findings), 'reviews' (embed review "
-            "verdicts), optional 'report' (write a Markdown audit report from 'reviews'), and "
-            "'refresh_readmes'=true (opt-in overwrite of hand-edited module README.md files). "
-            "Use when generating HTML/docs artifacts, auditing bottlenecks with embedded reviews, "
-            "or persisting code_graph.json / static_findings.json for repeated queries; for "
-            "quick single-symbol lookups use mindmap_query and for single-file Python CFG JSON "
-            "use mindmap_flow. Reads files as text only (never executes code or follows "
-            "symlinks), writes/overwrites files inside 'output' (idempotent, cached), enforces "
-            "workspace-root confinement, and returns a plain-text build summary (truncated at "
-            "16,000 chars) plus structuredContent."
+            "Scan 'project' as text only (never executes code) and write offline 3-tab HTML "
+            "(mindmap, architecture, flow), module docs, static_findings.{md,json}, and code_graph.json."
         ),
         "inputSchema": {
             "type": "object",
@@ -74,69 +61,46 @@ TOOLS: list[dict[str, Any]] = [
                 "output": {
                     "type": "string",
                     "default": "mindmap-out",
-                    "description": (
-                        "Output directory for generated HTML, Markdown docs, and code_graph.json. "
-                        "Relative paths resolve inside 'project'."
-                    ),
+                    "description": "Output directory (relative paths resolve inside 'project').",
                 },
                 "lang": {
                     "type": "string",
                     "enum": ["en", "tr"],
                     "default": "en",
-                    "description": (
-                        "Language for generated UI, docs, and static findings ('en' or 'tr'). "
-                        "Defaults to project config or 'en'."
-                    ),
+                    "description": "Output language ('en' or 'tr').",
                 },
                 "hotspots": {
                     "type": "integer",
                     "minimum": 1,
                     "default": 20,
-                    "description": (
-                        "Maximum number of highest-complexity functions included in the Flow Map tab "
-                        "(>= 1). Defaults to project config or 20."
-                    ),
+                    "description": "Max functions in the Flow Map tab (>= 1).",
                 },
                 "reviews": {
                     "type": "string",
-                    "description": (
-                        "Optional path to a reviews.json file or directory of module *.json review "
-                        "files to embed into HTML and static_findings.md. Relative paths resolve inside 'project'."
-                    ),
+                    "description": "Path to reviews.json or directory of module *.json files.",
                 },
                 "scope": {
                     "type": "string",
-                    "description": (
-                        "Optional module slug (e.g. 'services') or file glob (e.g. 'src/shop/services/*') "
-                        "to write sliced HTML, docs, and static_findings into <output>/scopes/<slug>/ "
-                        "while keeping the full project code_graph.json at <output>/code_graph.json."
-                    ),
+                    "description": "Module slug or file glob to write sliced outputs under <output>/scopes/<slug>/.",
                 },
                 "report": {
                     "type": "string",
-                    "description": (
-                        "Optional output path to write a structured Markdown audit report (--report) "
-                        "from 'reviews'. Relative paths resolve inside 'project' (workspace-root "
-                        "confined). Requires 'reviews' to be provided."
-                    ),
+                    "description": "Output path for Markdown audit report (requires 'reviews').",
                 },
                 "refresh_readmes": {
                     "type": "boolean",
                     "default": False,
-                    "description": (
-                        "Overwrite existing hand-edited module README.md files under docs/modules/. "
-                        "When false (default), existing module README.md files are preserved while "
-                        "files.md, graph.md, and schema.md are regenerated."
-                    ),
+                    "description": "Overwrite existing module README.md files.",
                 },
                 "include_tests": {
                     "type": "boolean",
                     "default": False,
-                    "description": (
-                        "Include test files (role='test') in generated maps and static_findings.md. "
-                        "When false (default), test files remain indexed in code_graph.json but are "
-                        "hidden from maps and static findings."
-                    ),
+                    "description": "Include test files in maps and static_findings.md.",
+                },
+                "strict_reviews": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Fail build on missing files, drifted lines, unknown targets, or missing 'before' snippets.",
                 },
             },
         },
@@ -163,22 +127,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_query",
         "description": (
-            "Run a standalone read-only query over a project's static code graph without "
-            "requiring a prior mindmap_build. Select the operation with 'kind' and supply "
-            "'target' (required except for 'overview'): 'callers' (blast radius), 'callees' "
-            "(downstream calls), 'trace' (upstream impact chain), 'deps' (file imports/importers), "
-            "'file' (symbols, imports, tables), 'search' (supports sym:, doc:, route:, table:, "
-            "path:, or path:line), 'overview' (compact repo summary), 'tests_for' (related test "
-            "files with confidence), and 'subclasses' (direct/indirect Python subclasses). "
-            "Optional 'depth' (1..5) controls traversal for 'callees' (default 1) and 'trace' "
-            "(default 3); 'limit' (1..200, default 40) caps results; 'project' sets the root. "
-            "Automatically reuses <project>/mindmap-out/code_graph.json when fresh (all tracked "
-            "source files' mtime and size match disk) or rescans in memory, enforces "
-            "workspace-root confinement, returns a non-failing empty result when nothing matches, "
-            "and returns both text (truncated at 16,000 chars) and structuredContent. For "
-            "single-call review bundling use mindmap_review_context; for git changes use "
-            "mindmap_diff; for structural health use mindmap_audit; for Python CFGs use "
-            "mindmap_flow; to generate HTML/docs use mindmap_build."
+            "Read-only code-graph query (callers, callees, trace, deps, file, search, overview, "
+            "tests_for, subclasses). Reuses fresh code_graph.json or scans in memory."
         ),
         "inputSchema": {
             "type": "object",
@@ -186,34 +136,25 @@ TOOLS: list[dict[str, Any]] = [
                 "kind": {
                     "type": "string",
                     "enum": list(QUERY_KINDS),
-                    "description": (
-                        "Graph query operation to run (see enum values; 'target' is required "
-                        "for all kinds except 'overview')."
-                    ),
+                    "description": "Query kind ('target' required except for 'overview').",
                 },
                 "target": {
                     "type": "string",
-                    "description": (
-                        "Symbol name, file path, or search query (e.g. 'route:/orders', "
-                        "'src/app.py:42', 'OrderService'). Optional when kind='overview'."
-                    ),
+                    "description": "Symbol, file path, or query (e.g. 'route:/orders', 'src/app.py:42').",
                 },
                 "project": _PROJECT,
                 "depth": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": (
-                        "Optional traversal depth (1..5) for kind='trace' (default 3) "
-                        "and kind='callees' (default 1)."
-                    ),
+                    "description": "Traversal depth (1..5) for 'trace' (default 3) and 'callees' (default 1).",
                 },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 200,
                     "default": 40,
-                    "description": "Maximum result entries to return (clamped to 1..200).",
+                    "description": "Max entries to return (1..200).",
                 },
             },
             "required": ["kind"],
@@ -239,33 +180,18 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_flow",
         "description": (
-            "Perform AST-based control-flow graph (CFG) and static bug-risk analysis on a "
-            "single Python (.py) 'file', optionally narrowed to one 'function' (e.g. "
-            "'process_order' or 'OrderService.cancel'; omit to analyze all functions). Detects "
-            "unreachable code, swallowed exceptions, inconsistent returns, possible infinite "
-            "loops, deep nesting (>= 4), and high cyclomatic complexity (>= 10). For cross-file "
-            "callers, imports, or non-Python files use mindmap_query or mindmap_build. Read-only "
-            "and side-effect free (parses AST without executing code), enforces workspace-root "
-            "confinement, and returns bounded JSON without raw source_lines (summarizing "
-            "lower-priority CFGs to stay within 16,000 chars) or an error on missing/invalid "
-            "files."
+            "Read-only Python AST control-flow graph and static bug-risk analysis for a single .py file."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "file": {
                     "type": "string",
-                    "description": (
-                        "Path to a Python (.py) source file (relative to workspace root or "
-                        "absolute path inside it)."
-                    ),
+                    "description": "Path to a Python (.py) file.",
                 },
                 "function": {
                     "type": "string",
-                    "description": (
-                        "Optional filter for a single function or method (e.g. 'process_order' "
-                        "or 'OrderService.cancel'). Omit to analyze all functions in the file."
-                    ),
+                    "description": "Optional function or Class.method filter.",
                 },
             },
             "required": ["file"],
@@ -292,16 +218,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_findings",
         "description": (
-            "Filter precomputed static bug-risk and maintainability candidates from "
-            "static_findings.json without re-parsing Python AST. Requires a prior mindmap_build "
-            "in 'output' under 'project' (returns a clear error if static_findings.json is "
-            "missing). Narrow results with optional 'scope' (module slug, prefix, or file glob), "
-            "'flag' (static risk code), 'min_cc' (minimum cyclomatic complexity), or "
-            "'unreviewed_only'=true paired with 'reviews' to omit already-reviewed items; "
-            "'limit' (1..200, default 50) caps rows and 'lang' ('en'/'tr') sets output language. "
-            "Checks per-file freshness and warns when source files changed since the last build, "
-            "enforces workspace-root confinement, and returns compact plain text sorted by "
-            "severity and cyclomatic complexity (truncated at 16,000 chars) plus structuredContent."
+            "Filter precomputed static bug-risk candidates from static_findings.json with freshness checks."
         ),
         "inputSchema": {
             "type": "object",
@@ -310,17 +227,11 @@ TOOLS: list[dict[str, Any]] = [
                 "output": {
                     "type": "string",
                     "default": "mindmap-out",
-                    "description": (
-                        "Build output directory containing static_findings.json. "
-                        "Relative paths resolve inside 'project'."
-                    ),
+                    "description": "Build output directory containing static_findings.json.",
                 },
                 "scope": {
                     "type": "string",
-                    "description": (
-                        "Optional filter by module slug (e.g. 'services'), directory prefix, "
-                        "or file glob (e.g. 'src/shop/*')."
-                    ),
+                    "description": "Filter by module slug, directory prefix, or file glob.",
                 },
                 "flag": {
                     "type": "string",
@@ -332,39 +243,33 @@ TOOLS: list[dict[str, Any]] = [
                         "DEEP_NESTING",
                         "HIGH_COMPLEXITY",
                     ],
-                    "description": "Optional static flag code filter.",
+                    "description": "Static flag code filter.",
                 },
                 "min_cc": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "Optional minimum cyclomatic complexity threshold (>= 1).",
+                    "description": "Minimum cyclomatic complexity (>= 1).",
                 },
                 "unreviewed_only": {
                     "type": "boolean",
                     "default": False,
-                    "description": (
-                        "When true, omit findings whose function/line already matches an entry "
-                        "in 'reviews'."
-                    ),
+                    "description": "Omit findings already matched in 'reviews'.",
                 },
                 "reviews": {
                     "type": "string",
-                    "description": (
-                        "Optional path to reviews.json or a directory of module *.json review files for matching "
-                        "reviewed functions. Relative paths resolve inside 'project'."
-                    ),
+                    "description": "Path to reviews.json or directory of module *.json files.",
                 },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 200,
                     "default": 50,
-                    "description": "Maximum number of findings to return (clamped to 1..200).",
+                    "description": "Max findings to return (1..200).",
                 },
                 "lang": {
                     "type": "string",
                     "enum": ["en", "tr"],
-                    "description": "Output language ('en' or 'tr'). Defaults to static_findings.json language.",
+                    "description": "Output language ('en' or 'tr').",
                 },
             },
         },
@@ -397,17 +302,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_review_context",
         "description": (
-            "Bundle source code slice, callers, related tests (tests_for), and static CFG "
-            "findings for 1 to 10 'symbols' in 'project' in a single read-only call. Prefer "
-            "this over chaining mindmap_query + mindmap_flow during code review. Control the "
-            "bundle with 'context_lines' (0..50 surrounding source lines, default 5), 'limit' "
-            "(1..50 max callers and test files per symbol, default 15), 'output' (build dir "
-            "checked for cached code_graph.json / static_findings.json), and 'lang' ('en'/'tr'). "
-            "Uses static_findings.json when present (never re-parses the full repo) or "
-            "single-file AST flow analysis, enforces workspace-root confinement and symlink "
-            "safety, and returns both text (truncated at 16,000 chars) and structuredContent. "
-            "Use mindmap_diff to find git-changed symbols, mindmap_findings to triage "
-            "project-wide static flags first, or mindmap_build to write HTML/docs."
+            "Bundle source slice, callers, downstream callees/[HUB] contracts, tests_for, and "
+            "static CFG flags for 1..10 symbols in one read-only call."
         ),
         "inputSchema": {
             "type": "object",
@@ -417,30 +313,34 @@ TOOLS: list[dict[str, Any]] = [
                     "items": {"type": "string"},
                     "minItems": 1,
                     "maxItems": 10,
-                    "description": "List of 1 to 10 symbol names or IDs (e.g. 'OrderService.process_checkout').",
+                    "description": "1..10 symbol names or IDs (e.g. 'OrderService.process_checkout').",
                 },
                 "project": _PROJECT,
                 "output": {
                     "type": "string",
                     "default": "mindmap-out",
-                    "description": (
-                        "Build output directory containing code_graph.json / static_findings.json. "
-                        "Relative paths resolve inside 'project'."
-                    ),
+                    "description": "Build output directory for cached graph/findings.",
                 },
                 "context_lines": {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 50,
                     "default": 5,
-                    "description": "Extra context lines before and after each symbol body (0..50).",
+                    "description": "Extra context lines around each symbol (0..50).",
                 },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 50,
                     "default": 15,
-                    "description": "Maximum callers and test files per symbol (1..50).",
+                    "description": "Max callers/callees/tests per symbol (1..50).",
+                },
+                "max_source_lines": {
+                    "type": "integer",
+                    "minimum": 40,
+                    "maximum": 500,
+                    "default": 200,
+                    "description": "Max source lines per symbol (40..500; auto-split when omitted for multi-symbol calls).",
                 },
                 "lang": {
                     "type": "string",
@@ -471,19 +371,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_diff",
         "description": (
-            "Map read-only 'git diff' changed line ranges in 'project' against code_graph.json "
-            "symbols to report risk-ranked changed symbols, affected callers with confidence, "
-            "affected modules, and related test files (tests_for). Compare against 'base' "
-            "(git ref or range, default 'HEAD'), cap returned symbols and tests with 'limit' "
-            "(1..200, default 40), and set output language with 'lang' ('en'/'tr'). Does not "
-            "require a prior mindmap_build: automatically reuses "
-            "<project>/mindmap-out/code_graph.json when fresh (all tracked source files' mtime "
-            "and size match disk) or rescans in memory. Enforces workspace-root confinement, "
-            "returns an error if git is unavailable or 'project' is not a git repository, and "
-            "returns both text (truncated at 16,000 chars) and structuredContent. Use before "
-            "committing or reviewing a PR/diff; use mindmap_query for ad-hoc symbol/file "
-            "lookups, mindmap_audit for repo-wide structural diagnostics, or mindmap_build to "
-            "generate HTML/docs."
+            "Map read-only 'git diff' line ranges to changed symbols, callers, modules, and tests_for."
         ),
         "inputSchema": {
             "type": "object",
@@ -492,14 +380,14 @@ TOOLS: list[dict[str, Any]] = [
                 "base": {
                     "type": "string",
                     "default": "HEAD",
-                    "description": "Git base ref or range to diff against (e.g. 'HEAD', 'HEAD~1', 'main').",
+                    "description": "Git base ref or range (default 'HEAD').",
                 },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 200,
                     "default": 40,
-                    "description": "Maximum changed symbols and related tests to return (1..200).",
+                    "description": "Max changed symbols and tests (1..200).",
                 },
                 "lang": {
                     "type": "string",
@@ -538,20 +426,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_audit",
         "description": (
-            "Run deterministic structural graph diagnostics over 'project': Tarjan SPOF "
-            "articulation points and bridges, Brandes centrality bottlenecks (with automatic "
-            "module-level fallback above 300 files), Kruskal MST backbone, module tree balance, "
-            "untested hubs, isolated files, and AI ghost separation. Tune output with 'preset' "
-            "('quick_triage' for concise top risks vs 'strict_audit' for full lists), 'scope' "
-            "(module slug or file glob), 'include_mst' (toggle backbone edges), 'reviews' "
-            "(surface AI hypothesis ghost nodes), and 'lang' ('en'/'tr'). Read-only, zero "
-            "external dependencies, and does not require a prior mindmap_build: automatically "
-            "reuses cached code_graph.json / static_findings.json in 'output' when fresh (all "
-            "tracked source files' mtime and size match disk) or rescans in memory. Enforces "
-            "workspace-root confinement and returns both text (truncated at 16,000 chars) and "
-            "structuredContent. Use for architectural health triage and structural risk audits; "
-            "use mindmap_diff for git-change impact, mindmap_findings for per-function static "
-            "bug flags, mindmap_query for targeted lookups, or mindmap_build to write HTML/docs."
+            "Run deterministic structural graph audit: SPOF articulation points/bridges, bottlenecks, "
+            "MST backbone, tree balance, blind spots, and AI ghost nodes."
         ),
         "inputSchema": {
             "type": "object",
@@ -560,26 +436,26 @@ TOOLS: list[dict[str, Any]] = [
                 "output": {
                     "type": "string",
                     "default": "mindmap-out",
-                    "description": "Build output directory (for cached code_graph.json / static_findings.json).",
+                    "description": "Build output directory for cached graph/findings.",
                 },
                 "scope": {
                     "type": "string",
-                    "description": "Optional module slug or file glob to scope the audit.",
+                    "description": "Module slug or file glob to scope the audit.",
                 },
                 "preset": {
                     "type": "string",
                     "enum": ["quick_triage", "strict_audit"],
                     "default": "quick_triage",
-                    "description": "Audit detail level ('quick_triage' or 'strict_audit').",
+                    "description": "Audit detail preset.",
                 },
                 "include_mst": {
                     "type": "boolean",
                     "default": True,
-                    "description": "Include Kruskal maximum-weight spanning forest backbone edges.",
+                    "description": "Include Kruskal spanning forest backbone edges.",
                 },
                 "reviews": {
                     "type": "string",
-                    "description": "Optional path to reviews.json or directory to surface AI hypothesis ghost nodes.",
+                    "description": "Path to reviews.json or directory for ghost node separation.",
                 },
                 "lang": {
                     "type": "string",
@@ -740,6 +616,26 @@ def _resolve_relative_confined(raw_path: str, project: str, workspace_root: Path
         raise ValueError(f"path escapes workspace root: {raw_path}") from None
 
 
+def _resolve_project(raw_value: str, workspace_root: Path | str | None) -> str:
+    resolved_str = _resolve_confined(raw_value, workspace_root)
+    confinement_disabled = (
+        (workspace_root is not None and str(workspace_root).strip() == "*")
+        or (workspace_root is None and os.environ.get("MINDMAP_MCP_ROOT", "").strip() == "*")
+    )
+    if confinement_disabled and not Path(raw_value).is_absolute():
+        resolved = Path(raw_value).resolve()
+        try:
+            home_dir = Path.home().resolve()
+        except (RuntimeError, OSError):
+            home_dir = None
+        if (home_dir is not None and resolved == home_dir) or resolved == resolved.parent:
+            raise ValueError(
+                f"project path '{raw_value}' resolves to '{resolved}' (home/root directory); "
+                "pass an explicit absolute project path."
+            )
+    return resolved_str
+
+
 def _validate_lang(raw: Any) -> str:
     lang = str(raw)
     if lang not in ("en", "tr"):
@@ -778,7 +674,7 @@ _SCAN_SUMMARY_RE = re.compile(r"Scanned (\d+) files, (\d+) symbols, (\d+) module
 
 
 def _call_build(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
-    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    project = _resolve_project(str(args.get("project") or "."), workspace_root)
     output = _resolve_relative_confined(str(args.get("output") or "mindmap-out"), project, workspace_root)
     argv = ["build", project, "-o", output, "--docs", "--cache"]
     if args.get("lang") is not None:
@@ -802,6 +698,8 @@ def _call_build(args: dict[str, Any], workspace_root: Path | str | None) -> tupl
         argv.append("--refresh-readmes")
     if args.get("include_tests") is not None and _validate_bool(args["include_tests"], "include_tests"):
         argv.append("--include-tests")
+    if args.get("strict_reviews") is not None and _validate_bool(args["strict_reviews"], "strict_reviews"):
+        argv.append("--strict-reviews")
     text = _run_cli(argv)
     structured: dict[str, Any] = {
         "status": "ok",
@@ -825,7 +723,7 @@ def _call_query(args: dict[str, Any], workspace_root: Path | str | None) -> tupl
         raise ValueError(f"'target' is required for kind='{kind}'")
     limit = _validate_clamped_limit(args.get("limit"), 40)
     depth_val = _validate_int_range(args["depth"], "depth", 1, 5) if args.get("depth") is not None else None
-    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    project = _resolve_project(str(args.get("project") or "."), workspace_root)
     data = load_graph_data(project_root=Path(project))
     res = run_query(
         data,
@@ -846,7 +744,7 @@ def _call_flow(args: dict[str, Any], workspace_root: Path | str | None) -> tuple
 
 
 def _call_findings(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
-    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    project = _resolve_project(str(args.get("project") or "."), workspace_root)
     output = _resolve_relative_confined(str(args.get("output") or "mindmap-out"), project, workspace_root)
     reviews_file: Path | None = None
     if args.get("reviews"):
@@ -879,10 +777,15 @@ def _call_review_context(args: dict[str, Any], workspace_root: Path | str | None
     symbols = [str(s).strip() for s in raw_syms if isinstance(s, str) and s.strip()]
     if len(symbols) != len(raw_syms):
         raise ValueError("'symbols' must contain non-empty strings")
-    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    project = _resolve_project(str(args.get("project") or "."), workspace_root)
     output = _resolve_relative_confined(str(args.get("output") or "mindmap-out"), project, workspace_root)
     ctx_lines = _validate_int_range(args["context_lines"], "context_lines", 0, 50) if args.get("context_lines") is not None else 5
     lim = _validate_int_range(args["limit"], "limit", 1, 50) if args.get("limit") is not None else 15
+    max_src = (
+        _validate_int_range(args["max_source_lines"], "max_source_lines", 40, 500)
+        if args.get("max_source_lines") is not None
+        else (200 if len(symbols) == 1 else max(40, 240 // len(symbols)))
+    )
     lang_val = _validate_lang(args.get("lang") or "en")
     res = query_review_context(
         Path(project),
@@ -890,13 +793,14 @@ def _call_review_context(args: dict[str, Any], workspace_root: Path | str | None
         output=output,
         context_lines=ctx_lines,
         limit=lim,
+        max_source_lines=max_src,
         lang=lang_val,
     )
     return _truncate_text(format_review_context(res)), res
 
 
 def _call_diff(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
-    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    project = _resolve_project(str(args.get("project") or "."), workspace_root)
     base = str(args.get("base") or "HEAD")
     limit = _validate_clamped_limit(args.get("limit"), 40)
     lang_val = _validate_lang(args.get("lang") or "en")
@@ -907,7 +811,7 @@ def _call_diff(args: dict[str, Any], workspace_root: Path | str | None) -> tuple
 
 
 def _call_audit(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
-    project = _resolve_confined(str(args.get("project") or "."), workspace_root)
+    project = _resolve_project(str(args.get("project") or "."), workspace_root)
     output = _resolve_relative_confined(str(args.get("output") or "mindmap-out"), project, workspace_root)
     preset = str(args.get("preset") or "quick_triage")
     if preset not in ("quick_triage", "strict_audit"):
@@ -956,13 +860,110 @@ _TOOL_HANDLERS = {
 }
 
 
+def _ser_len(obj: Any) -> int:
+    return len(json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
+
+
+def _trim_source_field(it: dict[str, Any], char_cap: int) -> bool:
+    src = it.get("source")
+    if isinstance(src, str) and len(src) > char_cap:
+        cut = src.rfind("\n", 0, char_cap)
+        if cut < char_cap // 2:
+            cut = char_cap
+        it["source"] = src[:cut].rstrip() + "\n... [truncated]"
+        it["source_truncated"] = True
+        return True
+    if isinstance(src, list) and src:
+        kept: list[Any] = []
+        total = 0
+        for ln in src:
+            cost = len(str(ln)) + 4
+            if kept and total + cost > char_cap:
+                break
+            kept.append(ln)
+            total += cost
+        if len(kept) < len(src):
+            it["source"] = kept
+            it["source_truncated"] = True
+            return True
+    return False
+
+
+def _bound_structured(obj: dict[str, Any], max_chars: int = MAX_OUTPUT_CHARS) -> dict[str, Any]:
+    """Ensure ``structuredContent`` stays within ``max_chars`` while preserving required keys."""
+    if _ser_len(obj) <= max_chars:
+        return obj
+    copy: dict[str, Any] = json.loads(json.dumps(obj, ensure_ascii=False))
+    was_trimmed = False
+
+    # Phase A: for mindmap_review_context payloads, trim per-item source slices and edge lists first.
+    items = copy.get("items")
+    if isinstance(items, list) and items:
+        found_items = [it for it in items if isinstance(it, dict) and isinstance(it.get("source"), (str, list))]
+        if found_items:
+            per_item_cap = max(400, (max_chars // max(1, len(found_items))) // 2)
+            for it in found_items:
+                if _trim_source_field(it, per_item_cap):
+                    was_trimmed = True
+        for cap in (8, 4, 2):
+            if _ser_len(copy) <= max_chars:
+                break
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                for lk in ("callees", "findings"):
+                    lst = it.get(lk)
+                    if isinstance(lst, list) and len(lst) > cap:
+                        it[lk] = lst[:cap]
+                        was_trimmed = True
+                for dk, subk in (("callers", "callers"), ("tests_for", "tests")):
+                    dobj = it.get(dk)
+                    if isinstance(dobj, dict) and isinstance(dobj.get(subk), list) and len(dobj[subk]) > cap:
+                        dobj[subk] = dobj[subk][:cap]
+                        dobj["truncated"] = True
+                        was_trimmed = True
+                for ck in ("callees",):
+                    for c in it.get(ck) or []:
+                        if isinstance(c, dict) and isinstance(c.get("contract"), str) and len(c["contract"]) > 260:
+                            c["contract"] = c["contract"][:257] + "..."
+                            was_trimmed = True
+        for src_cap in (4000, 1500, 400):
+            if _ser_len(copy) <= max_chars:
+                break
+            for it in found_items:
+                if _trim_source_field(it, src_cap):
+                    was_trimmed = True
+
+    # Phase B: generic list halving on top-level and 1-level nested lists.
+    while _ser_len(copy) > max_chars:
+        best_holder: dict[str, Any] | None = None
+        best_key: str | None = None
+        best_len = 1
+        for k, v in copy.items():
+            if isinstance(v, list) and len(v) > best_len:
+                best_holder, best_key, best_len = copy, k, len(v)
+            elif isinstance(v, dict):
+                for nk, nv in v.items():
+                    if isinstance(nv, list) and len(nv) > best_len:
+                        best_holder, best_key, best_len = v, nk, len(nv)
+        if best_holder is None or best_key is None:
+            break
+        best_holder[best_key] = best_holder[best_key][: max(1, best_len // 2)]
+        was_trimmed = True
+
+    if was_trimmed:
+        copy["truncated"] = True
+    return copy
+
+
 def call_tool_structured(
     name: str, args: dict[str, Any], workspace_root: Path | str | None = None
 ) -> tuple[str, dict[str, Any]]:
     handler = _TOOL_HANDLERS.get(name)
     if handler is None:
         raise ValueError(f"unknown tool: {name}")
-    return handler(args, workspace_root)
+    text, structured = handler(args, workspace_root)
+    return text, _bound_structured(structured, MAX_OUTPUT_CHARS)
 
 
 def call_tool(name: str, args: dict[str, Any], workspace_root: Path | str | None = None) -> str:

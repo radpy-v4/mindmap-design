@@ -154,14 +154,12 @@
   web/src/components/Cart.tsx · 8 lines
   - Cart()
     > function · line 4
-  - checkout()
-    > function · line 5
+    - checkout()
 - components/CheckoutPanel.tsx
   web/src/components/CheckoutPanel.tsx · 21 lines
   - CheckoutPanel()
     > function · line 4
-  - submitCheckout()
-    > function · line 8
+    - submitCheckout()
 - App.tsx
   web/src/App.tsx · 7 lines
   - App()

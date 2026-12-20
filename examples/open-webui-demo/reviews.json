@@ -1,0 +1,94 @@
+[
+  {
+    "code": "OW-OK-01",
+    "target": "generate_function_chat_completion",
+    "file": "backend/open_webui/functions.py",
+    "line": 178,
+    "verdict": "ok",
+    "flag": "SWALLOWED_EXCEPTION",
+    "title": "Intentional str/bytes normalization fallback in SSE stream formatter",
+    "explanation": "Static analysis flagged `SWALLOWED_EXCEPTION` on `line.decode('utf-8')`, but `process_line` accepts both `bytes` chunks and already-decoded `str`/`dict`/`BaseModel` values. When `line` is already a `str`, `.decode()` raises `AttributeError` and falling through keeps the string intact.",
+    "suggestion": "Optional cleanup: replace `try/except Exception` with `if isinstance(line, (bytes, bytearray)): line = line.decode('utf-8', errors='replace')` for clarity.",
+    "before": "        try:\n            line = line.decode('utf-8')\n        except Exception:\n            pass"
+  },
+  {
+    "code": "OW-OK-02",
+    "target": "get_response_streams_by_chat_id",
+    "file": "backend/open_webui/runs.py",
+    "line": 318,
+    "verdict": "ok",
+    "flag": "SWALLOWED_EXCEPTION",
+    "title": "Resilient deserialization skips corrupt/legacy Redis stream entries",
+    "explanation": "During rolling upgrades or partial Redis stream expiration, a single malformed stream payload should not break loading the remaining active response streams for a chat.",
+    "suggestion": "Optional: emit `log.debug` on decode failure for observability.",
+    "before": "            try:\n                data = load_response_stream(value)\n            except Exception:\n                continue"
+  },
+  {
+    "code": "OW-OK-03",
+    "target": "generate_function_chat_completion",
+    "file": "backend/open_webui/functions.py",
+    "line": 163,
+    "verdict": "ok",
+    "flag": "INCONSISTENT_RETURN",
+    "title": "Type-dispatched stream collector handles str, Generator, and AsyncGenerator",
+    "explanation": "Static analysis flagged `INCONSISTENT_RETURN` because the helper branches over the three supported pipe output types without a trailing fallback return.",
+    "suggestion": "Add `return str(res) if res is not None else ''` at the end if unexpected types should coerce safely.",
+    "before": "    async def get_message_content(res: str | Generator | AsyncGenerator) -> str:\n        if isinstance(res, str):\n            return res"
+  },
+  {
+    "code": "OW-RISK-01",
+    "target": "chat_completion",
+    "file": "backend/open_webui/main.py",
+    "line": 1098,
+    "verdict": "risk",
+    "flag": "HIGH_COMPLEXITY",
+    "title": "High-complexity orchestration hub (CC=93) in chat_completion endpoint",
+    "explanation": "`chat_completion` combines model resolution, machine/folder defaults, tool/MCP wiring, background task dispatch, and streaming orchestration in one 600+ line handler, increasing regression risk when modifying any single stage.",
+    "suggestion": "Extract model-capability resolution, machine/folder setup, and streaming dispatch into focused helper functions or a service module.",
+    "before": "@app.post('/api/chat/completions')\n@app.post('/api/v1/chat/completions')  # Experimental: Compatibility with OpenAI API\nasync def chat_completion("
+  },
+  {
+    "code": "OW-RISK-02",
+    "target": "chat_completion",
+    "file": "backend/open_webui/main.py",
+    "line": 1692,
+    "verdict": "risk",
+    "flag": "HIGH_COMPLEXITY",
+    "title": "Nested chat execution pipeline (CC=40) with deep branching",
+    "explanation": "The inner `process_chat` coroutine handles router-model redirection, parameter merging, fallback retries, and streaming lifecycle inside a deeply nested closure over `chat_completion` locals.",
+    "suggestion": "Promote `process_chat` to a top-level helper taking an explicit context dataclass so each branch can be unit-tested independently.",
+    "before": "    async def process_chat(request, form_data, user, metadata, model, tasks=None):\n        error_detail = None\n        try:"
+  },
+  {
+    "code": "OW-RISK-03",
+    "target": "load_oauth_providers",
+    "file": "backend/open_webui/config.py",
+    "line": 2937,
+    "verdict": "risk",
+    "flag": "HIGH_COMPLEXITY",
+    "title": "Repetitive per-provider registration blocks in load_oauth_providers (CC=12)",
+    "explanation": "Each OAuth provider (Google, Microsoft, GitHub, OIDC, Feishu) repeats similar config-lookup and `oauth.register(...)` wiring inside one long function.",
+    "suggestion": "Parameterize common provider registration via a declarative table of provider keys and metadata URLs.",
+    "before": "async def load_oauth_providers():\n    config = await Config.get_namespace('oauth')\n    oauth_timeout = config.get('oauth.timeout')"
+  },
+  {
+    "code": "OW-ARCH-01",
+    "target": "",
+    "file": "backend/open_webui/env.py",
+    "line": null,
+    "verdict": "info",
+    "title": "Core environment & runtime configuration hub (114 inbound dependents)",
+    "explanation": "`env.py` is one of the highest fan-in modules in the backend, centralizing `.env` loading, `OPEN_WEBUI_DIR` / `BASE_DIR` paths, Docker/CUDA flags, and logging/SSL configuration.",
+    "suggestion": ""
+  },
+  {
+    "code": "OW-ARCH-02",
+    "target": "extract_ssl_params_from_url",
+    "file": "backend/open_webui/internal/db.py",
+    "line": 60,
+    "verdict": "info",
+    "title": "Central database URL & SSL normalization hub (103 inbound dependents)",
+    "explanation": "`internal/db.py` bridges sync psycopg2/Alembic and async driver URLs by normalizing PostgreSQL SSL query parameters while keeping connection pooling isolated from routers.",
+    "suggestion": ""
+  }
+]

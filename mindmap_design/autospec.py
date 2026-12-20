@@ -313,7 +313,7 @@ def build_arch_spec(
         nodes.append({
             "id": f"mod_{mod['id']}", "zone_id": zid, "title": mod["title"],
             "type": f"{t['module']} · {plural(len(mod['files']), t['file'], t['files'])}",
-            "file": main_file, "loc": f"L{main_sym['line']}" if main_sym else "",
+            "file": main_file, "files": files, "loc": f"L{main_sym['line']}" if main_sym else "",
             "summary": " ".join([summary, *extra]),
             "methods": methods, "rules": rules,
         })

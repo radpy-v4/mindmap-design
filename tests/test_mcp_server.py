@@ -10,7 +10,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from mindmap_design.mcp_server import _run_cli, handle, serve  # noqa: E402
+from mindmap_design.mcp_server import MAX_OUTPUT_CHARS, TOOLS, _bound_structured, _run_cli, handle, serve  # noqa: E402
 from mindmap_design.query import QUERY_KINDS  # noqa: E402
 
 SAMPLE = ROOT / "examples" / "sample-shop"
@@ -579,6 +579,54 @@ class McpServerTests(unittest.TestCase):
                     self.assertFalse(res["result"]["isError"], f"{tool_name}: {res}")
                     self.assertIn("structuredContent", res["result"], f"{tool_name} missing structuredContent")
                     _assert_matches_schema(self, res["result"]["structuredContent"], by_name[tool_name]["outputSchema"])
+
+    def test_mcp_schema_lean_structured_bounded_and_multi_symbol_budget(self):
+        tools_len = len(json.dumps(TOOLS, ensure_ascii=False))
+        self.assertLessEqual(tools_len, 12000, f"TOOLS schema too large: {tools_len}")
+
+        big_ctx = {
+            "lang": "en",
+            "stale": False,
+            "items": [
+                {
+                    "found": True,
+                    "name": f"fn_{i}",
+                    "source": ("line_of_code()\n" * 1200),
+                    "callers": [{"caller": f"c_{j}"} for j in range(30)],
+                    "callees": [{"name": f"d_{j}", "contract": "x" * 400} for j in range(20)],
+                }
+                for i in range(3)
+            ],
+        }
+        bounded_ctx = _bound_structured(big_ctx, MAX_OUTPUT_CHARS)
+        self.assertLessEqual(len(json.dumps(bounded_ctx, ensure_ascii=False, separators=(",", ":"))), MAX_OUTPUT_CHARS)
+        self.assertTrue(bounded_ctx["truncated"])
+        self.assertEqual(len(bounded_ctx["items"]), 3)
+
+        big_generic = {"kind": "callers", "items": [{"file": "a.py", "line": i} for i in range(2000)]}
+        bounded_gen = _bound_structured(big_generic, MAX_OUTPUT_CHARS)
+        self.assertLessEqual(len(json.dumps(bounded_gen, ensure_ascii=False, separators=(",", ":"))), MAX_OUTPUT_CHARS)
+        self.assertTrue(bounded_gen["truncated"])
+
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "mod.py").write_text(
+                "\n".join(
+                    f"def fn_{i}():\n" + "".join(f"    x_{k} = {k}\n" for k in range(110)) + "    return 1\n"
+                    for i in range(3)
+                ),
+                encoding="utf-8",
+            )
+            with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": tmp}):
+                res = rpc("tools/call", {
+                    "name": "mindmap_review_context",
+                    "arguments": {"project": str(proj), "symbols": ["fn_0", "fn_1", "fn_2"]},
+                })
+                self.assertFalse(res["result"]["isError"], res)
+                txt = res["result"]["content"][0]["text"]
+                for fn_name in ("fn_0", "fn_1", "fn_2"):
+                    self.assertIn(fn_name, txt)
 
 
 def _assert_matches_schema(tc: unittest.TestCase, value: object, schema: dict) -> None:

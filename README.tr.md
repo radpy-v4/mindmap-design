@@ -4,7 +4,7 @@
 ### **Kendi projenizin** interaktif zihin haritası ve mimari haritası
 **Tek komut. Tek dosyalık HTML. Sunucu yok, bulut yok, bağımlılık yok.**
 
-[English](README.md) · [Türkçe](README.tr.md) · [Canlı Demo](https://radpy-v4.github.io/mindmap-design/) · [1.000+ Dosya Canlı Demo](https://radpy-v4.github.io/mindmap-design/synthetic/)
+[English](README.md) · [Türkçe](README.tr.md) · [Canlı Demo](https://radpy-v4.github.io/mindmap-design/) · [Open WebUI Demo (605 Dosya)](https://radpy-v4.github.io/mindmap-design/open-webui/) · [1.000+ Dosya Canlı Demo](https://radpy-v4.github.io/mindmap-design/synthetic/)
 
 [![PyPI](https://img.shields.io/pypi/v/mindmap-design)](https://pypi.org/project/mindmap-design/)
 [![Python 3.9+](https://img.shields.io/pypi/pyversions/mindmap-design)](https://pypi.org/project/mindmap-design/)
@@ -139,6 +139,23 @@ mindmap install-skill --agent antigravity --global # -> ~/.gemini/config/skills/
 * *"Bu repoyu `mindmap_build` (`lang='tr'`) ile haritala ve döngüsel bağımlılıkları özetle."*
 * *"`X` üzerinde değişiklik yapmadan önce `mindmap_query` (`callers`, `tests_for`) ile etki alanını göster."*
 * *"`<modül>` içindeki darboğazları mindmap-design ile araştır; bulguları `reviews.json` dosyasına yaz ve `mindmap_build` (`report='mindmap-out/audit_report.md'`) ile HTML çıktısını üret."*
+
+## Token Verimliliği ve Ölçümler (MCP + `--docs`)
+
+Büyük ajanlı oturumlarda asıl token maliyeti tek bir araç çağrısı değil, **çok turlu kör keşiftir** (`grep` → tüm dosyayı aç → tekrar `grep` → DB/altyapı dosyalarını aç → testleri bul); konuşma geçmişi her turda yeniden gönderildiği için maliyet tur sayısının karesiyle ($O(T^2)$) büyür.
+
+Gerçek **1.021 dosyalı, 10.473 sembollü bir Python + TypeScript kod tabanında** ölçülen değerler (`~4 karakter ≈ 1 token`; kümülatif bağlam `3.000` token temel istem varsayar):
+
+| Görev | MCP Olmadan (Klasik Keşif) | `mindmap-design` MCP ile | Tasarruf (Ham / Kümülatif) |
+| :-- | :-- | :-- | :-- |
+| **Etki analizi** (merkezi metot çağıranları) | **5 tur** · `~78,9k` ham / `~226,8k` küm. tok *(tek başına grep: 315 satır / ~6,6k tok)* | **1 tur** (`mindmap_query`) · **`~551`** ham / **`~3,6k`** küm. tok | **-%99 / -%98** |
+| **Derin kod inceleme** (1 karmaşık servis metodu) | **4 tur** · `~50,7k` ham / `~129,2k` küm. tok | **1 tur** (`mindmap_review_context`: dilim + çağıranlar + `[HUB]` kontratları + testler + CFG) · **`~4,0k`** ham / **`~7,0k`** küm. tok | **-%92 / -%95** |
+| **Modül bug triyajı** (11 servis dosyası) | **3 toplu tur** · `~249,7k` ham / `~500,8k` küm. tok | **1 tur** (`mindmap_findings`) · **`~750`** ham / **`~3,8k`** küm. tok | **-%99 / -%99** |
+| **Repo keşfi + yapısal sağlık** | **5 tur** · `~21,5k` ham / `~72,5k` küm. tok | **1 tur** (`overview` + `audit`) · **`~634`** ham / **`~3,6k`** küm. tok | **-%97 / -%95** |
+
+* **Yerleşik token korumaları:** Hem `content.text` hem `structuredContent` çağrı başına `16.000` karakterle (`~4k` token) sınırlandırılmıştır; çoklu sembol `mindmap_review_context` çağrıları kaynak satır bütçesini sembollere böler (`max(40, 240 // N)`); 7 araçlı MCP şeması kompakttır (toplam `~2,8k` token; Antigravity gibi tembel yükleyen istemcilerde açılış maliyeti `~35` token).
+* **MCP gerektirmeyen kademeli dokümantasyon (`--docs`):** MCP kurulmasa bile `mindmap build --docs`, `docs/modules/<modül>/` altında her modül için `@` ile bağlanabilen 4 Markdown dosyası üretir: `README.md` (`~450` tok, giriş noktaları ve modül bağımlılıkları; elle eklenen notlar yeniden derlemede korunur), `files.md` (`~1,5k` tok, dosya boyutları + 1 satırlık özetler), `graph.md` (ana semboller, `dosya:satır` çağıranlar, SQL tabloları) ve `schema.md` (`CREATE TABLE` şemaları). Antigravity, Cursor, Copilot, Claude Code veya Codex gibi tüm IDE ajanlarında yalnızca gereken katmanı bağlamaya imkân verir.
+* **Dürüst notlar:** Dosyayı baştan sona okumak yerine satır aralığı dilimleri okuyan bir ajan karşısında ham token tasarrufu %95+ yerine genellikle **%70–85** bandındadır (yine de **3–4 tur**, gecikme, düşünme tokenı ve bağlam bozulması tasarrufu sağlar). Prompt caching tekrarlı turların giriş maliyetini düşürse de daha az tur toplam faturalanan çağrıyı azaltır. Düzenleyeceğiniz 50 satırlık tek bir dosyayı zaten biliyorsanız doğrudan okuyup düzenleyin; `mindmap-design` asıl farkını **100–5.000+ dosyalı repolarda** etki analizi, kod inceleme, bug triyajı ve keşifte gösterir.
 
 ## Güvenlik ve gizlilik
 

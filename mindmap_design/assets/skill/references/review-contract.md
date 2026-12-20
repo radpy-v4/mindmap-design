@@ -7,7 +7,7 @@ Use this workflow when the user asks you to inspect a file, module, or function 
 ## 5-Step Workflow
 
 ### Step 1–3 Fast Path (MCP): Single-Call Review Context
-When using the MCP server, call `mindmap_review_context(symbols=[...], context_lines=5, lang="en"|"tr")` to bundle each symbol's source slice, callers, related tests (`tests_for`), and static CFG findings in one read-only call (preferring `static_findings.json` when available). Otherwise follow the CLI steps below:
+When using the MCP server, call `mindmap_review_context(symbols=[...], context_lines=5, lang="en"|"tr")` to bundle each symbol's source slice, callers, downstream `callees` and `[HUB]` infrastructure contracts, related tests (`tests_for`), and static CFG findings in one read-only call (preferring `static_findings.json` when available). Always check `[HUB]` callee contracts before flagging cross-layer transaction, session, or auth bugs. Otherwise follow the CLI steps below:
 
 ### Step 1: Extract Control-Flow & Static Flags
 Run:
@@ -67,16 +67,16 @@ Rules for `reviews.json`:
 - `line`: 1-based integer line number (or `null` for module-level notes).
 - `flag` / `occurrence` (optional): static flag code (e.g. `"SWALLOWED_EXCEPTION"`) and 1-based occurrence index inside the function. Use `flag` + `line` (or `occurrence`) when a single function contains multiple flags of the same type on different lines (e.g. L54 vs L60) so verdicts never collide.
 - `verdict`: strictly one of `"bug"`, `"risk"`, `"ok"`, `"info"`.
-- `before` / `after` (optional): short code snippets rendered inside the Markdown audit report.
+- `before` / `after`: **every `"bug"` and `"risk"` entry must include a verbatim 1–3 line `"before"` source snippet** copied from the cited file; it is used as evidence in the Markdown audit report and to verify/auto-snap line numbers. Always verify with `--strict-reviews` (CLI) or `strict_reviews: true` (MCP).
 - Keep `title` ≤ 80 chars, `explanation` 1–2 crisp sentences, `suggestion` concrete and actionable.
 
 Render the interactive HTML and/or Markdown audit report:
 ```bash
-mindmap flow <file.py> -o flow.html --reviews reviews.json --report audit_report.md [--lang tr]
-# or standalone Markdown report from reviews.json:
-mindmap report reviews.json -o audit_report.md --title "Module Name" [--lang tr]
+mindmap flow <file.py> -o flow.html --reviews reviews.json --report audit_report.md --strict-reviews [--lang tr]
+# or standalone Markdown report validated against project/code_graph:
+mindmap report reviews.json -o audit_report.md -p <project> --strict-reviews --title "Module Name" [--lang tr]
 # or 3-tab studio + report (or modular reviews/ folder + --scope slice):
-mindmap build <project> -o mindmap-out --docs --cache --reviews reviews/ --report audit_report.md [--scope <module|glob>] [--lang tr]
+mindmap build <project> -o mindmap-out --docs --cache --reviews reviews/ --strict-reviews --report audit_report.md [--scope <module|glob>] [--lang tr]
 ```
 
 ### Verified vs. candidate findings

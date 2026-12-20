@@ -162,8 +162,8 @@
       transition: right 0.25s cubic-bezier(0.16, 1, 0.3, 1);
       display: flex;
       flex-direction: column;
-      padding: 24px;
-      overflow-y: auto;
+      padding: 20px;
+      overflow: hidden;
       user-select: text;
     }
     .side-panel.open {
@@ -204,7 +204,7 @@
       border-left: 3px solid var(--accent-coral);
       padding: 12px 14px;
       border-radius: 0 8px 8px 0;
-      margin-bottom: 16px;
+      margin-bottom: 0;
       font-size: 13px;
       line-height: 1.5;
       font-style: italic;
@@ -214,17 +214,12 @@
       font-size: 13px;
       line-height: 1.6;
       color: var(--text-muted);
-      overflow-y: auto;
-      flex: 1;
     }
 
     /* RELATIONS BOX IN NOTEBOOKLM PANEL */
     .relations-box {
-      margin-bottom: 16px;
-      padding: 12px;
-      background: rgba(56, 189, 248, 0.06);
-      border: 1px solid rgba(56, 189, 248, 0.2);
-      border-radius: 8px;
+      margin-bottom: 0;
+      padding: 4px 0;
     }
     .relations-title {
       font-size: 11px;
@@ -283,8 +278,127 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin-bottom: 14px;
+      margin-bottom: 0;
     }
+
+    /* SIDE PANEL ACCORDION & REVIEW SUB-TABS */
+    .panel-accordion {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 2px;
+    }
+    .acc-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.45);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    html.light .acc-item { background: rgba(248, 250, 252, 0.9); }
+    .acc-item.open { border-color: rgba(56, 189, 248, 0.45); }
+    .acc-header {
+      width: 100%;
+      background: rgba(30, 41, 59, 0.55);
+      border: none;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--text);
+      text-align: left;
+      transition: background 0.15s ease;
+    }
+    html.light .acc-header { background: rgba(241, 245, 249, 0.95); }
+    .acc-header:hover { filter: brightness(1.06); }
+    .acc-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .acc-item.open .acc-title { color: var(--text); }
+    .acc-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .acc-count {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .acc-sev-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .acc-sev-chip {
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+    }
+    .acc-sev-chip.v-bug { color: #f43f5e; border-color: rgba(244, 63, 94, 0.35); }
+    .acc-sev-chip.v-risk { color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); }
+    .acc-sev-chip.v-ok { color: #34d399; border-color: rgba(52, 211, 153, 0.35); }
+    .acc-sev-chip.v-info { color: var(--accent); border-color: rgba(56, 189, 248, 0.35); }
+    .acc-chevron {
+      font-size: 11px;
+      color: var(--text-muted);
+      transition: transform 0.18s ease;
+    }
+    .acc-item.open .acc-chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+    .acc-body {
+      display: none;
+      padding: 10px 12px;
+      flex-direction: column;
+      gap: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .acc-item.open .acc-body { display: flex; }
+
+    .review-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .review-tab {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .review-tab:hover { border-color: var(--accent); color: var(--text); }
+    .review-tab.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .review-tab.active.v-bug { background: rgba(244, 63, 94, 0.16); border-color: #f43f5e; color: #f43f5e; }
+    .review-tab.active.v-risk { background: rgba(251, 191, 36, 0.16); border-color: #fbbf24; color: #fbbf24; }
+    .review-tab.active.v-ok { background: rgba(52, 211, 153, 0.16); border-color: #34d399; color: #34d399; }
     .review-card {
       background: rgba(15, 23, 42, 0.55);
       border: 1px solid var(--border);
@@ -479,13 +593,60 @@
       <button class="panel-action-btn" id="btnOpenArch" data-i18n="open_arch" style="display:none;">🏗️ Architecture</button>
       <button class="panel-action-btn" id="btnOpenFlow" data-i18n="open_flow" style="display:none;">🔀 View Flow</button>
     </div>
-    <div class="reviews-box" id="panelReviewsBox" style="display:none;"></div>
-    <div class="relations-box" id="panelRelationsBox" style="display:none;">
-      <div class="relations-title" data-i18n="relations">🔗 Related nodes:</div>
-      <div class="relations-list" id="panelRelationsList"></div>
+    <div class="panel-accordion" id="panelAccordion">
+      <div class="acc-item" id="panelReviewsSection" style="display:none;">
+        <button type="button" class="acc-header" aria-expanded="false">
+          <span class="acc-title" data-i18n="lbl_reviews">AI Review Verdicts</span>
+          <span class="acc-meta">
+            <span class="acc-sev-badges" id="panelReviewsSummary"></span>
+            <span class="acc-chevron">▾</span>
+          </span>
+        </button>
+        <div class="acc-body">
+          <div class="review-tabs" id="panelReviewsTabs"></div>
+          <div class="reviews-box" id="panelReviewsBox"></div>
+        </div>
+      </div>
+
+      <div class="acc-item" id="panelDetailsSection">
+        <button type="button" class="acc-header" aria-expanded="false">
+          <span class="acc-title" data-i18n="lbl_details">Details</span>
+          <span class="acc-meta">
+            <span class="acc-chevron">▾</span>
+          </span>
+        </button>
+        <div class="acc-body">
+          <div class="details-box" id="panelDetails"></div>
+        </div>
+      </div>
+
+      <div class="acc-item" id="panelCitationSection" style="display:none;">
+        <button type="button" class="acc-header" aria-expanded="false">
+          <span class="acc-title" data-i18n="lbl_citation">Source &amp; Citation</span>
+          <span class="acc-meta">
+            <span class="acc-chevron">▾</span>
+          </span>
+        </button>
+        <div class="acc-body">
+          <div class="citation-box" id="panelCitation"></div>
+        </div>
+      </div>
+
+      <div class="acc-item" id="panelRelationsSection" style="display:none;">
+        <button type="button" class="acc-header" aria-expanded="false">
+          <span class="acc-title" data-i18n="lbl_relations">Related Nodes</span>
+          <span class="acc-meta">
+            <span class="acc-count" id="panelRelationsCount">0</span>
+            <span class="acc-chevron">▾</span>
+          </span>
+        </button>
+        <div class="acc-body">
+          <div class="relations-box" id="panelRelationsBox">
+            <div class="relations-list" id="panelRelationsList"></div>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="citation-box" id="panelCitation" style="display:none;"></div>
-    <div class="details-box" id="panelDetails"></div>
   </aside>
 
   <!-- TREE DATA & ENGINE -->
@@ -499,6 +660,8 @@
             level: "DEPTH: LEVEL", source: "SOURCE / CITATION:", jump: "Click to jump to", nodetails: "No extra details for this node.",
             copy_ai: "📋 Copy AI Context", copy_path: "📄 Copy Path", open_arch: "🏗️ Architecture", open_flow: "🔀 View Flow", copied: "✓ Copied!",
             v_bug: "🔴 AI Verdict: Bug", v_risk: "🟡 AI Verdict: Risk", v_ok: "🟢 AI Verdict: Intentional", v_info: "🔵 AI Note",
+            lbl_reviews: "AI Review Verdicts", lbl_details: "Details", lbl_citation: "Source & Citation", lbl_relations: "Related Nodes",
+            tab_all: "All", tab_bug: "Bug", tab_risk: "Risk", tab_ok: "Intentional", tab_info: "Note",
             fix_prefix: "Suggestion: ", export_svg: "⬇ SVG", export_svg_t: "Download standalone SVG" },
       tr: { expand: "Aç (+)", collapse: "Kapat (-)", expand_t: "Tüm düğümleri aç", collapse_t: "Tüm düğümleri kapat",
             layout_t: "Düzen yönü (yatay / dikey)", reset_t: "Merkeze dön", theme_t: "Tema değiştir",
@@ -506,6 +669,8 @@
             level: "DERİNLİK: SEVİYE", source: "KAYNAK / ALINTI:", jump: "Tıkla ve git:", nodetails: "Bu düğüm için ek ayrıntı yok.",
             copy_ai: "📋 AI Bağlamı Kopyala", copy_path: "📄 Yolu Kopyala", open_arch: "🏗️ Mimaride Göster", open_flow: "🔀 Akışı Aç", copied: "✓ Kopyalandı!",
             v_bug: "🔴 AI Teşhisi: Hata", v_risk: "🟡 AI Teşhisi: Risk", v_ok: "🟢 AI Teşhisi: Bilinçli Tasarım", v_info: "🔵 AI Notu",
+            lbl_reviews: "AI İnceleme Kararları", lbl_details: "Ayrıntılar", lbl_citation: "Kaynak & Alıntı", lbl_relations: "İlişkili Düğümler",
+            tab_all: "Tümü", tab_bug: "Hata", tab_risk: "Risk", tab_ok: "Bilinçli", tab_info: "Not",
             fix_prefix: "Öneri: ", export_svg: "⬇ SVG", export_svg_t: "SVG olarak indir" }
     };
     const L = I18N["{{LANG}}"] || I18N.en;
@@ -856,8 +1021,45 @@
     const btnOpenArch = document.getElementById('btnOpenArch');
     const btnOpenFlow = document.getElementById('btnOpenFlow');
     const panelReviewsBox = document.getElementById('panelReviewsBox');
+    const panelReviewsSection = document.getElementById('panelReviewsSection');
+    const panelReviewsSummary = document.getElementById('panelReviewsSummary');
+    const panelReviewsTabs = document.getElementById('panelReviewsTabs');
+    const panelDetailsSection = document.getElementById('panelDetailsSection');
+    const panelCitationSection = document.getElementById('panelCitationSection');
+    const panelRelationsSection = document.getElementById('panelRelationsSection');
+    const panelRelationsCount = document.getElementById('panelRelationsCount');
     let currentPanelNode = null;
     let currentPanelPath = '';
+
+    function setPanelAccordionOpen(sectionEl) {
+      const items = Array.from(document.querySelectorAll('#panelAccordion .acc-item'));
+      items.forEach(item => {
+        const open = item === sectionEl;
+        item.classList.toggle('open', open);
+        const hdr = item.querySelector('.acc-header');
+        if (hdr) hdr.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    }
+
+    function openPanelAccordion(sectionEl) {
+      const items = Array.from(document.querySelectorAll('#panelAccordion .acc-item'));
+      const target = (sectionEl && sectionEl.style.display !== 'none')
+        ? sectionEl
+        : items.find(el => el.style.display !== 'none');
+      setPanelAccordionOpen(target || null);
+    }
+
+    document.querySelectorAll('#panelAccordion .acc-header').forEach(hdr => {
+      hdr.addEventListener('click', () => {
+        const item = hdr.closest('.acc-item');
+        if (!item) return;
+        if (item.classList.contains('open')) {
+          setPanelAccordionOpen(null);
+        } else {
+          setPanelAccordionOpen(item);
+        }
+      });
+    });
 
     function copyTextToClipboard(text, buttonEl, defaultLabel) {
       const done = () => {
@@ -979,9 +1181,11 @@
 
     function renderNodeReviews(node, pathStr) {
       panelReviewsBox.textContent = '';
+      panelReviewsTabs.textContent = '';
+      panelReviewsSummary.textContent = '';
       if (!Array.isArray(REVIEWS_DATA) || !REVIEWS_DATA.length) {
-        panelReviewsBox.style.display = 'none';
-        return;
+        panelReviewsSection.style.display = 'none';
+        return 0;
       }
       const hay = `${node.label || ''} ${pathStr || ''} ${node.citation || ''}`.toLowerCase();
       const hits = REVIEWS_DATA.filter(r => {
@@ -990,13 +1194,17 @@
           const rf = String(r.file || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
           if (!rf || !(nf === rf || nf.endsWith('/' + rf) || rf.endsWith('/' + nf))) return false;
           if (node.symbol_id) {
-            const rt = String(r.target || '').toLowerCase();
+            const rt = String(r.resolved_target || r.target || '').toLowerCase();
             const symShort = String(node.symbol_id).split('::').slice(1).join('::').toLowerCase();
             const bare = (node.label || '').replace(/\(\)$/, '').toLowerCase();
-            const targetMatch = rt && (rt === symShort || rt === bare || symShort.endsWith('.' + rt));
+            const targetMatch = Boolean(rt) && (rt === symShort || rt === bare || symShort.endsWith('.' + rt) || rt.endsWith('.' + symShort));
             const lineInSym = typeof r.line === 'number' && typeof node.line === 'number'
               && r.line >= node.line && r.line <= (node.end_line || node.line);
-            return targetMatch || lineInSym;
+            if (rt) {
+              const hierMatch = (symShort.startsWith(rt + '.') || rt.startsWith(symShort + '.')) && lineInSym;
+              return targetMatch || hierMatch;
+            }
+            return lineInSym;
           }
           return true;
         }
@@ -1005,37 +1213,78 @@
         return (t && hay.includes(t)) || (f && hay.includes(f));
       });
       if (!hits.length) {
-        panelReviewsBox.style.display = 'none';
-        return;
+        panelReviewsSection.style.display = 'none';
+        return 0;
       }
-      panelReviewsBox.style.display = 'flex';
-      hits.forEach(r => {
-        const card = document.createElement('div');
-        card.className = `review-card v-${r.verdict || 'info'}`;
-        const badge = document.createElement('div');
-        badge.className = 'review-badge';
-        badge.textContent = L[`v_${r.verdict || 'info'}`] || L.v_info;
-        card.appendChild(badge);
-        if (r.title) {
-          const ttl = document.createElement('div');
-          ttl.className = 'review-title';
-          ttl.textContent = r.line ? `${r.title} (L${r.line})` : r.title;
-          card.appendChild(ttl);
-        }
-        if (r.explanation) {
-          const body = document.createElement('div');
-          body.className = 'review-body';
-          body.textContent = r.explanation;
-          card.appendChild(body);
-        }
-        if (r.suggestion) {
-          const fix = document.createElement('div');
-          fix.className = 'review-fix';
-          fix.textContent = L.fix_prefix + r.suggestion;
-          card.appendChild(fix);
-        }
-        panelReviewsBox.appendChild(card);
+      panelReviewsSection.style.display = '';
+      const normVerdict = v => (v === 'bug' || v === 'risk' || v === 'ok') ? v : 'info';
+      const counts = { bug: 0, risk: 0, ok: 0, info: 0 };
+      hits.forEach(r => { counts[normVerdict(r.verdict)] += 1; });
+
+      const sevIcons = { bug: '🔴', risk: '🟡', ok: '🟢', info: '🔵' };
+      ['bug', 'risk', 'ok', 'info'].forEach(k => {
+        if (!counts[k]) return;
+        const chip = document.createElement('span');
+        chip.className = `acc-sev-chip v-${k}`;
+        chip.textContent = `${sevIcons[k]} ${counts[k]}`;
+        panelReviewsSummary.appendChild(chip);
       });
+
+      let activeFilter = 'all';
+      function renderCards() {
+        panelReviewsBox.textContent = '';
+        const filtered = activeFilter === 'all' ? hits : hits.filter(r => normVerdict(r.verdict) === activeFilter);
+        filtered.forEach(r => {
+          const v = normVerdict(r.verdict);
+          const card = document.createElement('div');
+          card.className = `review-card v-${v}`;
+          const badge = document.createElement('div');
+          badge.className = 'review-badge';
+          badge.textContent = L[`v_${v}`] || L.v_info;
+          card.appendChild(badge);
+          if (r.title) {
+            const ttl = document.createElement('div');
+            ttl.className = 'review-title';
+            ttl.textContent = r.line ? `${r.title} (L${r.line})` : r.title;
+            card.appendChild(ttl);
+          }
+          if (r.explanation) {
+            const body = document.createElement('div');
+            body.className = 'review-body';
+            body.textContent = r.explanation;
+            card.appendChild(body);
+          }
+          if (r.suggestion) {
+            const fix = document.createElement('div');
+            fix.className = 'review-fix';
+            fix.textContent = L.fix_prefix + r.suggestion;
+            card.appendChild(fix);
+          }
+          panelReviewsBox.appendChild(card);
+        });
+      }
+
+      const tabDefs = [{ key: 'all', label: `${L.tab_all} (${hits.length})`, cls: '' }];
+      ['bug', 'risk', 'ok', 'info'].forEach(k => {
+        if (counts[k]) {
+          tabDefs.push({ key: k, label: `${sevIcons[k]} ${L['tab_' + k]} (${counts[k]})`, cls: `v-${k}` });
+        }
+      });
+      tabDefs.forEach(td => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `review-tab ${td.cls}${td.key === 'all' ? ' active' : ''}`;
+        btn.textContent = td.label;
+        btn.addEventListener('click', () => {
+          activeFilter = td.key;
+          panelReviewsTabs.querySelectorAll('.review-tab').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderCards();
+        });
+        panelReviewsTabs.appendChild(btn);
+      });
+      renderCards();
+      return hits.length;
     }
 
     function openPanel(node) {
@@ -1048,14 +1297,15 @@
       btnOpenFlow.style.display = canFlow ? 'inline-block' : 'none';
       btnCopyContext.textContent = L.copy_ai;
       btnCopyPath.textContent = L.copy_path;
-      renderNodeReviews(node, currentPanelPath);
+      const reviewCount = renderNodeReviews(node, currentPanelPath);
 
       panelTitle.textContent = node.label;
       panelDepth.textContent = `${L.level} ${node.depth + 1}`;
 
       // Cross-relations
       if (node.relations && node.relations.length > 0) {
-        panelRelationsBox.style.display = 'block';
+        panelRelationsSection.style.display = '';
+        panelRelationsCount.textContent = String(node.relations.length);
         panelRelationsList.innerHTML = '';
         node.relations.forEach(rel => {
           const pill = document.createElement('span');
@@ -1068,11 +1318,12 @@
           panelRelationsList.appendChild(pill);
         });
       } else {
-        panelRelationsBox.style.display = 'none';
+        panelRelationsSection.style.display = 'none';
+        panelRelationsCount.textContent = '0';
       }
 
       if (node.citation) {
-        panelCitation.style.display = 'block';
+        panelCitationSection.style.display = '';
         // Build with DOM nodes (never innerHTML): citations may come from scanned source code.
         panelCitation.textContent = '';
         const head = document.createElement('strong');
@@ -1083,13 +1334,23 @@
           panelCitation.appendChild(document.createTextNode(line));
         });
       } else {
-        panelCitation.style.display = 'none';
+        panelCitationSection.style.display = 'none';
       }
 
       if (node.details) {
         panelDetails.textContent = node.details;
       } else {
         panelDetails.textContent = L.nodetails;
+      }
+
+      if (node.details) {
+        openPanelAccordion(panelDetailsSection);
+      } else if (node.citation) {
+        openPanelAccordion(panelCitationSection);
+      } else if (reviewCount > 0) {
+        openPanelAccordion(panelReviewsSection);
+      } else {
+        openPanelAccordion(panelDetailsSection);
       }
 
       sidePanel.classList.add('open');
