@@ -1,0 +1,2679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Open WebUI — Architecture</title>
+  
+  
+  <style>
+    /* ==========================================================================
+       MindMap Design - Architecture Map design system
+       Density: 4/10 | Zero Muddy Shadows | 1px Crisp Borders | Editorial Layout
+       ========================================================================== */
+    :root {
+      --bg: #090D16;
+      --bg-surface: #0F172A;
+      --bg-surface-elevated: #1E293B;
+      --border: #334155;
+      --border-subtle: #1E293B;
+      --text: #F8FAFC;
+      --text-muted: #94A3B8;
+      --text-dim: #64748B;
+      
+      --accent-blue: #38BDF8;
+      --accent-purple: #A855F7;
+      --accent-green: #34D399;
+      --accent-amber: #FBBF24;
+      --accent-pink: #F472B6;
+      
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Fira Code', Consolas, Menlo, monospace;
+      
+      --sidebar-width: 420px;
+      --header-height: 64px;
+      --scenario-bar-height: 56px;
+    }
+    
+    [data-theme="light"] {
+      --bg: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-surface-elevated: #F1F5F9;
+      --border: #CBD5E1;
+      --border-subtle: #E2E8F0;
+      --text: #0F172A;
+      --text-muted: #475569;
+      --text-dim: #94A3B8;
+      
+      --accent-blue: #0284C7;
+      --accent-purple: #7E22CE;
+      --accent-green: #059669;
+      --accent-amber: #D97706;
+      --accent-pink: #DB2777;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+
+    /* --- TOP HEADER --- */
+    .app-header {
+      height: var(--header-height);
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 40;
+      position: relative;
+    }
+
+    .header-branding {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .app-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.2px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .app-version {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      background: var(--bg-surface-elevated);
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px 7px 32px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: var(--text);
+      width: 240px;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+    .search-input:focus {
+      border-color: var(--accent-blue);
+      width: 280px;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      width: 14px;
+      height: 14px;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-elevated);
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .btn:hover {
+      background: var(--border);
+      border-color: var(--text-muted);
+    }
+    .btn-primary {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+    .btn-primary:hover {
+      background: var(--accent-blue);
+      color: #000;
+    }
+    .app-version:empty { display: none; }
+    body.in-studio {
+      --header-height: 0px;
+      --scenario-bar-height: 44px;
+    }
+    body.in-studio .app-header { display: none; }
+    body.in-studio .scenario-bar {
+      padding: 0 16px;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    body.in-studio .scenario-bar::-webkit-scrollbar { display: none; }
+    body.in-studio .search-input {
+      width: 195px;
+      padding: 5px 10px 5px 30px;
+      border-radius: 7px;
+      font-size: 12px;
+    }
+    body.in-studio .search-input:focus { width: 230px; }
+    body.in-studio .btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    body.in-studio .overlay-controls {
+      flex-wrap: nowrap;
+      margin-left: auto;
+    }
+
+    /* --- SCENARIO BAR (Guided Story Walkthroughs) --- */
+    .scenario-bar {
+      height: var(--scenario-bar-height);
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 30;
+      position: relative;
+    }
+
+    .scenario-selector {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scenario-tab {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+    .scenario-tab:hover {
+      color: var(--text);
+      background: var(--bg-surface-elevated);
+    }
+    .scenario-tab.active {
+      background: var(--bg-surface-elevated);
+      border-color: var(--border);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .scenario-indicator {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .stepper-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--bg);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    /* --- MAIN VIEWPORT CANVAS --- */
+    .canvas-container {
+      position: absolute;
+      top: calc(var(--header-height) + var(--scenario-bar-height));
+      left: 0;
+      right: 0;
+      bottom: 0;
+      overflow: hidden;
+      cursor: grab;
+      background-image: 
+        radial-gradient(circle at 1px 1px, var(--border-subtle) 1px, transparent 0);
+      background-size: 24px 24px;
+    }
+    .canvas-container.panning {
+      cursor: grabbing;
+    }
+
+    #mapSvg {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+    }
+
+    /* --- SVG ARCHITECTURAL ZONES --- */
+    .zone-rect {
+      fill: var(--zone-bg);
+      stroke: var(--zone-border);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 4;
+      rx: 12px;
+      transition: all 0.3s ease;
+    }
+
+    .zone-header-text {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      fill: var(--zone-color);
+    }
+
+    .zone-subtitle-text {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 400;
+      fill: var(--text-dim);
+    }
+
+    /* --- SVG NODES (Boxes) --- */
+    .node-group {
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .node-group:hover .node-card {
+      stroke-width: 2px;
+      stroke: var(--text-muted);
+      filter: brightness(1.1);
+    }
+    .node-group.selected .node-card {
+      stroke-width: 2.5px;
+      stroke: var(--accent-blue);
+      fill: var(--bg-surface-elevated);
+    }
+    .node-group.active-scenario .node-card {
+      stroke: var(--scenario-color, var(--accent-blue));
+      stroke-width: 2px;
+      filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.25));
+    }
+    .node-group.dimmed {
+      opacity: 0.25;
+      filter: grayscale(0.8);
+    }
+    .node-group.focus-dimmed {
+      opacity: 0.22;
+      filter: grayscale(0.7);
+    }
+
+    .node-card {
+      fill: var(--bg-surface);
+      stroke: var(--border);
+      stroke-width: 1.5;
+      rx: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .node-title {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      fill: var(--text);
+    }
+
+    .node-meta {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      fill: var(--text-dim);
+    }
+
+    .node-tag {
+      font-family: var(--font-sans);
+      font-size: 9.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    /* --- CONNECTORS (Edges & Sockets) --- */
+    .edge-line {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: all 0.25s ease;
+    }
+    .edge-line.active-flow {
+      stroke: var(--scenario-color, var(--accent-blue));
+      stroke-width: 2.5;
+      stroke-dasharray: 6 4;
+      animation: dashFlow 1s linear infinite;
+    }
+    .edge-line.dimmed {
+      opacity: 0.15;
+    }
+    body.dense-edges .edge-line {
+      opacity: 0.22;
+      stroke-width: 1.1;
+    }
+    .edge-line.focus-dimmed {
+      opacity: 0.08;
+    }
+    .edge-line.focus-out, body.dense-edges .edge-line.focus-out {
+      stroke: var(--accent-blue);
+      stroke-width: 2.3;
+      opacity: 0.95;
+    }
+    .edge-line.focus-in, body.dense-edges .edge-line.focus-in {
+      stroke: var(--accent-green);
+      stroke-width: 2.3;
+      opacity: 0.95;
+    }
+
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -20;
+      }
+    }
+
+    .edge-particle {
+      fill: var(--scenario-color, var(--accent-blue));
+      filter: drop-shadow(0 0 4px var(--scenario-color, var(--accent-blue)));
+    }
+    .bridge-edge-table {
+      fill: none;
+      stroke: #06B6D4;
+      stroke-width: 2;
+      stroke-dasharray: 6 4;
+      cursor: pointer;
+      opacity: 0.85;
+    }
+    .bridge-edge-table:hover {
+      stroke-width: 3;
+      opacity: 1;
+    }
+    .bridge-edge-api {
+      fill: none;
+      stroke: #A855F7;
+      stroke-width: 2;
+      stroke-dasharray: 5 3;
+      cursor: pointer;
+      opacity: 0.85;
+    }
+    .bridge-edge-api:hover {
+      stroke-width: 3;
+      opacity: 1;
+    }
+    .overlay-controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+    .overlay-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .overlay-toggle:hover {
+      border-color: var(--accent-blue);
+      color: var(--text-primary);
+    }
+    .overlay-toggle.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent-blue);
+      color: var(--text-primary);
+    }
+    .node-group.diag-spof .node-card {
+      stroke: #EF4444 !important;
+      stroke-width: 2.5 !important;
+      filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.45));
+    }
+    .node-group.diag-bottleneck .node-card {
+      stroke: #F59E0B !important;
+      stroke-width: 2.5 !important;
+      filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.45));
+    }
+    .mst-edge {
+      fill: none;
+      stroke: #14B8A6;
+      stroke-width: 3;
+      opacity: 0.9;
+    }
+    .ghost-card {
+      fill: rgba(249, 115, 22, 0.08);
+      stroke: #F97316;
+      stroke-width: 1.5;
+      stroke-dasharray: 5 3;
+      rx: 8;
+    }
+    .diag-metrics-pill {
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding: 3px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg-card);
+      white-space: nowrap;
+    }
+    .diag-bridge-edge {
+      fill: none;
+      stroke: #EF4444;
+      stroke-width: 2.5;
+      stroke-dasharray: 6 3;
+      filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.5));
+    }
+    .node-group.diag-blindspot .node-card {
+      stroke: #F97316 !important;
+      stroke-width: 2 !important;
+      stroke-dasharray: 5 3;
+    }
+    .diag-badge-spof, .diag-badge-bn { display: none; pointer-events: none; }
+    .node-group.diag-spof .diag-badge-spof { display: block; }
+    .node-group.diag-bottleneck .diag-badge-bn { display: block; }
+    .mst-edge { filter: drop-shadow(0 0 5px rgba(20, 184, 166, 0.45)); }
+
+    /* --- DIAGNOSTICS STUDIO SIDE PANELS --- */
+    .diag-panel {
+      position: absolute;
+      top: calc(var(--header-height) + var(--scenario-bar-height));
+      bottom: 0;
+      width: 268px;
+      background: var(--bg-surface);
+      border-color: var(--border);
+      z-index: 35;
+      display: none;
+      flex-direction: column;
+      padding: 14px;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .diag-left-panel { left: 0; border-right: 1px solid var(--border); }
+    .diag-right-panel { right: 0; border-left: 1px solid var(--border); width: 286px; }
+    body.diag-mode .diag-panel { display: flex; }
+    body.diag-mode .canvas-hud-controls { right: 306px; }
+    .diag-panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .diag-switch-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-elevated);
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .diag-switch-card:hover { border-color: var(--accent-blue); }
+    .diag-switch-card.active { border-color: var(--accent-blue); background: rgba(56, 189, 248, 0.08); }
+    .diag-switch-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .diag-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .diag-switch-label { font-size: 12px; font-weight: 600; color: var(--text); }
+    .diag-switch-sub { font-size: 11px; color: var(--text-dim); }
+    .diag-switch-pill {
+      width: 32px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--border);
+      position: relative;
+      flex-shrink: 0;
+      transition: background 0.15s ease;
+    }
+    .diag-switch-pill::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.15s ease;
+    }
+    .diag-switch-card.active .diag-switch-pill { background: var(--accent-blue); }
+    .diag-switch-card.active .diag-switch-pill::after { transform: translateX(14px); }
+    .diag-gauge-card {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .diag-gauge-label { font-size: 11px; color: var(--text-dim); font-weight: 600; }
+    .diag-gauge-val { font-size: 18px; font-weight: 700; color: var(--text); margin-top: 2px; }
+    .diag-gauge-sub { font-size: 10.5px; color: var(--text-dim); margin-top: 2px; }
+    .diag-findings-list { display: flex; flex-direction: column; gap: 6px; }
+    .diag-finding-item {
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-elevated);
+      cursor: pointer;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text);
+    }
+    .diag-finding-item:hover { border-color: var(--accent-blue); }
+    .diag-finding-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+      display: block;
+    }
+
+    /* --- SLIDE-OVER CODE & CITATIONS DRAWER (NotebookLM Style) --- */
+    .drawer-overlay {
+      position: absolute;
+      top: calc(var(--header-height) + var(--scenario-bar-height));
+      right: 0;
+      bottom: 0;
+      width: var(--sidebar-width);
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: -10px 0 30px rgba(0, 0, 0, 0.4);
+    }
+    .drawer-overlay.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      background: var(--bg);
+    }
+
+    .drawer-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .drawer-type {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-blue);
+      margin-top: 4px;
+    }
+
+    .drawer-close {
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+    }
+    .drawer-close:hover {
+      color: var(--text);
+      background: var(--bg-surface-elevated);
+    }
+
+    .drawer-content {
+      padding: 16px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .drawer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .drawer-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .drawer-accordion {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .acc-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .acc-item.open {
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .acc-header {
+      width: 100%;
+      background: var(--bg-surface-elevated);
+      border: none;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--text);
+      text-align: left;
+      transition: background 0.15s ease;
+    }
+    .acc-header:hover {
+      filter: brightness(1.06);
+    }
+
+    .acc-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      color: var(--text-muted);
+    }
+    .acc-item.open .acc-title {
+      color: var(--text);
+    }
+
+    .acc-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    .acc-count {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .acc-sev-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .acc-sev-chip {
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+    }
+    .acc-sev-chip.v-bug { color: #f43f5e; border-color: rgba(244, 63, 94, 0.35); }
+    .acc-sev-chip.v-risk { color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); }
+    .acc-sev-chip.v-ok { color: #34d399; border-color: rgba(52, 211, 153, 0.35); }
+    .acc-sev-chip.v-info { color: var(--accent-blue); border-color: rgba(56, 189, 248, 0.35); }
+
+    .acc-chevron {
+      font-size: 11px;
+      color: var(--text-dim);
+      transition: transform 0.18s ease;
+    }
+    .acc-item.open .acc-chevron {
+      transform: rotate(180deg);
+      color: var(--accent-blue);
+    }
+
+    .acc-body {
+      display: none;
+      padding: 10px 12px;
+      flex-direction: column;
+      gap: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .acc-item.open .acc-body {
+      display: flex;
+    }
+
+    .review-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 2px;
+    }
+    .review-tab {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .review-tab:hover {
+      border-color: var(--accent-blue);
+      color: var(--text);
+    }
+    .review-tab.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+    .review-tab.active.v-bug { background: rgba(244, 63, 94, 0.16); border-color: #f43f5e; color: #f43f5e; }
+    .review-tab.active.v-risk { background: rgba(251, 191, 36, 0.16); border-color: #fbbf24; color: #fbbf24; }
+    .review-tab.active.v-ok { background: rgba(52, 211, 153, 0.16); border-color: #34d399; color: #34d399; }
+
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .file-citation-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .file-citation-card:hover {
+      border-color: var(--accent-blue);
+    }
+    .drawer-ai-btn {
+      flex: 1 1 auto;
+      width: auto;
+      padding: 6px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-blue);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .drawer-ai-btn:hover {
+      background: var(--accent-blue);
+      color: #090D16;
+    }
+    .arch-review-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent-blue);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .arch-review-card.v-bug { border-left-color: #f43f5e; }
+    .arch-review-card.v-risk { border-left-color: #fbbf24; }
+    .arch-review-card.v-ok { border-left-color: #34d399; }
+    .arch-review-badge {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 4px;
+    }
+
+    .code-method-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .code-method-item {
+      background: var(--bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      border-left: 3px solid var(--accent-purple);
+    }
+
+    .rule-bullet-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rule-bullet-item {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      padding-left: 14px;
+      position: relative;
+    }
+    .rule-bullet-item::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--accent-amber);
+      font-weight: bold;
+    }
+
+    .connected-nodes-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .connected-pill {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      padding: 4px 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .connected-pill:hover {
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+      background: var(--bg-surface-elevated);
+    }
+
+    /* --- SCENARIO STEP INFO OVERLAY (Bottom Floating) --- */
+    .scenario-floating-card {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      max-width: 480px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--scenario-color, var(--accent-blue));
+      border-radius: 8px;
+      padding: 16px 20px;
+      z-index: 45;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      display: none;
+    }
+    .scenario-floating-card.active {
+      display: block;
+      animation: fadeInUp 0.2s ease;
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .floating-step-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .floating-step-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* --- CANVAS CONTROLS (Bottom Right) --- */
+    .canvas-hud-controls {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+      z-index: 40;
+    }
+
+    .hud-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .hud-btn:hover {
+      background: var(--bg-surface-elevated);
+      color: var(--text);
+    }
+  </style>
+</head>
+<body data-theme="dark">
+
+  <!-- TOP HEADER -->
+  <header class="app-header">
+    <div class="header-branding">
+      <div class="brand-badge">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M3 12h4m10 0h4M12 3v4m0 10v4"></path>
+        </svg>
+        <span data-i18n="brand">ARCH-MAP</span>
+      </div>
+      <div class="app-title">
+        Open WebUI
+        <span class="app-version"></span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="searchInput" class="search-input" data-i18n-placeholder="search" placeholder="Search (Ctrl+K)...">
+      </div>
+
+      <button id="btnThemeToggle" class="btn" data-i18n-title="theme" title="Toggle theme">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="1" x2="12" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line>
+          <line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+      </button>
+
+      <button id="btnResetView" class="btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+        <span data-i18n="reset">Reset view</span>
+      </button>
+
+      <button id="btnExportSvg" class="btn" data-i18n="export_svg" data-i18n-title="export_svg_t" title="Download SVG">⬇ SVG</button>
+    </div>
+  </header>
+
+  <!-- SCENARIO WALKTHROUGH BAR -->
+  <div class="scenario-bar">
+    <div class="scenario-selector" id="scenarioList">
+      <!-- Injected dynamically via JS -->
+    </div>
+
+    <div class="stepper-controls" id="stepperControls" style="display: none;">
+      <span class="step-badge" id="stepCounter">1 / 1</span>
+      <button id="btnPrevStep" class="btn" data-i18n="prev">Previous</button>
+      <button id="btnNextStep" class="btn btn-primary" data-i18n="next">Next step</button>
+      <button id="btnPlayScenario" class="btn">▶ Play</button>
+      <button id="btnCloseScenario" class="btn" data-i18n="close">✕ Close</button>
+    </div>
+    <div class="overlay-controls" id="overlayControls"></div>
+  </div>
+
+  <!-- VIEWPORT SVG CANVAS -->
+  <div class="canvas-container" id="canvasContainer">
+    <svg id="mapSvg">
+      <defs>
+        <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="var(--border)" />
+        </marker>
+        <marker id="arrowhead-active" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="var(--scenario-color, #38BDF8)" />
+        </marker>
+        <marker id="arrowhead-api" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#A855F7" />
+        </marker>
+      </defs>
+      <g id="viewportGroup">
+        <g id="zonesLayer"></g>
+        <g id="edgesLayer"></g>
+        <g id="bridgeDiagLayer" style="display: none;"></g>
+        <g id="mstLayer" style="display: none;"></g>
+        <g id="bridgeTableLayer" style="display: none;"></g>
+        <g id="bridgeApiLayer" style="display: none;"></g>
+        <g id="nodesLayer"></g>
+        <g id="ghostLayer" style="display: none;"></g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- DIAGNOSTICS STUDIO SIDE PANELS (OFF BY DEFAULT) -->
+  <aside class="diag-panel diag-left-panel" id="diagLeftPanel">
+    <div class="diag-panel-title" id="diagLeftTitle">Analysis Modules</div>
+    <div id="diagSwitchList" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </aside>
+  <aside class="diag-panel diag-right-panel" id="diagRightPanel">
+    <div class="diag-panel-title" id="diagRightTitle">Audit Report & Metrics</div>
+    <div id="diagGaugesBox" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <div class="diag-panel-title" id="diagFindingsTitle" style="margin-top:4px;">Structural Findings</div>
+    <div class="diag-findings-list" id="diagFindingsList"></div>
+  </aside>
+
+  <!-- FLOATING SCENARIO CARD -->
+  <div class="scenario-floating-card" id="scenarioFloatingCard">
+    <div class="floating-step-title" id="floatingStepTitle"></div>
+    <div class="floating-step-desc" id="floatingStepDesc"></div>
+  </div>
+
+  <!-- SLIDE-OVER CODE DRAWER (NotebookLM Style) -->
+  <aside class="drawer-overlay" id="codeDrawer">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-title" id="drawerTitle"></div>
+        <div class="drawer-type" id="drawerType"></div>
+      </div>
+      <button class="drawer-close" id="btnCloseDrawer">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-content">
+      <div class="drawer-actions">
+        <button class="drawer-ai-btn" id="btnCopyArchContext" data-i18n="copy_ai">📋 Copy AI Context</button>
+        <button class="drawer-ai-btn" id="btnArchOpenMindmap" data-i18n="open_mindmap" style="display:none;">🧠 Show in Mind Map</button>
+        <button class="drawer-ai-btn" id="btnArchOpenFlow" data-i18n="open_flow" style="display:none;">🔀 Inspect in Flow Map</button>
+      </div>
+
+      <div class="drawer-accordion" id="drawerAccordion">
+        <div class="acc-item" id="drawerReviewsSection" style="display:none;">
+          <button type="button" class="acc-header" aria-expanded="false">
+            <span class="acc-title" data-i18n="lbl_reviews">AI Review Verdicts</span>
+            <span class="acc-meta">
+              <span class="acc-sev-badges" id="drawerReviewsSummary"></span>
+              <span class="acc-chevron">▾</span>
+            </span>
+          </button>
+          <div class="acc-body">
+            <div class="review-tabs" id="drawerReviewsTabs"></div>
+            <div id="drawerReviewsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+        </div>
+
+        <div class="acc-item" id="drawerOverviewSection">
+          <button type="button" class="acc-header" aria-expanded="false">
+            <span class="acc-title" data-i18n="lbl_overview">Source &amp; Responsibility</span>
+            <span class="acc-meta">
+              <span class="acc-chevron">▾</span>
+            </span>
+          </button>
+          <div class="acc-body">
+            <div class="drawer-section" id="drawerFileWrap">
+              <div class="section-label" data-i18n="lbl_source">Kaynak Kod Konumu (Source Truth)</div>
+              <div class="file-citation-card" id="drawerFileCard" data-i18n-title="copy_path_hint" title="Click to copy path">
+                <span id="drawerFilePath"></span>
+                <span id="drawerLoc" style="color: var(--text-dim);"></span>
+              </div>
+            </div>
+            <div class="drawer-section" id="drawerSummaryWrap">
+              <div class="section-label" data-i18n="lbl_summary">Mimari Sorumluluk</div>
+              <p id="drawerSummary" style="font-size: 13px; color: var(--text-muted); line-height: 1.5;"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="acc-item" id="drawerMethodsSection">
+          <button type="button" class="acc-header" aria-expanded="false">
+            <span class="acc-title" data-i18n="lbl_methods">Kritik Fonksiyon ve Sinyaller</span>
+            <span class="acc-meta">
+              <span class="acc-count" id="drawerMethodsCount">0</span>
+              <span class="acc-chevron">▾</span>
+            </span>
+          </button>
+          <div class="acc-body">
+            <ul class="code-method-list" id="drawerMethods"></ul>
+          </div>
+        </div>
+
+        <div class="acc-item" id="drawerRulesSection">
+          <button type="button" class="acc-header" aria-expanded="false">
+            <span class="acc-title" data-i18n="lbl_rules">İş Kuralları ve Güvenlik Standartları</span>
+            <span class="acc-meta">
+              <span class="acc-count" id="drawerRulesCount">0</span>
+              <span class="acc-chevron">▾</span>
+            </span>
+          </button>
+          <div class="acc-body">
+            <ul class="rule-bullet-list" id="drawerRules"></ul>
+          </div>
+        </div>
+
+        <div class="acc-item" id="drawerLinksSection">
+          <button type="button" class="acc-header" aria-expanded="false">
+            <span class="acc-title" data-i18n="lbl_links">Bağlantılı Mimari Bileşenler</span>
+            <span class="acc-meta">
+              <span class="acc-count" id="drawerLinksCount">0</span>
+              <span class="acc-chevron">▾</span>
+            </span>
+          </button>
+          <div class="acc-body">
+            <div class="connected-nodes-pills" id="drawerConnectedPills"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CANVAS HUD CONTROLS -->
+  <div class="canvas-hud-controls">
+    <button class="hud-btn" id="btnZoomIn">+</button>
+    <button class="hud-btn" id="btnZoomReset">100%</button>
+    <button class="hud-btn" id="btnZoomOut">-</button>
+  </div>
+
+  <!-- EMBEDDED ARCHITECTURE DATA -->
+  <script>
+    const ARCH_DATA = {"system_name": "Open WebUI", "version": "", "description": "", "lang": "en", "zones": [{"id": "presentation", "name": "Layer 1: Presentation \u0026 Entry Points", "subtitle": "UI, views, routes, controllers, CLI", "color": "#3B82F6"}, {"id": "domain", "name": "Layer 3: Domain \u0026 Core Logic", "subtitle": "Business rules, models, pure engines, shared utilities", "color": "#10B981"}, {"id": "persistence", "name": "Layer 4: Data \u0026 Infrastructure", "subtitle": "Databases, repositories, storage, integrations", "color": "#F59E0B"}, {"id": "tooling", "name": "Layer 5: Tests \u0026 Tooling", "subtitle": "Tests, scripts and developer tooling", "color": "#64748B"}, {"id": "other", "name": "Modules", "subtitle": "Project modules", "color": "#38BDF8"}], "nodes": [{"id": "mod_backend", "zone_id": "other", "title": "Backend", "type": "Module · 1 file", "file": "backend/lock-licenses.py", "files": ["backend/lock-licenses.py"], "loc": "L29", "summary": "1 file, 0 classes, 1 functions.", "methods": ["notice() — backend/lock-licenses.py:29"], "rules": []}, {"id": "mod_backend_2", "zone_id": "persistence", "title": "Backend", "type": "Module · 5 files", "file": "backend/open_webui/internal/db.py", "files": ["backend/open_webui/internal/db.py", "backend/open_webui/storage/provider.py", "backend/open_webui/migrations/util.py", "backend/open_webui/migrations/env.py", "backend/open_webui/static/loader.js"], "loc": "L49", "summary": "5 files, 7 classes, 28 functions. Depends on: Models, Open Webui, Components, Utils Used by: Models, Routers, Versions, Utils", "methods": ["JSONField — backend/open_webui/internal/db.py:172 — Store arbitrary Python objects as JSON-encoded TEXT.", "RDSIAMTokenAuth — backend/open_webui/internal/db.py:212", "StorageProvider — backend/open_webui/storage/provider.py:45", "LocalStorageProvider — backend/open_webui/storage/provider.py:63", "S3StorageProvider — backend/open_webui/storage/provider.py:110", "GCSStorageProvider — backend/open_webui/storage/provider.py:219", "AzureStorageProvider — backend/open_webui/storage/provider.py:283", "_pop_first() — backend/open_webui/internal/db.py:49 — Pop a single-valued query param, returning ``None`` if absent."], "rules": []}, {"id": "mod_backend_open_webui", "zone_id": "other", "title": "Open Webui", "type": "Module · 8 files", "file": "backend/open_webui/env.py", "files": ["backend/open_webui/env.py", "backend/open_webui/config.py", "backend/open_webui/events.py", "backend/open_webui/constants.py", "backend/open_webui/runs.py", "backend/open_webui/__init__.py", "backend/open_webui/main.py", "backend/open_webui/functions.py"], "loc": "L84", "summary": "8 files, 19 classes, 114 functions. Depends on: Routers, Utils, Models, Components Used by: Routers, Utils, Vector, Open Webui", "methods": ["JSONFormatter — backend/open_webui/env.py:84 — Format log records as single-line JSON objects for structured logging.", "EndpointFilter — backend/open_webui/config.py:58", "BannerModel — backend/open_webui/config.py:2328", "EventDefinition — backend/open_webui/events.py:44", "EventDefinitions — backend/open_webui/events.py:61", "Event — backend/open_webui/events.py:1057", "WebhookEventSink — backend/open_webui/events.py:1202", "NotificationEventSink — backend/open_webui/events.py:1216"], "rules": []}, {"id": "mod_backend_open_webui_2", "zone_id": "domain", "title": "Open Webui", "type": "Module · 5 files", "file": "backend/open_webui/retrieval/utils.py", "files": ["backend/open_webui/retrieval/utils.py", "backend/open_webui/retrieval/external.py", "backend/open_webui/utils/runtimes/__init__.py", "backend/open_webui/utils/videos/connections.py", "backend/open_webui/retrieval/splitters.py"], "loc": "L68", "summary": "5 files, 7 classes, 111 functions. Depends on: Models, Open Webui, Utils, Open Webui Used by: Routers, Utils, Open Webui, Web", "methods": ["RerankCompressor — backend/open_webui/retrieval/utils.py:1921", "_Stream — backend/open_webui/utils/runtimes/__init__.py:468", "Reach — backend/open_webui/utils/runtimes/__init__.py:563", "TextSplitter — backend/open_webui/retrieval/splitters.py:12", "RecursiveCharacterTextSplitter — backend/open_webui/retrieval/splitters.py:44", "TokenTextSplitter — backend/open_webui/retrieval/splitters.py:105", "MarkdownHeaderTextSplitter — backend/open_webui/retrieval/splitters.py:132", "is_youtube_url() — backend/open_webui/retrieval/utils.py:68"], "rules": []}, {"id": "mod_backend_open_webui_3", "zone_id": "domain", "title": "Open Webui", "type": "Module · 9 files", "file": "backend/open_webui/utils/images/connections.py", "files": ["backend/open_webui/utils/images/connections.py", "backend/open_webui/utils/mcp/client.py", "backend/open_webui/utils/mcp/apps.py", "backend/open_webui/tools/builtin.py", "backend/open_webui/tools/knowledge_fs.py", "backend/open_webui/utils/images/comfyui.py", "backend/open_webui/tools/visualizations.py", "backend/open_webui/utils/mcp/tether.py", "backend/open_webui/tools/__init__.py"], "loc": "L47", "summary": "9 files, 22 classes, 152 functions. Depends on: Utils, Models, Routers, Open Webui Used by: Utils, Routers, Open Webui, Open Webui", "methods": ["OAuthTokenAuth — backend/open_webui/utils/mcp/client.py:54 — Resolve current credentials per request and recover from a rejected token.", "MCPClient — backend/open_webui/utils/mcp/client.py:83", "MCPAppResult — backend/open_webui/utils/mcp/apps.py:16", "TodoItem — backend/open_webui/tools/builtin.py:4374", "ModelFields — backend/open_webui/tools/builtin.py:4462", "ToolFields — backend/open_webui/tools/builtin.py:4595", "AutomationPromptForm — backend/open_webui/tools/builtin.py:4694", "AutomationCodeForm — backend/open_webui/tools/builtin.py:4700"], "rules": []}, {"id": "mod_backend_open_webui_4", "zone_id": "domain", "title": "Open Webui", "type": "Module · 17 files", "file": "backend/open_webui/socket/apps.py", "files": ["backend/open_webui/socket/apps.py", "backend/open_webui/socket/main.py", "backend/open_webui/utils/machines/__init__.py", "backend/open_webui/utils/machines/managed.py", "backend/open_webui/socket/utils.py", "backend/open_webui/utils/machines/ssh.py", "backend/open_webui/utils/machines/tunnel.py", "backend/open_webui/utils/machines/local.py", "backend/open_webui/socket/encryption.py", "backend/open_webui/socket/comments.py", "backend/open_webui/utils/telemetry/metrics.py", "backend/open_webui/utils/telemetry/instrumentors.py", "backend/open_webui/socket/redis_room_channels.py", "backend/open_webui/utils/telemetry/setup.py", "backend/open_webui/utils/telemetry/logs.py", "backend/open_webui/utils/telemetry/constants.py", "backend/open_webui/utils/telemetry/__init__.py"], "loc": "L37", "summary": "17 files, 28 classes, 183 functions. Depends on: Models, Utils, Open Webui, Components Used by: Versions, Routers, Utils, Open Webui", "methods": ["JSON — backend/open_webui/socket/apps.py:37", "JSONPacket — backend/open_webui/socket/apps.py:45", "AppHistoryRequest — backend/open_webui/socket/apps.py:54", "AppConnection — backend/open_webui/socket/apps.py:66", "AppConnections — backend/open_webui/socket/apps.py:275", "JSONOnlyPacket — backend/open_webui/socket/main.py:97 — Packet class for JSON-serializable payloads only, skipping python-socketio's per-emit binary scan.", "ItemAccess — backend/open_webui/socket/main.py:824", "MachineError — backend/open_webui/utils/machines/__init__.py:97"], "rules": []}, {"id": "mod_backend_open_webui_5", "zone_id": "domain", "title": "Open Webui", "type": "Module · 35 files", "file": "backend/open_webui/utils/access_control/__init__.py", "files": ["backend/open_webui/utils/access_control/__init__.py", "backend/open_webui/utils/access_control/folders.py", "backend/open_webui/retrieval/loaders/base.py", "backend/open_webui/utils/access_control/files.py", "backend/open_webui/utils/access_control/notes.py", "backend/open_webui/utils/access_control/tasks.py", "backend/open_webui/utils/access_control/canvases.py", "backend/open_webui/utils/agents/acp.py", "backend/open_webui/utils/access_control/artifacts.py", "backend/open_webui/utils/agents/session.py", "backend/open_webui/utils/agents/discovery.py", "backend/open_webui/utils/agents/__init__.py", "backend/open_webui/retrieval/loaders/main.py", "backend/open_webui/retrieval/loaders/youtube.py", "backend/open_webui/utils/access_control/automations.py", "backend/open_webui/retrieval/models/base_reranker.py", "backend/open_webui/retrieval/loaders/mineru.py", "backend/open_webui/retrieval/loaders/mistral.py", "backend/open_webui/retrieval/loaders/local.py", "backend/open_webui/utils/agents/output.py", "backend/open_webui/utils/agents/runner.py", "backend/open_webui/retrieval/loaders/datalab_marker.py", "backend/open_webui/utils/agents/codex.py", "backend/open_webui/utils/agents/transport.py", "backend/open_webui/utils/agents/claude_code.py", "backend/open_webui/retrieval/loaders/pdf.py", "backend/open_webui/utils/agents/pi.py", "backend/open_webui/retrieval/loaders/paddleocr_vl.py", "backend/open_webui/retrieval/loaders/microsoft_web_iq.py", "backend/open_webui/retrieval/models/decisions.py", "backend/open_webui/retrieval/models/colbert.py", "backend/open_webui/retrieval/loaders/external_document.py", "backend/open_webui/retrieval/loaders/tavily.py", "backend/open_webui/retrieval/models/external.py", "backend/open_webui/retrieval/loaders/external_web.py"], "loc": "L22", "summary": "35 files, 37 classes, 63 functions. Depends on: Models, Utils, Routers, Open Webui Used by: Routers, Utils, Open Webui, Open Webui", "methods": ["Document — backend/open_webui/retrieval/loaders/base.py:8", "BaseLoader — backend/open_webui/retrieval/loaders/base.py:13", "Client — backend/open_webui/utils/agents/acp.py:10", "ExcelLoader — backend/open_webui/retrieval/loaders/main.py:110", "CSVLoaderWithSummary — backend/open_webui/retrieval/loaders/main.py:171", "TikaLoader — backend/open_webui/retrieval/loaders/main.py:200", "DoclingLoader — backend/open_webui/retrieval/loaders/main.py:241", "Loader — backend/open_webui/retrieval/loaders/main.py:357"], "rules": []}, {"id": "mod_backend_open_webui_migrations_versions", "zone_id": "persistence", "title": "Versions", "type": "Module · 91 files", "file": "backend/open_webui/migrations/versions/59d393357c0c_rename_notification_events.py", "files": ["backend/open_webui/migrations/versions/59d393357c0c_rename_notification_events.py", "backend/open_webui/migrations/versions/3ff2c63645b8_reshape_config_to_per_key_rows.py", "backend/open_webui/migrations/versions/5e7a2c9d4b13_move_chat_history_to_chat_message.py", "backend/open_webui/migrations/versions/f1e2d3c4b5a6_add_access_grant_table.py", "backend/open_webui/migrations/versions/374d2f66af06_add_prompt_history_table.py", "backend/open_webui/migrations/versions/b10670c03dd5_update_user_table.py", "backend/open_webui/migrations/versions/8452d01d26d7_add_chat_message_table.py", "backend/open_webui/migrations/versions/9a1b2c3d4e5f_add_current_message_id_to_chat.py", "backend/open_webui/migrations/versions/7e5b5dc7342b_init.py", "backend/open_webui/migrations/versions/c1d2e3f4a5b6_add_shared_chat_table.py", "backend/open_webui/migrations/versions/3e0e00844bb0_add_knowledge_file_table.py", "backend/open_webui/migrations/versions/b7d4f1a2c960_add_resource_tag.py", "backend/open_webui/migrations/versions/37f288994c47_add_group_member_table.py", "backend/open_webui/migrations/versions/1af9b942657b_migrate_tags.py", "backend/open_webui/migrations/versions/56359461a091_add_calendar_tables.py", "backend/open_webui/migrations/versions/2f1211949ecc_update_message_and_channel_member_table.py", "backend/open_webui/migrations/versions/242a2047eae0_update_chat_table.py", "backend/open_webui/migrations/versions/d8f2a6c41e7b_add_tasks.py", "backend/open_webui/migrations/versions/4de81c2a3af1_add_pinned_note_table.py", "backend/open_webui/migrations/versions/68fed817af47_automation_triggers_and_actions.py", "backend/open_webui/migrations/versions/90ef40d4714e_update_channel_and_channel_members_table.py", "backend/open_webui/migrations/versions/6a39f3d8e55c_add_knowledge_table.py", "backend/open_webui/migrations/versions/f0bd01a18a3d_add_unique_normalized_user_email_index.py", "backend/open_webui/migrations/versions/4ace53fd72c8_update_folder_table_datetime.py", "backend/open_webui/migrations/versions/3ab32c4b8f59_update_tags.py", "backend/open_webui/migrations/versions/96798982c779_add_team_tables.py", "backend/open_webui/migrations/versions/c29facfe716b_update_file_table_path.py", "backend/open_webui/migrations/versions/d4e5f6a7b8c9_add_automation_tables.py", "backend/open_webui/migrations/versions/461111b60977_add_missing_primary_keys_to_legacy_.py", "backend/open_webui/migrations/versions/3c9b0ca343fd_add_knowledge_directory_table.py", "backend/open_webui/migrations/versions/3781e22d8b01_update_message_table.py", "backend/open_webui/migrations/versions/922e7a387820_add_group_table.py", "backend/open_webui/migrations/versions/d4c1a8e37b62_add_chat_timer_at_and_chat_indexes.py", "backend/open_webui/migrations/versions/b7e4c2a9d1f3_rename_chat_tasks_to_todos.py", "backend/open_webui/migrations/versions/8c91f49f5dfb_add_calendar_event_alert_at.py", "backend/open_webui/migrations/versions/99c4f364b9c2_add_note_link_and_note_history.py", "backend/open_webui/migrations/versions/38d63c18f30f_add_oauth_session_table.py", "backend/open_webui/migrations/versions/6d09d1bf1f23_repair_double_encoded_user_oauth.py", "backend/open_webui/migrations/versions/f8c0e5b134cd_add_tool_history_and_function_history.py", "backend/open_webui/migrations/versions/018012973d35_add_indexes.py", "backend/open_webui/migrations/versions/e3b7a1c95d24_add_artifact_tables.py", "backend/open_webui/migrations/versions/b475faffe76a_archive_users.py", "backend/open_webui/migrations/versions/7d2f4b9c1e60_add_resource_pin_table.py", "backend/open_webui/migrations/versions/6283dc0e4d8d_add_channel_file_table.py", "backend/open_webui/migrations/versions/d6a8c3f912ab_add_skill_history.py", "backend/open_webui/migrations/versions/c440947495f3_add_chat_file_table.py", "backend/open_webui/migrations/versions/e7b9d4a023bc_add_model_history.py", "backend/open_webui/migrations/versions/c69f45358db4_add_folder_table.py", "backend/open_webui/migrations/versions/57c599a3cb57_add_channel_table.py", "backend/open_webui/migrations/versions/959eaac8f909_add_automation_folder_id.py", "backend/open_webui/migrations/versions/81cc2ce44d79_update_channel_file_and_knowledge_table.py", "backend/open_webui/migrations/versions/e42c8f710a36_add_notification_inbox.py", "backend/open_webui/migrations/versions/3b7e1c9a5f20_hash_api_keys.py", "backend/open_webui/migrations/versions/c41f8d9e2a10_add_resource_comments.py", "backend/open_webui/migrations/versions/c92da83b017f_add_apps.py", "backend/open_webui/migrations/versions/ca81bd47c050_add_config_table.py", "backend/open_webui/migrations/versions/af906e964978_add_feedback_table.py", "backend/open_webui/migrations/versions/c4a9e2f71b36_add_canvas.py", "backend/open_webui/migrations/versions/7b3f2a9c1d4e_add_memory_type.py", "backend/open_webui/migrations/versions/a1b2c3d4e5f6_add_skill_table.py", "backend/open_webui/migrations/versions/c4e1a7d93b20_rename_terminal_grants_to_machine.py", "backend/open_webui/migrations/versions/3af16a1c9fb6_update_user_table.py", "backend/open_webui/migrations/versions/42e2978c7933_add_memory_path_and_meta.py", "backend/open_webui/migrations/versions/b8f2c6d91a04_add_postgres_pending_files_index.py", "backend/open_webui/migrations/versions/c0fbf31ca0db_update_file_table.py", "backend/open_webui/migrations/versions/9f0c9cd09105_add_note_table.py", "backend/open_webui/migrations/versions/4c5ce3d2f27f_add_context_summary_to_chat_message.py", "backend/open_webui/migrations/versions/55f1302ac17c_add_memory_id_user_id_covering_index.py", "backend/open_webui/migrations/versions/a5c220713937_add_reply_to_id_column_to_message.py", "backend/open_webui/migrations/versions/0bd252b206fb_add_missing_auth_rows.py", "backend/open_webui/migrations/versions/a3dd5bedd151_add_tasks_and_summary_to_chat.py", "backend/open_webui/migrations/versions/a8c3e5f2d917_add_nonce_table.py", "backend/open_webui/migrations/versions/b8e4f0a3c752_add_group_hierarchy.py", "backend/open_webui/migrations/versions/b0018471bbbe_add_user_variables.py", "backend/open_webui/migrations/versions/c49178636c78_add_chat_variables.py", "backend/open_webui/migrations/versions/7826ab40b532_update_file_table.py", "backend/open_webui/migrations/versions/b2c3d4e5f6a7_add_scim_column_to_user_table.py", "backend/open_webui/migrations/versions/b7c8d9e0f1a2_add_last_read_at_to_chat.py", "backend/open_webui/migrations/versions/1ce6ade7d93b_add_group_member_user_id_index.py", "backend/open_webui/migrations/versions/a0b1c2d3e4f5_add_memory_user_id_index.py", "backend/open_webui/migrations/versions/d31026856c01_update_folder_table_data.py", "backend/open_webui/migrations/versions/e1f2a3b4c5d6_add_is_pinned_to_note.py", "backend/open_webui/migrations/versions/7a0951ce0fe5_add_automation_expires_at.py", "backend/open_webui/migrations/versions/8bc7e5a902d1_add_auth_session.py", "backend/open_webui/migrations/versions/856c5b02fb54_add_chat_message_meta.py", "backend/open_webui/migrations/versions/d2f86c0b41ae_add_folder_view_state.py", "backend/open_webui/migrations/versions/6a23bd107e54_add_chat_view_state.py", "backend/open_webui/migrations/versions/9f6c2a8d1b43_add_channel_lookup_indexes.py", "backend/open_webui/migrations/versions/a7d3e9f2b641_add_mfa_and_session_stamp.py", "backend/open_webui/migrations/versions/6f8c2a91d4e7_add_tool_is_active.py", "backend/open_webui/migrations/versions/c4e1a7f9b2d3_add_memory_folder_id.py"], "loc": "L33", "summary": "91 files, 0 classes, 214 functions. Depends on: Open Webui, Backend, Components, Models Used by: Open Webui", "methods": ["rename() — backend/open_webui/migrations/versions/59d393357c0c_rename_notification_events.py:33", "upgrade() — backend/open_webui/migrations/versions/59d393357c0c_rename_notification_events.py:56", "downgrade() — backend/open_webui/migrations/versions/59d393357c0c_rename_notification_events.py:60", "_walk_blob() — backend/open_webui/migrations/versions/3ff2c63645b8_reshape_config_to_per_key_rows.py:443 — Recursively walk a nested config blob, preserving known config values.", "upgrade() — backend/open_webui/migrations/versions/3ff2c63645b8_reshape_config_to_per_key_rows.py:462 — Reshape config from single-row JSON blob to per-key rows.", "downgrade() — backend/open_webui/migrations/versions/3ff2c63645b8_reshape_config_to_per_key_rows.py:543 — Restore preserved old single-row config table when available.", "_recorded_timestamp() — backend/open_webui/migrations/versions/5e7a2c9d4b13_move_chat_history_to_chat_message.py:67", "_history_messages() — backend/open_webui/migrations/versions/5e7a2c9d4b13_move_chat_history_to_chat_message.py:77 — The chat's messages by id; a legacy message list becomes a chain, as the frontend reads it."], "rules": []}, {"id": "mod_backend_open_webui_models", "zone_id": "domain", "title": "Models", "type": "Module · 44 files", "file": "backend/open_webui/models/users.py", "files": ["backend/open_webui/models/users.py", "backend/open_webui/models/config.py", "backend/open_webui/models/access_grants.py", "backend/open_webui/models/groups.py", "backend/open_webui/models/chats.py", "backend/open_webui/models/files.py", "backend/open_webui/models/folders.py", "backend/open_webui/models/models.py", "backend/open_webui/models/notifications.py", "backend/open_webui/models/chat_messages.py", "backend/open_webui/models/knowledge.py", "backend/open_webui/models/channels.py", "backend/open_webui/models/comments.py", "backend/open_webui/models/auths.py", "backend/open_webui/models/notes.py", "backend/open_webui/models/messages.py", "backend/open_webui/models/tasks.py", "backend/open_webui/models/functions.py", "backend/open_webui/models/tools.py", "backend/open_webui/models/tags.py", "backend/open_webui/models/feedbacks.py", "backend/open_webui/models/auth_sessions.py", "backend/open_webui/models/teams.py", "backend/open_webui/models/automations.py", "backend/open_webui/models/canvases.py", "backend/open_webui/models/skills.py", "backend/open_webui/models/artifacts.py", "backend/open_webui/models/calendar.py", "backend/open_webui/models/oauth_sessions.py", "backend/open_webui/models/apps.py", "backend/open_webui/models/shared_chats.py", "backend/open_webui/models/pins.py", "backend/open_webui/models/chat_views.py", "backend/open_webui/models/prompts.py", "backend/open_webui/models/analytics_sessions.py", "backend/open_webui/models/memories.py", "backend/open_webui/models/prompt_history.py", "backend/open_webui/models/tool_history.py", "backend/open_webui/models/model_history.py", "backend/open_webui/models/artifact_history.py", "backend/open_webui/models/skill_history.py", "backend/open_webui/models/function_history.py", "backend/open_webui/models/folder_views.py", "backend/open_webui/models/nonces.py"], "loc": "L44", "summary": "44 files, 408 classes, 127 functions. Depends on: Components, Backend, Utils, Encryption Used by: Routers, Utils, Open Webui, Open Webui", "methods": ["InterfaceTitleSettings — backend/open_webui/models/users.py:44", "InterfaceImageCompressionSize — backend/open_webui/models/users.py:50", "InterfaceFloatingActionButton — backend/open_webui/models/users.py:57", "InterfaceSettings — backend/open_webui/models/users.py:66 — Fields owned by the Interface settings panel; not the entire user UI dict.", "UserSettings — backend/open_webui/models/users.py:144", "User — backend/open_webui/models/users.py:150 — One row per registered account — profile, role, and settings.", "UserModel — backend/open_webui/models/users.py:194", "UserStatusModel — backend/open_webui/models/users.py:248"], "rules": []}, {"id": "mod_backend_open_webui_retrieval_vector", "zone_id": "other", "title": "Vector", "type": "Module · 20 files", "file": "backend/open_webui/retrieval/vector/main.py", "files": ["backend/open_webui/retrieval/vector/main.py", "backend/open_webui/retrieval/vector/utils.py", "backend/open_webui/retrieval/vector/async_client.py", "backend/open_webui/retrieval/vector/factory.py", "backend/open_webui/retrieval/vector/dbs/pgvector.py", "backend/open_webui/retrieval/vector/dbs/milvus.py", "backend/open_webui/retrieval/vector/dbs/oracle23ai.py", "backend/open_webui/retrieval/vector/dbs/valkey.py", "backend/open_webui/retrieval/vector/dbs/s3vector.py", "backend/open_webui/retrieval/vector/dbs/mariadb_vector.py", "backend/open_webui/retrieval/vector/dbs/pinecone.py", "backend/open_webui/retrieval/vector/dbs/milvus_multitenancy.py", "backend/open_webui/retrieval/vector/dbs/opengauss.py", "backend/open_webui/retrieval/vector/dbs/qdrant_multitenancy.py", "backend/open_webui/retrieval/vector/dbs/weaviate.py", "backend/open_webui/retrieval/vector/dbs/elasticsearch.py", "backend/open_webui/retrieval/vector/dbs/qdrant.py", "backend/open_webui/retrieval/vector/dbs/opensearch.py", "backend/open_webui/retrieval/vector/dbs/chroma.py", "backend/open_webui/retrieval/vector/type.py"], "loc": "L7", "summary": "20 files, 25 classes, 42 functions. Depends on: Open Webui, Components, Utils, Encryption Used by: Routers, Open Webui, Open Webui", "methods": ["VectorItem — backend/open_webui/retrieval/vector/main.py:7", "GetResult — backend/open_webui/retrieval/vector/main.py:14", "SearchResult — backend/open_webui/retrieval/vector/main.py:20", "VectorDBBase — backend/open_webui/retrieval/vector/main.py:24 — Abstract base class for all vector database backends.", "AsyncVectorDBClient — backend/open_webui/retrieval/vector/async_client.py:66 — Awaitable mirror of `VectorDBBase` that off-loads each call to a thread.", "Vector — backend/open_webui/retrieval/vector/factory.py:14", "DocumentChunk — backend/open_webui/retrieval/vector/dbs/pgvector.py:73", "PgvectorClient — backend/open_webui/retrieval/vector/dbs/pgvector.py:88"], "rules": []}, {"id": "mod_backend_open_webui_retrieval_web", "zone_id": "presentation", "title": "Web", "type": "Module · 34 files", "file": "backend/open_webui/retrieval/web/main.py", "files": ["backend/open_webui/retrieval/web/main.py", "backend/open_webui/retrieval/web/utils.py", "backend/open_webui/retrieval/web/azure.py", "backend/open_webui/retrieval/web/firecrawl.py", "backend/open_webui/retrieval/web/exa.py", "backend/open_webui/retrieval/web/yandex.py", "backend/open_webui/retrieval/web/perplexity.py", "backend/open_webui/retrieval/web/searxng.py", "backend/open_webui/retrieval/web/yacy.py", "backend/open_webui/retrieval/web/bing.py", "backend/open_webui/retrieval/web/linkup.py", "backend/open_webui/retrieval/web/ydc.py", "backend/open_webui/retrieval/web/perplexity_search.py", "backend/open_webui/retrieval/web/brave_llm_context.py", "backend/open_webui/retrieval/web/google_pse.py", "backend/open_webui/retrieval/web/serply.py", "backend/open_webui/retrieval/web/external.py", "backend/open_webui/retrieval/web/staan.py", "backend/open_webui/retrieval/web/microsoft_web_iq.py", "backend/open_webui/retrieval/web/bocha.py", "backend/open_webui/retrieval/web/brave.py", "backend/open_webui/retrieval/web/duckduckgo.py", "backend/open_webui/retrieval/web/searchapi.py", "backend/open_webui/retrieval/web/tavily.py", "backend/open_webui/retrieval/web/ollama.py", "backend/open_webui/retrieval/web/sougou.py", "backend/open_webui/retrieval/web/jina_search.py", "backend/open_webui/retrieval/web/serpapi.py", "backend/open_webui/retrieval/web/openserp.py", "backend/open_webui/retrieval/web/serphouse.py", "backend/open_webui/retrieval/web/serpstack.py", "backend/open_webui/retrieval/web/serper.py", "backend/open_webui/retrieval/web/kagi.py", "backend/open_webui/retrieval/web/mojeek.py"], "loc": "L11", "summary": "34 files, 15 classes, 64 functions. Depends on: Utils, Routers, Open Webui, Components Used by: Routers, Utils, Open Webui, Open Webui", "methods": ["SearchResult — backend/open_webui/retrieval/web/main.py:47", "_SafeHTTPConn — backend/open_webui/retrieval/web/utils.py:224", "_SafeHTTPSConn — backend/open_webui/retrieval/web/utils.py:228", "_SafeHTTPPool — backend/open_webui/retrieval/web/utils.py:232", "_SafeHTTPSPool — backend/open_webui/retrieval/web/utils.py:236", "_SSRFSafeAdapter — backend/open_webui/retrieval/web/utils.py:240 — requests adapter that rejects filter-listed request targets and non-global IPs at connect time.", "_SSRFSafeConnector — backend/open_webui/retrieval/web/utils.py:258 — Rejects filter-listed request targets, and non-global IPs on each new connection.", "RateLimitMixin — backend/open_webui/retrieval/web/utils.py:377"], "rules": []}, {"id": "mod_backend_open_webui_routers", "zone_id": "other", "title": "Routers", "type": "Module · 47 files", "file": "backend/open_webui/routers/mcp.py", "files": ["backend/open_webui/routers/mcp.py", "backend/open_webui/routers/tasks.py", "backend/open_webui/routers/images.py", "backend/open_webui/routers/openai.py", "backend/open_webui/routers/ollama.py", "backend/open_webui/routers/retrieval.py", "backend/open_webui/routers/files.py", "backend/open_webui/routers/knowledge.py", "backend/open_webui/routers/folders.py", "backend/open_webui/routers/memories.py", "backend/open_webui/routers/pipelines.py", "backend/open_webui/routers/mfa.py", "backend/open_webui/routers/tools.py", "backend/open_webui/routers/machines.py", "backend/open_webui/routers/notes.py", "backend/open_webui/routers/chats.py", "backend/open_webui/routers/channels.py", "backend/open_webui/routers/models.py", "backend/open_webui/routers/configs.py", "backend/open_webui/routers/skills.py", "backend/open_webui/routers/calendar.py", "backend/open_webui/routers/automations.py", "backend/open_webui/routers/system_model.py", "backend/open_webui/routers/videos.py", "backend/open_webui/routers/comments.py", "backend/open_webui/routers/artifacts.py", "backend/open_webui/routers/templates.py", "backend/open_webui/routers/canvases.py", "backend/open_webui/routers/auths.py", "backend/open_webui/routers/users.py", "backend/open_webui/routers/scim.py", "backend/open_webui/routers/prompts.py", "backend/open_webui/routers/functions.py", "backend/open_webui/routers/activity.py", "backend/open_webui/routers/analytics.py", "backend/open_webui/routers/search.py", "backend/open_webui/routers/groups.py", "backend/open_webui/routers/evaluations.py", "backend/open_webui/routers/teams.py", "backend/open_webui/routers/sessions.py", "backend/open_webui/routers/apps.py", "backend/open_webui/routers/notifications.py", "backend/open_webui/routers/runtimes.py", "backend/open_webui/routers/tether.py", "backend/open_webui/routers/saml.py", "backend/open_webui/routers/utils.py", "backend/open_webui/routers/pins.py"], "loc": "L58", "summary": "47 files, 289 classes, 1111 functions. Depends on: Models, Utils, Open Webui, Open Webui Used by: Open Webui, Utils, Open Webui, Open Webui", "methods": ["TaskResponse — backend/open_webui/routers/tasks.py:49", "TaskListResponse — backend/open_webui/routers/tasks.py:59", "TaskHistoryResponse — backend/open_webui/routers/tasks.py:65", "TaskChatResponse — backend/open_webui/routers/tasks.py:69", "TaskTagForm — backend/open_webui/routers/tasks.py:334", "TaskTagColorForm — backend/open_webui/routers/tasks.py:338", "ImageConnection — backend/open_webui/routers/images.py:245", "ImagesConfig — backend/open_webui/routers/images.py:256"], "rules": []}, {"id": "mod_backend_open_webui_routers_audio", "zone_id": "other", "title": "Audio", "type": "Module · 2 files", "file": "backend/open_webui/routers/audio/__init__.py", "files": ["backend/open_webui/routers/audio/__init__.py", "backend/open_webui/routers/audio/realtime.py"], "loc": "L132", "summary": "2 files, 5 classes, 36 functions. Depends on: Utils, Open Webui, Models, Open Webui Used by: Utils, Routers, Open Webui", "methods": ["TTSConfigForm — backend/open_webui/routers/audio/__init__.py:272", "STTConfigForm — backend/open_webui/routers/audio/__init__.py:289", "RealtimeConfigForm — backend/open_webui/routers/audio/__init__.py:309", "AudioConfigUpdateForm — backend/open_webui/routers/audio/__init__.py:322", "CallProtocol — backend/open_webui/routers/audio/realtime.py:61 — Connection-local IDs and the client command allowlist; never forwards session settings.", "get_config_values() — backend/open_webui/routers/audio/__init__.py:132", "config_updates() — backend/open_webui/routers/audio/__init__.py:137", "run_ffmpeg() — backend/open_webui/routers/audio/__init__.py:141"], "rules": []}, {"id": "mod_backend_open_webui_utils", "zone_id": "domain", "title": "Utils", "type": "Module · 70 files", "file": "backend/open_webui/utils/auth.py", "files": ["backend/open_webui/utils/auth.py", "backend/open_webui/utils/json_codec.py", "backend/open_webui/utils/misc.py", "backend/open_webui/utils/headers.py", "backend/open_webui/utils/session_pool.py", "backend/open_webui/utils/models.py", "backend/open_webui/utils/sessions.py", "backend/open_webui/utils/oauth.py", "backend/open_webui/utils/chat_id.py", "backend/open_webui/utils/tools.py", "backend/open_webui/utils/plugin.py", "backend/open_webui/utils/redis.py", "backend/open_webui/utils/validate.py", "backend/open_webui/utils/tether.py", "backend/open_webui/utils/tool_search.py", "backend/open_webui/utils/payload.py", "backend/open_webui/utils/subagents.py", "backend/open_webui/utils/automations.py", "backend/open_webui/utils/response.py", "backend/open_webui/utils/inbox.py", "backend/open_webui/utils/audit.py", "backend/open_webui/utils/recurrence.py", "backend/open_webui/utils/mfa.py", "backend/open_webui/utils/chat.py", "backend/open_webui/utils/chat_variables.py", "backend/open_webui/utils/skill_files.py", "backend/open_webui/utils/task.py", "backend/open_webui/utils/tool_calling.py", "backend/open_webui/utils/middleware.py", "backend/open_webui/utils/canvases.py", "backend/open_webui/utils/artifacts.py", "backend/open_webui/utils/files.py", "backend/open_webui/utils/tool_permissions.py", "backend/open_webui/utils/rate_limit.py", "backend/open_webui/utils/session_records.py", "backend/open_webui/utils/calendar.py", "backend/open_webui/utils/apps.py", "backend/open_webui/utils/timers.py", "backend/open_webui/utils/tool_approval.py", "backend/open_webui/utils/comments.py", "backend/open_webui/utils/cache.py", "backend/open_webui/utils/memory.py", "backend/open_webui/utils/notifications.py", "backend/open_webui/utils/voice_avatar.py", "backend/open_webui/utils/router_models.py", "backend/open_webui/utils/code_interpreter.py", "backend/open_webui/utils/valves.py", "backend/open_webui/utils/channels.py", "backend/open_webui/utils/model_ids.py", "backend/open_webui/utils/anthropic.py", "backend/open_webui/utils/context_compaction.py", "backend/open_webui/utils/filter.py", "backend/open_webui/utils/prompt_variables.py", "backend/open_webui/utils/webhook.py", "backend/open_webui/utils/session_binding.py", "backend/open_webui/utils/aws.py", "backend/open_webui/utils/sanitize.py", "backend/open_webui/utils/groups.py", "backend/open_webui/utils/tool_sandbox.py", "backend/open_webui/utils/artifact_page.js", "backend/open_webui/utils/asgi_middleware.py", "backend/open_webui/utils/logger.py", "backend/open_webui/utils/skills.py", "backend/open_webui/utils/security_headers.py", "backend/open_webui/utils/ask_user.py", "backend/open_webui/utils/actions.py", "backend/open_webui/utils/embeddings.py", "backend/open_webui/utils/browser.py", "backend/open_webui/utils/chat_fork.py", "backend/open_webui/utils/json_response.py"], "loc": "L56", "summary": "70 files, 46 classes, 904 functions. Depends on: Models, Open Webui, Components, Routers Used by: Routers, Open Webui, Models, Open Webui", "methods": ["RateLimitFilter — backend/open_webui/utils/auth.py:249 — Limit a logger to one record per interval per process.", "JiterCodec — backend/open_webui/utils/json_codec.py:22 — stdlib-``json``-compatible codec that parses with jiter.", "RuntimeResolver — backend/open_webui/utils/session_pool.py:58", "OAuthLoginClient — backend/open_webui/utils/oauth.py:115 — Authlib client that also verifies ID tokens signed with the client secret.", "OAuthClientMetadata — backend/open_webui/utils/oauth.py:128", "OAuthClientInformationFull — backend/open_webui/utils/oauth.py:136", "ProtectedResourceMetadata — backend/open_webui/utils/oauth.py:438 — RFC 9728 Protected Resource Metadata fields relevant to OAuth flows.", "OAuthSessionRefresher — backend/open_webui/utils/oauth.py:964"], "rules": []}, {"id": "mod_crypto_encryption_src", "zone_id": "other", "title": "Encryption", "type": "Module · 1 file", "file": "crypto/encryption/src/lib.rs", "files": ["crypto/encryption/src/lib.rs"], "loc": "L15", "summary": "1 file, 3 classes, 22 functions. Used by: Models, Utils, Utils, Routers", "methods": ["Identity — crypto/encryption/src/lib.rs:26 — [derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]", "Binding — crypto/encryption/src/lib.rs:29 — [derive(Clone, Deserialize)]", "Session — crypto/encryption/src/lib.rs:54 — [wasm_bindgen]", "err() — crypto/encryption/src/lib.rs:15", "require() — crypto/encryption/src/lib.rs:16", "encode() — crypto/encryption/src/lib.rs:17", "decode() — crypto/encryption/src/lib.rs:18", "identity() — crypto/encryption/src/lib.rs:30"], "rules": []}, {"id": "mod_root", "zone_id": "other", "title": "Project Root", "type": "Module · 8 files", "file": "vite.config.ts", "files": ["vite.config.ts", "contribution_stats.py", "svelte.config.js", "tailwind.config.js", "i18next-parser.config.ts", ".eslintrc.cjs", "hatch_build.py", "postcss.config.js"], "loc": "", "summary": "8 files, 1 classes, 4 functions. Depends on: Scripts", "methods": ["CustomBuildHook — hatch_build.py:10", "is_text_file() — contribution_stats.py:8", "should_skip_file() — contribution_stats.py:20", "get_tracked_files() — contribution_stats.py:31", "main() — contribution_stats.py:42"], "rules": []}, {"id": "mod_scripts", "zone_id": "tooling", "title": "Scripts", "type": "Module · 6 files", "file": "scripts/build-info.js", "files": ["scripts/build-info.js", "scripts/third-party-notices.js", "scripts/prepare-pyodide.js", "scripts/encryption/build.py", "scripts/i18n/check.mjs", "scripts/encryption/artifact.mjs"], "loc": "L6", "summary": "6 files, 0 classes, 15 functions. Depends on: Utils, Routers, Components, Lib Used by: Project Root", "methods": ["resolveBuildInfo() — scripts/build-info.js:6", "resolveThirdPartyNotices() — scripts/third-party-notices.js:17 — Third-party code shipped in Open WebUI: `notices` are shown in Settings \u003e About, and", "initNetworkProxyFromEnv() — scripts/prepare-pyodide.js:48 — Loading network proxy configurations from the environment variables.", "downloadPackages() — scripts/prepare-pyodide.js:74", "copyPyodide() — scripts/prepare-pyodide.js:132", "downloadPyPIWheels() — scripts/prepare-pyodide.js:145 — Download pure-Python wheels from PyPI and save them into static/pyodide/.", "verifyBundledWheels() — scripts/prepare-pyodide.js:211 — A package with no bundled wheel is installed from PyPI in the user's browser instead.", "run() — scripts/encryption/build.py:17"], "rules": []}, {"id": "mod_src", "zone_id": "presentation", "title": "Src", "type": "Module · 5 files", "file": "src/lib/apis/index.ts", "files": ["src/lib/apis/index.ts", "src/lib/constants/permissions.ts", "src/routes/(app)/folders/[folderId]/+page.ts", "src/routes/(app)/home/+page.ts", "src/routes/+layout.js"], "loc": "L8", "summary": "5 files, 0 classes, 36 functions. Depends on: Lib, Utils, Routers", "methods": ["getModels() — src/lib/apis/index.ts:8 — Let every request reach its destination,", "unloadModel() — src/lib/apis/index.ts:66", "chatCompleted() — src/lib/apis/index.ts:108", "chatAction() — src/lib/apis/index.ts:147", "cancelRun() — src/lib/apis/index.ts:180", "cancelRunsByChatId() — src/lib/apis/index.ts:212", "getRunIdsByChatId() — src/lib/apis/index.ts:247", "resumeTemporaryChat() — src/lib/apis/index.ts:281"], "rules": []}, {"id": "mod_src_2", "zone_id": "domain", "title": "Src", "type": "Module · 7 files", "file": "src/lib/encryption/client.ts", "files": ["src/lib/encryption/client.ts", "src/lib/dayjs.js", "src/lib/shortcuts.ts", "src/lib/constants.ts", "src/lib/types/index.ts", "src/lib/encryption/worker.ts", "src/lib/index.ts"], "loc": "L38", "summary": "7 files, 1 classes, 15 functions. Depends on: Encryption Used by: Utils, Src", "methods": ["Conversation — src/lib/encryption/client.ts:76", "enter() — src/lib/encryption/client.ts:38", "consumeEntry() — src/lib/encryption/client.ts:41", "canUseEncryption() — src/lib/encryption/client.ts:46", "connected() — src/lib/encryption/client.ts:59", "request() — src/lib/encryption/client.ts:62", "getDayjsLocale() — src/lib/dayjs.js:116 — @param {string | undefined} language */", "loadDayjsLocale() — src/lib/dayjs.js:125 — Load the locale for a language, then return the name to pass to dayjs.locale()."], "rules": []}, {"id": "mod_src_3", "zone_id": "domain", "title": "Src", "type": "Module · 8 files", "file": "src/lib/pyodide/pyodideSandboxHost.ts", "files": ["src/lib/pyodide/pyodideSandboxHost.ts", "src/lib/apis/apps/index.ts", "src/lib/apis/activity/index.ts", "src/lib/i18n/settings-translations.ts", "src/lib/apis/artifacts/index.ts", "src/lib/apis/audio/index.ts", "src/lib/i18n/index.ts", "src/lib/pyodide/createPyodideWorker.ts"], "loc": "L12", "summary": "8 files, 1 classes, 48 functions. Depends on: Routers, Lib, Src, Encryption Used by: Lib, Src", "methods": ["PyodideSandboxHost — src/lib/pyodide/pyodideSandboxHost.ts:199", "post() — src/lib/pyodide/pyodideSandboxHost.ts:12", "getApps() — src/lib/apis/apps/index.ts:31", "getAppById() — src/lib/apis/apps/index.ts:59", "createNewApp() — src/lib/apis/apps/index.ts:87", "updateAppById() — src/lib/apis/apps/index.ts:116", "deleteAppById() — src/lib/apis/apps/index.ts:145", "previewAppManifest() — src/lib/apis/apps/index.ts:173"], "rules": []}, {"id": "mod_src_4", "zone_id": "domain", "title": "Src", "type": "Module · 8 files", "file": "src/lib/apis/channels/index.ts", "files": ["src/lib/apis/channels/index.ts", "src/lib/apis/configs/index.ts", "src/lib/apis/calendar/index.ts", "src/lib/apis/automations/index.ts", "src/lib/apis/files/index.ts", "src/lib/apis/evaluations/index.ts", "src/lib/apis/canvases/index.ts", "src/lib/apis/comments/index.ts"], "loc": "L15", "summary": "8 files, 2 classes, 142 functions. Depends on: Routers, Utils, Lib, Src Used by: Utils, Utils", "methods": ["FileContentError — src/lib/apis/files/index.ts:426", "CommentError — src/lib/apis/comments/index.ts:53", "createNewChannel() — src/lib/apis/channels/index.ts:15", "getChannels() — src/lib/apis/channels/index.ts:47", "getChannelById() — src/lib/apis/channels/index.ts:78", "getDMChannelByUserId() — src/lib/apis/channels/index.ts:109", "getChannelMembersById() — src/lib/apis/channels/index.ts:140", "updateChannelMemberActiveStatusById() — src/lib/apis/channels/index.ts:202"], "rules": []}, {"id": "mod_src_lib", "zone_id": "domain", "title": "Lib", "type": "Module · 4 files", "file": "src/lib/apis/folders/index.ts", "files": ["src/lib/apis/folders/index.ts", "src/lib/apis/functions/index.ts", "src/lib/apis/groups/index.ts", "src/lib/apis/images/index.ts"], "loc": "L10", "summary": "4 files, 0 classes, 55 functions. Depends on: Routers Used by: Lib", "methods": ["createNewFolder() — src/lib/apis/folders/index.ts:10", "getActiveFolders() — src/lib/apis/folders/index.ts:51", "getFolders() — src/lib/apis/folders/index.ts:62", "getFolderById() — src/lib/apis/folders/index.ts:93", "updateFolderById() — src/lib/apis/folders/index.ts:127", "updateFolderIsExpandedById() — src/lib/apis/folders/index.ts:159", "updateFolderParentIdById() — src/lib/apis/folders/index.ts:197", "deleteFolderById() — src/lib/apis/folders/index.ts:235"], "rules": []}, {"id": "mod_src_lib_2", "zone_id": "domain", "title": "Lib", "type": "Module · 4 files", "file": "src/lib/apis/notes/index.ts", "files": ["src/lib/apis/notes/index.ts", "src/lib/apis/knowledge/index.ts", "src/lib/apis/models/index.ts", "src/lib/apis/memories/index.ts"], "loc": "L33", "summary": "4 files, 0 classes, 86 functions. Depends on: Routers, Utils Used by: Lib", "methods": ["updateNotePages() — src/lib/apis/notes/index.ts:33", "createNewNote() — src/lib/apis/notes/index.ts:47", "getNotes() — src/lib/apis/notes/index.ts:78", "searchNotes() — src/lib/apis/notes/index.ts:130", "getNoteList() — src/lib/apis/notes/index.ts:208", "getNoteById() — src/lib/apis/notes/index.ts:244", "getNoteChatById() — src/lib/apis/notes/index.ts:276", "getNoteChatsById() — src/lib/apis/notes/index.ts:312"], "rules": []}, {"id": "mod_src_lib_3", "zone_id": "domain", "title": "Lib", "type": "Module · 4 files", "file": "src/lib/apis/openai/index.ts", "files": ["src/lib/apis/openai/index.ts", "src/lib/apis/pins/index.ts", "src/lib/apis/prompts/index.ts", "src/lib/apis/ollama/index.ts"], "loc": "L3", "summary": "4 files, 0 classes, 51 functions. Depends on: Routers Used by: Utils, Lib", "methods": ["getErrorMessage() — src/lib/apis/openai/index.ts:3", "getOpenAIConfig() — src/lib/apis/openai/index.ts:22", "updateOpenAIConfig() — src/lib/apis/openai/index.ts:57", "getOpenAIModels() — src/lib/apis/openai/index.ts:88", "getProviderModelCatalog() — src/lib/apis/openai/index.ts:118", "downloadProviderModel() — src/lib/apis/openai/index.ts:145", "getProviderModelDownloadStatus() — src/lib/apis/openai/index.ts:179", "loadProviderModel() — src/lib/apis/openai/index.ts:215"], "rules": []}, {"id": "mod_src_lib_4", "zone_id": "domain", "title": "Lib", "type": "Module · 4 files", "file": "src/lib/apis/retrieval/index.ts", "files": ["src/lib/apis/retrieval/index.ts", "src/lib/apis/skills/index.ts", "src/lib/apis/runtimes/index.ts", "src/lib/apis/search/index.ts"], "loc": "L3", "summary": "4 files, 0 classes, 61 functions. Depends on: Routers", "methods": ["getRAGConfig() — src/lib/apis/retrieval/index.ts:3", "updateRAGConfig() — src/lib/apis/retrieval/index.ts:67", "getQuerySettings() — src/lib/apis/retrieval/index.ts:97", "updateQuerySettings() — src/lib/apis/retrieval/index.ts:130", "getEmbeddingConfig() — src/lib/apis/retrieval/index.ts:160", "updateEmbeddingConfig() — src/lib/apis/retrieval/index.ts:213", "getRerankingConfig() — src/lib/apis/retrieval/index.ts:243", "updateRerankingConfig() — src/lib/apis/retrieval/index.ts:274"], "rules": []}, {"id": "mod_src_lib_5", "zone_id": "domain", "title": "Lib", "type": "Module · 4 files", "file": "src/lib/apis/tools/index.ts", "files": ["src/lib/apis/tools/index.ts", "src/lib/apis/tasks/index.ts", "src/lib/apis/teams/index.ts", "src/lib/apis/streaming/index.ts"], "loc": "L3", "summary": "4 files, 0 classes, 58 functions. Depends on: Routers", "methods": ["toggleToolById() — src/lib/apis/tools/index.ts:3", "createNewTool() — src/lib/apis/tools/index.ts:15", "loadToolByUrl() — src/lib/apis/tools/index.ts:46", "getTools() — src/lib/apis/tools/index.ts:80", "getToolSpecs() — src/lib/apis/tools/index.ts:114", "getToolList() — src/lib/apis/tools/index.ts:124", "exportTools() — src/lib/apis/tools/index.ts:155", "getToolById() — src/lib/apis/tools/index.ts:186"], "rules": []}, {"id": "mod_src_lib_6", "zone_id": "domain", "title": "Lib", "type": "Module · 4 files", "file": "src/lib/apis/users/index.ts", "files": ["src/lib/apis/users/index.ts", "src/lib/components/comments/anchors.ts", "src/lib/apis/utils/index.ts", "src/lib/components/auth/styles.ts"], "loc": "L5", "summary": "4 files, 0 classes, 43 functions. Depends on: Utils, Routers, Lib Used by: Utils, Lib", "methods": ["getUserGroups() — src/lib/apis/users/index.ts:5", "getUserDefaultPermissions() — src/lib/apis/users/index.ts:32", "updateUserDefaultPermissions() — src/lib/apis/users/index.ts:59", "getUserDefaultPermissionsDefaults() — src/lib/apis/users/index.ts:89", "updateUserRole() — src/lib/apis/users/index.ts:116", "getUsers() — src/lib/apis/users/index.ts:147", "searchUsers() — src/lib/apis/users/index.ts:216", "getAllUsers() — src/lib/apis/users/index.ts:269"], "rules": []}, {"id": "mod_src_lib_7", "zone_id": "domain", "title": "Lib", "type": "Module · 5 files", "file": "src/lib/workers/pyodide.worker.ts", "files": ["src/lib/workers/pyodide.worker.ts", "src/lib/utils/characters/index.ts", "src/lib/workers/KokoroWorker.ts", "src/lib/workers/kokoro.worker.ts", "src/lib/utils/transitions/index.ts"], "loc": "L20", "summary": "5 files, 1 classes, 19 functions. Depends on: Routers, Components, Lib", "methods": ["KokoroWorker — src/lib/workers/KokoroWorker.ts:3", "loadPyodideAndPackages() — src/lib/workers/pyodide.worker.ts:20", "ensurePyodide() — src/lib/workers/pyodide.worker.ts:78 — Ensure Pyodide is loaded. On the first call, loads and installs packages.", "persistFS() — src/lib/workers/pyodide.worker.ts:94 — Persist the in-memory FS to IndexedDB (fire-and-forget with logging).", "fsUploadFiles() — src/lib/workers/pyodide.worker.ts:107", "fsList() — src/lib/workers/pyodide.worker.ts:119", "fsRead() — src/lib/workers/pyodide.worker.ts:142", "fsDelete() — src/lib/workers/pyodide.worker.ts:147"], "rules": []}, {"id": "mod_src_lib_8", "zone_id": "domain", "title": "Lib", "type": "Module · 6 files", "file": "src/lib/components/canvas/elements.ts", "files": ["src/lib/components/canvas/elements.ts", "src/lib/apis/analytics/index.ts", "src/lib/apis/analytics/sessions.ts", "src/lib/components/canvas/session.ts", "src/lib/apis/videos/index.ts", "src/lib/components/tasks/groups.ts"], "loc": "L64", "summary": "6 files, 1 classes, 57 functions. Depends on: Utils, Routers, Encryption Used by: Utils", "methods": ["CanvasSession — src/lib/components/canvas/session.ts:15 — One canvas's live document over the same socket events notes use (ydoc:document:*).", "colorValue() — src/lib/components/canvas/elements.ts:64 — A preset or hex color as hex; undefined for no color, or for anything a client made up.", "colorOf() — src/lib/components/canvas/elements.ts:71 — Each person keeps one of the canvas colors, picked from their id.", "newId() — src/lib/components/canvas/elements.ts:78", "placedSize() — src/lib/components/canvas/elements.ts:85 — A new sticky or shape's smallest size (min-w-24 min-h-24 and min-w-16 min-h-9 in CanvasShapeNode),", "focusWhenVisible() — src/lib/components/canvas/elements.ts:90 — The flow keeps a new node invisible until it has measured it, and an invisible field can't take focus:", "isInk() — src/lib/components/canvas/elements.ts:112", "isBox() — src/lib/components/canvas/elements.ts:115 — Nodes that stand on their own place: arrows go around them, and the layout places them."], "rules": []}, {"id": "mod_src_lib_9", "zone_id": "domain", "title": "Lib", "type": "Module · 10 files", "file": "src/lib/components/notes/markdown.ts", "files": ["src/lib/components/notes/markdown.ts", "src/lib/apis/chats/index.ts", "src/lib/components/notes/links.ts", "src/lib/components/workspace/common/versionDiff.ts", "src/lib/apis/chats/view.ts", "src/lib/components/notes/utils.ts", "src/lib/apis/notifications/index.ts", "src/lib/apis/notifications/inbox.ts", "src/lib/components/workspace/Knowledge/KnowledgeBase/types.ts", "src/lib/components/notes/extensions.ts"], "loc": "L7", "summary": "10 files, 1 classes, 90 functions. Depends on: Utils, Lib, Routers, Lib Used by: Utils, Lib, Components, Utils", "methods": ["ChatViewConflict — src/lib/apis/chats/view.ts:7", "escape() — src/lib/components/notes/markdown.ts:7", "noteMarkdownToHtml() — src/lib/components/notes/markdown.ts:90", "getErrorDetail() — src/lib/apis/chats/index.ts:4", "getChatConfig() — src/lib/apis/chats/index.ts:12", "updateChatConfig() — src/lib/apis/chats/index.ts:40", "createNewChat() — src/lib/apis/chats/index.ts:69", "unarchiveAllChats() — src/lib/apis/chats/index.ts:110"], "rules": []}, {"id": "mod_src_lib_10", "zone_id": "domain", "title": "Lib", "type": "Module · 19 files", "file": "src/lib/stores/session.ts", "files": ["src/lib/stores/session.ts", "src/lib/apis/machines/index.ts", "src/lib/stores/folderStates.ts", "src/lib/stores/chatViewStates.ts", "src/lib/stores/chatList.ts", "src/lib/apis/auths/reauth.ts", "src/lib/stores/index.ts", "src/lib/apis/machines/socket.ts", "src/lib/apis/machines/sourceText.ts", "src/lib/stores/sessionBinding.ts", "src/lib/apis/machines/browser.ts", "src/lib/apis/auths/index.ts", "src/lib/apis/machines/git.ts", "src/lib/apis/machines/recentFolders.ts", "src/lib/apis/machines/events.ts", "src/lib/stores/pins.ts", "src/lib/stores/chatCache.ts", "src/lib/apis/auths/mfa.ts", "src/lib/stores/inbox.ts"], "loc": "L18", "summary": "19 files, 1 classes, 186 functions. Depends on: Utils, Lib, Routers, Lib Used by: Utils, Lib, Components, Src", "methods": ["MachineRequestError — src/lib/apis/machines/index.ts:225", "getAccessToken() — src/lib/stores/session.ts:18", "hasSession() — src/lib/stores/session.ts:19", "sessionRevision() — src/lib/stores/session.ts:20", "expiresSoon() — src/lib/stores/session.ts:21", "remember() — src/lib/stores/session.ts:23", "setBrowserSession() — src/lib/stores/session.ts:34", "setNativeSession() — src/lib/stores/session.ts:41"], "rules": []}, {"id": "mod_src_lib_components", "zone_id": "domain", "title": "Components", "type": "Module · 30 files", "file": "src/lib/components/chat/Messages/agentViews.ts", "files": ["src/lib/components/chat/Messages/agentViews.ts", "src/lib/components/common/RichTextInput/Math.ts", "src/lib/components/chat/Messages/diff.ts", "src/lib/components/chat/Messages/structuredOutput.ts", "src/lib/components/chat/Tabs/tabs.ts", "src/lib/components/chat/Tabs/gitPanel.ts", "src/lib/components/common/diffEditorAlignment.ts", "src/lib/components/common/RichTextInput/Collaboration.ts", "src/lib/components/common/RichTextInput/listDragHandlePlugin.js", "src/lib/components/common/diffEditor.ts", "src/lib/components/chat/Messages/builtinToolLabels.ts", "src/lib/components/common/RichTextInput/AutoCompletion.js", "src/lib/components/common/RichTextInput/NoteLink.ts", "src/lib/components/common/RichTextInput/Image/image.ts", "src/lib/components/common/RichTextInput/FileAttachment.ts", "src/lib/components/common/RichTextInput/Callout.ts", "src/lib/components/chat/FileNav/fileIcon.ts", "src/lib/components/common/RichTextInput/NoteEmbed.ts", "src/lib/components/common/RichTextInput/suggestions.ts", "src/lib/components/common/RichTextInput/BlockId.ts", "src/lib/components/common/RichTextInput/Hashtag.ts", "src/lib/components/common/RichTextInput/Footnote.ts", "src/lib/components/common/diffEditorHistory.ts", "src/lib/components/chat/threads.ts", "src/lib/components/chat/Messages/machinePaths.ts", "src/lib/components/chat/Placeholder/folderChat.ts", "src/lib/components/chat/FileNav/gitTreeStatus.ts", "src/lib/components/common/RichTextInput/commands.ts", "src/lib/components/chat/context.ts", "src/lib/components/common/RichTextInput/Image/index.ts"], "loc": "L27", "summary": "30 files, 9 classes, 104 functions. Depends on: Encryption, Utils, Lib, Lib Used by: Models, Routers, Utils, Vector", "methods": ["RowSpacer — src/lib/components/common/diffEditorAlignment.ts:15", "SocketIOCollaborationProvider — src/lib/components/common/RichTextInput/Collaboration.ts:45 — Collaborative editing for one editor. Editors showing the same document on", "DocumentSession — src/lib/components/common/RichTextInput/Collaboration.ts:210 — One Y.Doc and room membership per socket and document. The server tracks", "EditorAwareness — src/lib/components/common/RichTextInput/Collaboration.ts:523 — One editor's view of the shared awareness. y-prosemirror clears the cursor", "SimpleAwareness — src/lib/components/common/RichTextInput/Collaboration.ts:563 — Simple awareness implementation", "DiffEditorView — src/lib/components/common/diffEditor.ts:28 — The existing row alignment owns spacing; MergeView's second spacer pass would fight it.", "CollapsedLines — src/lib/components/common/diffEditor.ts:334", "ChangedLineMarker — src/lib/components/common/diffEditor.ts:367"], "rules": []}, {"id": "mod_src_lib_utils", "zone_id": "domain", "title": "Utils", "type": "Module · 56 files", "file": "src/lib/utils/index.ts", "files": ["src/lib/utils/index.ts", "src/lib/utils/machines.ts", "src/lib/utils/chatId.ts", "src/lib/utils/pptxToHtml.ts", "src/lib/utils/folders.ts", "src/lib/utils/ui-visibility.ts", "src/lib/utils/tags.ts", "src/lib/utils/safeImageUrl.ts", "src/lib/utils/pdf.ts", "src/lib/utils/codeHighlight.ts", "src/lib/utils/voice-avatar-animation.ts", "src/lib/utils/voice-avatar.ts", "src/lib/utils/hash.ts", "src/lib/utils/settings-access.ts", "src/lib/utils/settings-search.ts", "src/lib/utils/translationDictionary.ts", "src/lib/utils/tasks.ts", "src/lib/utils/theme.ts", "src/lib/utils/documentPreview.ts", "src/lib/utils/csp.ts", "src/lib/utils/excelToTable.ts", "src/lib/utils/realtime.ts", "src/lib/utils/onedrive-file-picker.ts", "src/lib/utils/voice-avatar-renderer.ts", "src/lib/utils/citations.ts", "src/lib/utils/localizedContent.ts", "src/lib/utils/audio.ts", "src/lib/utils/google-drive-picker.ts", "src/lib/utils/contextUsage.ts", "src/lib/utils/channelMentions.ts", "src/lib/utils/connections.ts", "src/lib/utils/realtime-audio.js", "src/lib/utils/tether.ts", "src/lib/utils/gitDiffHighlight.ts", "src/lib/utils/greeting.ts", "src/lib/utils/schedule.ts", "src/lib/utils/settings-routes.ts", "src/lib/utils/channelQueue.ts", "src/lib/utils/codemirror.ts", "src/lib/utils/drop.ts", "src/lib/utils/selectionToolbar.ts", "src/lib/utils/terminal.ts", "src/lib/utils/listFocus.ts", "src/lib/utils/page.ts", "src/lib/utils/folderSections.ts", "src/lib/utils/wakeLock.ts", "src/lib/utils/editorJson.ts", "src/lib/utils/docxToHtml.ts", "src/lib/utils/text-scale.ts", "src/lib/utils/apps.ts", "src/lib/utils/frontmatter.ts", "src/lib/utils/images.ts", "src/lib/utils/timezones.ts", "src/lib/utils/announce.ts", "src/lib/utils/channelNotifications.ts", "src/lib/utils/toolPermissions.ts"], "loc": "L34", "summary": "56 files, 6 classes, 321 functions. Depends on: Encryption, Routers, Lib, Utils Used by: Lib, Lib, Components, Lib", "methods": ["SheetTooLargeError — src/lib/utils/excelToTable.ts:338 — The preview grid is bounded; a sheet past that bound is previewed as a notice, not an error. */", "ExcelWorkbookEditor — src/lib/utils/excelToTable.ts:599", "RealtimeCall — src/lib/utils/realtime.ts:71 — One browser call, with no provider credentials and no alternate chat execution path. */", "OneDriveConfig — src/lib/utils/onedrive-file-picker.ts:4", "AudioQueue — src/lib/utils/audio.ts:13", "RealtimeAudioProcessor — src/lib/utils/realtime-audio.js:2 — PCM capture and playback share the browser's 24 kHz audio clock. */", "resolveDefaultModelIds() — src/lib/utils/index.ts:34", "sleep() — src/lib/utils/index.ts:46"], "rules": []}, {"id": "mod_src_lib_utils_2", "zone_id": "domain", "title": "Utils", "type": "Module · 12 files", "file": "src/lib/utils/comments/package.ts", "files": ["src/lib/utils/comments/package.ts", "src/lib/utils/comments/types.ts", "src/lib/utils/comments/highlights.ts", "src/lib/utils/visualizations/runtime.ts", "src/lib/utils/visualizations/arguments.ts", "src/lib/utils/visualizations/safeCut.ts", "src/lib/utils/comments/office.ts", "src/lib/utils/visualizations/frame.ts", "src/lib/utils/comments/pdf.ts", "src/lib/utils/visualizations/dispatch.ts", "src/lib/utils/comments/pdfAnchors.ts", "src/lib/utils/comments/wordAnchors.ts"], "loc": "L3", "summary": "12 files, 1 classes, 41 functions. Depends on: Encryption, Utils, Src, Src Used by: Utils", "methods": ["OfficePackage — src/lib/utils/comments/package.ts:37", "elements() — src/lib/utils/comments/package.ts:3", "children() — src/lib/utils/comments/package.ts:5", "attr() — src/lib/utils/comments/package.ts:7", "text() — src/lib/utils/comments/package.ts:9", "resolvePart() — src/lib/utils/comments/package.ts:19", "presentationSlides() — src/lib/utils/comments/package.ts:113", "supportsComments() — src/lib/utils/comments/types.ts:30"], "rules": []}, {"id": "mod_src_lib_utils_marked", "zone_id": "domain", "title": "Marked", "type": "Module · 10 files", "file": "src/lib/utils/marked/katex-extension.ts", "files": ["src/lib/utils/marked/katex-extension.ts", "src/lib/utils/marked/extension.ts", "src/lib/utils/marked/mention-extension.ts", "src/lib/utils/marked/citation-extension.ts", "src/lib/utils/marked/colon-fence-extension.ts", "src/lib/utils/marked/footnote-extension.ts", "src/lib/utils/marked/ruby-extension.ts", "src/lib/utils/marked/strikethrough-extension.ts", "src/lib/utils/marked/task-list-renderer.ts", "src/lib/utils/marked/empty-task-extension.ts"], "loc": "L28", "summary": "10 files, 0 classes, 33 functions.", "methods": ["escapeRegex() — src/lib/utils/marked/katex-extension.ts:28", "generateRegexRules() — src/lib/utils/marked/katex-extension.ts:32", "isAllowedTrailing() — src/lib/utils/marked/katex-extension.ts:64", "isBlockBoundary() — src/lib/utils/marked/katex-extension.ts:67", "findClosingDelimiter() — src/lib/utils/marked/katex-extension.ts:70", "tokenizeDisplayMath() — src/lib/utils/marked/katex-extension.ts:84", "katexStart() — src/lib/utils/marked/katex-extension.ts:113", "katexTokenizer() — src/lib/utils/marked/katex-extension.ts:142"], "rules": []}, {"id": "mod_static_static", "zone_id": "presentation", "title": "Static", "type": "Module · 1 file", "file": "static/static/loader.js", "files": ["static/static/loader.js"], "loc": "", "summary": "1 file, 0 classes, 0 functions.", "methods": [], "rules": []}], "edges": [{"from": "mod_backend_open_webui_routers", "to": "mod_backend_open_webui_models", "weight": 262}, {"from": "mod_backend_open_webui_routers", "to": "mod_backend_open_webui_utils", "weight": 162}, {"from": "mod_backend_open_webui_utils", "to": "mod_backend_open_webui_models", "weight": 145}, {"from": "mod_backend_open_webui_routers", "to": "mod_backend_open_webui", "weight": 126}, {"from": "mod_backend_open_webui_models", "to": "mod_src_lib_components", "weight": 76}, {"from": "mod_backend_open_webui_utils", "to": "mod_backend_open_webui", "weight": 73}, {"from": "mod_backend_open_webui_routers", "to": "mod_backend_open_webui_5", "weight": 59}, {"from": "mod_backend_open_webui_migrations_versions", "to": "mod_backend_open_webui_4", "weight": 53}, {"from": "mod_backend_open_webui", "to": "mod_backend_open_webui_routers", "weight": 50}, {"from": "mod_backend_open_webui", "to": "mod_backend_open_webui_utils", "weight": 48}, {"from": "mod_backend_open_webui_routers", "to": "mod_src_lib_components", "weight": 46}, {"from": "mod_backend_open_webui_models", "to": "mod_backend_2", "weight": 43}, {"from": "mod_backend_open_webui_utils", "to": "mod_src_lib_components", "weight": 41}, {"from": "mod_backend_open_webui_routers", "to": "mod_backend_2", "weight": 40}, {"from": "mod_backend_open_webui_models", "to": "mod_backend_open_webui_utils", "weight": 39}, {"from": "mod_backend_open_webui_5", "to": "mod_backend_open_webui_models", "weight": 38}, {"from": "mod_backend_open_webui_utils", "to": "mod_backend_open_webui_routers", "weight": 36}, {"from": "mod_backend_open_webui_routers", "to": "mod_backend_open_webui_retrieval_web", "weight": 35}, {"from": "mod_backend_open_webui_models", "to": "mod_crypto_encryption_src", "weight": 33}, {"from": "mod_backend_open_webui_4", "to": "mod_backend_open_webui_models", "weight": 32}, {"from": "mod_backend_open_webui_routers", "to": "mod_backend_open_webui_4", "weight": 31}, {"from": "mod_backend_open_webui_3", "to": "mod_backend_open_webui_utils", "weight": 30}, {"from": "mod_backend_open_webui_3", "to": "mod_backend_open_webui_models", "weight": 29}, {"from": "mod_backend_open_webui_4", "to": "mod_backend_open_webui_utils", "weight": 27}, {"from": "mod_backend_open_webui_utils", "to": "mod_backend_open_webui_5", "weight": 27}, {"from": "mod_backend_open_webui_utils", "to": "mod_backend_open_webui_4", "weight": 26}, {"from": "mod_backend_open_webui_utils", "to": "mod_crypto_encryption_src", "weight": 24}, {"from": "mod_backend_open_webui_retrieval_vector", "to": "mod_backend_open_webui", "weight": 22}, {"from": "mod_backend_open_webui_4", "to": "mod_backend_open_webui", "weight": 20}, {"from": "mod_backend_open_webui_5", "to": "mod_backend_open_webui_utils", "weight": 19}, {"from": "mod_backend_open_webui_retrieval_vector", "to": "mod_src_lib_components", "weight": 18}, {"from": "mod_backend_open_webui_2", "to": "mod_backend_open_webui_models", "weight": 17}, {"from": "mod_backend_open_webui_retrieval_web", "to": "mod_backend_open_webui_utils", "weight": 17}, {"from": "mod_backend_open_webui", "to": "mod_backend_open_webui_models", "weight": 16}, {"from": "mod_backend_open_webui_3", "to": "mod_backend_open_webui_routers", "weight": 16}, {"from": "mod_backend_open_webui_routers", "to": "mod_crypto_encryption_src", "weight": 15}, {"from": "mod_src_lib_utils", "to": "mod_crypto_encryption_src", "weight": 15}, {"from": "mod_backend_open_webui_2", "to": "mod_backend_open_webui_5", "weight": 14}, {"from": "mod_backend_open_webui_5", "to": "mod_backend_open_webui_routers", "weight": 14}, {"from": "mod_backend_open_webui_5", "to": "mod_backend_open_webui", "weight": 14}, {"from": "mod_backend_open_webui_migrations_versions", "to": "mod_backend_2", "weight": 13}, {"from": "mod_backend_open_webui_migrations_versions", "to": "mod_src_lib_components", "weight": 12}, {"from": "mod_backend_open_webui_retrieval_web", "to": "mod_backend_open_webui_routers", "weight": 12}, {"from": "mod_backend_open_webui_routers_audio", "to": "mod_backend_open_webui_utils", "weight": 12}, {"from": "mod_backend_open_webui_models", "to": "mod_backend_open_webui", "weight": 11}, {"from": "mod_backend_open_webui_2", "to": "mod_backend_open_webui_utils", "weight": 11}, {"from": "mod_backend_open_webui_5", "to": "mod_src_lib_components", "weight": 11}, {"from": "mod_backend_open_webui_4", "to": "mod_src_lib_components", "weight": 11}, {"from": "mod_backend_open_webui_retrieval_web", "to": "mod_backend_open_webui", "weight": 10}, {"from": "mod_backend_open_webui_4", "to": "mod_backend_open_webui_5", "weight": 10}, {"from": "mod_backend_open_webui_3", "to": "mod_backend_open_webui_5", "weight": 10}, {"from": "mod_backend_open_webui_utils", "to": "mod_backend_2", "weight": 10}, {"from": "mod_backend_open_webui_models", "to": "mod_backend_open_webui_5", "weight": 9}, {"from": "mod_backend_open_webui_4", "to": "mod_backend_open_webui_routers", "weight": 9}, {"from": "mod_backend_open_webui_3", "to": "mod_backend_open_webui", "weight": 9}, {"from": "mod_backend_2", "to": "mod_backend_open_webui_models", "weight": 8}, {"from": "mod_backend_open_webui_2", "to": "mod_backend_open_webui", "weight": 8}, {"from": "mod_backend_open_webui_retrieval_web", "to": "mod_src_lib_components", "weight": 8}, {"from": "mod_backend_open_webui_routers", "to": "mod_backend_open_webui_retrieval_vector", "weight": 8}, {"from": "mod_backend_open_webui_utils", "to": "mod_backend_open_webui_retrieval_web", "weight": 8}, {"from": "mod_backend_open_webui_utils", "to": "mod_backend_open_webui_3", "weight": 8}, {"from": "mod_backend_open_webui_retrieval_vector", "to": "mod_backend_open_webui_utils", "weight": 7}, {"from": "mod_backend_open_webui_routers", "to": "mod_backend_open_webui_3", "weight": 7}, {"from": "mod_backend_open_webui_routers", "to": "mod_backend_open_webui_2", "weight": 7}, {"from": "mod_src_4", "to": "mod_backend_open_webui_routers", "weight": 7}, {"from": "mod_src_lib_components", "to": "mod_crypto_encryption_src", "weight": 7}, {"from": "mod_src_lib_utils", "to": "mod_backend_open_webui_routers", "weight": 7}, {"from": "mod_backend_open_webui", "to": "mod_src_lib_components", "weight": 6}, {"from": "mod_backend_open_webui", "to": "mod_backend_open_webui_4", "weight": 6}, {"from": "mod_backend_2", "to": "mod_backend_open_webui", "weight": 6}, {"from": "mod_backend_open_webui_2", "to": "mod_backend_open_webui_routers", "weight": 6}, {"from": "mod_backend_open_webui_5", "to": "mod_crypto_encryption_src", "weight": 6}, {"from": "mod_backend_open_webui_routers_audio", "to": "mod_backend_open_webui", "weight": 6}, {"from": "mod_backend_open_webui_4", "to": "mod_crypto_encryption_src", "weight": 6}, {"from": "mod_backend_open_webui_5", "to": "mod_backend_open_webui_4", "weight": 6}, {"from": "mod_backend_open_webui", "to": "mod_backend_open_webui_5", "weight": 5}, {"from": "mod_backend_open_webui_migrations_versions", "to": "mod_backend_open_webui_models", "weight": 5}, {"from": "mod_backend_open_webui_2", "to": "mod_backend_open_webui_retrieval_vector", "weight": 5}, {"from": "mod_backend_open_webui_retrieval_vector", "to": "mod_crypto_encryption_src", "weight": 5}, {"from": "mod_backend_open_webui_retrieval_vector", "to": "mod_backend_open_webui_routers", "weight": 5}, {"from": "mod_backend_open_webui_retrieval_web", "to": "mod_backend_open_webui_5", "weight": 5}, {"from": "mod_backend_open_webui_routers_audio", "to": "mod_backend_open_webui_models", "weight": 5}, {"from": "mod_backend_open_webui_utils", "to": "mod_src_lib_9", "weight": 5}, {"from": "mod_backend_open_webui_2", "to": "mod_backend_open_webui_4", "weight": 5}, {"from": "mod_src_lib_9", "to": "mod_src_lib_utils", "weight": 5}, {"from": "mod_src_lib_10", "to": "mod_src_lib_utils", "weight": 5}, {"from": "mod_backend_open_webui_models", "to": "mod_backend_open_webui_routers", "weight": 4}, {"from": "mod_backend_open_webui_2", "to": "mod_src_lib_components", "weight": 4}, {"from": "mod_backend_open_webui_3", "to": "mod_src_lib_components", "weight": 4}, {"from": "mod_src_lib_10", "to": "mod_backend_open_webui_routers", "weight": 4}], "scenarios": [{"id": "scenario_tour", "name": "Dependency tour", "badge": "Dependency tour", "color": "#38BDF8", "description": "Follow the dependencies outward from the entry point, layer by layer.", "steps": [{"step": 1, "active_nodes": ["mod_backend_open_webui"], "active_edges": [], "title": "Entry point", "text": "Open Webui is where execution starts."}, {"step": 2, "active_nodes": ["mod_backend_open_webui_routers", "mod_backend_open_webui_utils", "mod_backend_open_webui_models"], "active_edges": ["mod_backend_open_webui-\u003emod_backend_open_webui_routers", "mod_backend_open_webui-\u003emod_backend_open_webui_utils", "mod_backend_open_webui-\u003emod_backend_open_webui_models"], "title": "Routers, Utils, Models", "text": "Open Webui relies on Routers, Utils, Models."}, {"step": 3, "active_nodes": ["mod_src_lib_components", "mod_backend_2"], "active_edges": ["mod_backend_open_webui_utils-\u003emod_src_lib_components", "mod_backend_open_webui_models-\u003emod_backend_2"], "title": "Components, Backend", "text": "Models, Utils relies on Components, Backend."}, {"step": 4, "active_nodes": ["mod_crypto_encryption_src"], "active_edges": ["mod_src_lib_components-\u003emod_crypto_encryption_src"], "title": "Encryption", "text": "Components relies on Encryption."}]}], "bridges": {"shared_table": [], "api_call": [{"from": "mod_src_lib_utils", "to": "mod_backend_open_webui", "kind": "api_call", "endpoints": ["GET /api/config"], "confidence": "exact", "count": 1}]}, "diagnostics": {"spof_nodes": ["mod_backend_open_webui_routers", "mod_scripts"], "bridges": [{"from": "mod_backend_open_webui_routers", "to": "mod_src_lib_4"}, {"from": "mod_backend_open_webui_routers", "to": "mod_src_lib_5"}, {"from": "mod_root", "to": "mod_scripts"}], "bottleneck_nodes": ["mod_backend_open_webui_routers", "mod_src_lib_utils", "mod_src_lib_10", "mod_backend_open_webui_utils", "mod_src_lib_components", "mod_backend_open_webui", "mod_src_lib_9", "mod_scripts"], "mst_edges": [{"from": "mod_backend_open_webui_models", "to": "mod_backend_open_webui_routers", "weight": 266}, {"from": "mod_backend_open_webui_routers", "to": "mod_backend_open_webui_utils", "weight": 198}, {"from": "mod_backend_open_webui", "to": "mod_backend_open_webui_routers", "weight": 176}, {"from": "mod_backend_open_webui_models", "to": "mod_src_lib_components", "weight": 76}, {"from": "mod_backend_open_webui_5", "to": "mod_backend_open_webui_routers", "weight": 73}, {"from": "mod_backend_open_webui_4", "to": "mod_backend_open_webui_migrations_versions", "weight": 53}, {"from": "mod_backend_open_webui_4", "to": "mod_backend_open_webui_utils", "weight": 53}, {"from": "mod_backend_2", "to": "mod_backend_open_webui_models", "weight": 51}, {"from": "mod_backend_open_webui_retrieval_web", "to": "mod_backend_open_webui_routers", "weight": 47}, {"from": "mod_backend_open_webui_3", "to": "mod_backend_open_webui_utils", "weight": 38}, {"from": "mod_backend_open_webui_models", "to": "mod_crypto_encryption_src", "weight": 33}, {"from": "mod_backend_open_webui", "to": "mod_backend_open_webui_retrieval_vector", "weight": 22}, {"from": "mod_backend_open_webui_2", "to": "mod_backend_open_webui_models", "weight": 19}, {"from": "mod_crypto_encryption_src", "to": "mod_src_lib_utils", "weight": 15}, {"from": "mod_backend_open_webui_routers_audio", "to": "mod_backend_open_webui_utils", "weight": 13}, {"from": "mod_src_lib_10", "to": "mod_src_lib_utils", "weight": 9}, {"from": "mod_src_lib_10", "to": "mod_src_lib_9", "weight": 8}, {"from": "mod_backend_open_webui_routers", "to": "mod_src_4", "weight": 7}, {"from": "mod_backend_open_webui_routers", "to": "mod_src_lib", "weight": 4}, {"from": "mod_backend_open_webui_routers", "to": "mod_src_lib_2", "weight": 4}, {"from": "mod_backend_open_webui_routers", "to": "mod_src_lib_3", "weight": 4}, {"from": "mod_backend_open_webui_routers", "to": "mod_src_lib_5", "weight": 4}, {"from": "mod_src_lib_6", "to": "mod_src_lib_utils", "weight": 4}, {"from": "mod_src_lib_utils", "to": "mod_src_lib_utils_2", "weight": 4}, {"from": "mod_backend_open_webui_routers", "to": "mod_src_3", "weight": 3}, {"from": "mod_root", "to": "mod_scripts", "weight": 3}, {"from": "mod_src_lib_8", "to": "mod_src_lib_utils", "weight": 3}, {"from": "mod_backend_open_webui_routers", "to": "mod_scripts", "weight": 2}, {"from": "mod_backend_open_webui_routers", "to": "mod_src_lib_4", "weight": 2}, {"from": "mod_backend_open_webui_routers", "to": "mod_src_lib_7", "weight": 2}, {"from": "mod_crypto_encryption_src", "to": "mod_src_2", "weight": 2}, {"from": "mod_src", "to": "mod_src_lib_10", "weight": 2}], "untested_hubs": [{"file": "src/lib/components/chat/Messages/agentViews.ts", "in_degree": 183, "evidence": "verified"}, {"file": "backend/open_webui/routers/mcp.py", "in_degree": 123, "evidence": "verified"}, {"file": "backend/open_webui/env.py", "in_degree": 114, "evidence": "verified"}, {"file": "backend/open_webui/internal/db.py", "in_degree": 103, "evidence": "verified"}, {"file": "backend/open_webui/models/users.py", "in_degree": 90, "evidence": "verified"}, {"file": "backend/open_webui/models/config.py", "in_degree": 84, "evidence": "verified"}, {"file": "backend/open_webui/utils/auth.py", "in_degree": 79, "evidence": "verified"}, {"file": "backend/open_webui/config.py", "in_degree": 74, "evidence": "verified"}], "untested_hub_nodes": ["mod_backend_2", "mod_backend_open_webui", "mod_backend_open_webui_4", "mod_backend_open_webui_5", "mod_backend_open_webui_models", "mod_backend_open_webui_retrieval_vector", "mod_backend_open_webui_retrieval_web", "mod_backend_open_webui_routers", "mod_backend_open_webui_utils", "mod_src_lib_10", "mod_src_lib_components"], "tree_balance": {"module_count": 36, "min_files": 1, "median_files": 8.0, "max_files": 91, "max_to_median_ratio": 11.38, "outliers": [{"id": "backend_open_webui_migrations_versions", "title": "Versions", "files": 91}, {"id": "backend_open_webui_utils", "title": "Utils", "files": 70}, {"id": "src_lib_utils", "title": "Utils", "files": 56}, {"id": "backend_open_webui_routers", "title": "Routers", "files": 47}, {"id": "backend_open_webui_models", "title": "Models", "files": 44}, {"id": "backend_open_webui_5", "title": "Open Webui", "files": 35}, {"id": "backend_open_webui_retrieval_web", "title": "Web", "files": 34}, {"id": "src_lib_components", "title": "Components", "files": 30}, {"id": "backend_open_webui_retrieval_vector", "title": "Vector", "files": 20}]}, "summary": {"spof_count": 2, "bridge_count": 3, "cycle_count": 1, "acyclic_module_ratio": 0.306, "tested_hub_ratio": 0.025, "untested_hub_count": 39, "hub_count": 40}}};
+    const REVIEWS_DATA = [{"code": "OW-OK-01", "target": "generate_function_chat_completion", "file": "backend/open_webui/functions.py", "line": 178, "flag": "SWALLOWED_EXCEPTION", "occurrence": null, "verdict": "ok", "kind": "", "title": "Intentional str/bytes normalization fallback in SSE stream formatter", "explanation": "Static analysis flagged `SWALLOWED_EXCEPTION` on `line.decode('utf-8')`, but `process_line` accepts both `bytes` chunks and already-decoded `str`/`dict`/`BaseModel` values. When `line` is already a `str`, `.decode()` raises `AttributeError` and falling through keeps the string intact.", "suggestion": "Optional cleanup: replace `try/except Exception` with `if isinstance(line, (bytes, bytearray)): line = line.decode('utf-8', errors='replace')` for clarity.", "before": "        try:\n            line = line.decode('utf-8')\n        except Exception:\n            pass", "after": "", "resolved_target": ""}, {"code": "OW-OK-02", "target": "get_response_streams_by_chat_id", "file": "backend/open_webui/runs.py", "line": 318, "flag": "SWALLOWED_EXCEPTION", "occurrence": null, "verdict": "ok", "kind": "", "title": "Resilient deserialization skips corrupt/legacy Redis stream entries", "explanation": "During rolling upgrades or partial Redis stream expiration, a single malformed stream payload should not break loading the remaining active response streams for a chat.", "suggestion": "Optional: emit `log.debug` on decode failure for observability.", "before": "            try:\n                data = load_response_stream(value)\n            except Exception:\n                continue", "after": "", "resolved_target": ""}, {"code": "OW-OK-03", "target": "generate_function_chat_completion", "file": "backend/open_webui/functions.py", "line": 163, "flag": "INCONSISTENT_RETURN", "occurrence": null, "verdict": "ok", "kind": "", "title": "Type-dispatched stream collector handles str, Generator, and AsyncGenerator", "explanation": "Static analysis flagged `INCONSISTENT_RETURN` because the helper branches over the three supported pipe output types without a trailing fallback return.", "suggestion": "Add `return str(res) if res is not None else ''` at the end if unexpected types should coerce safely.", "before": "    async def get_message_content(res: str | Generator | AsyncGenerator) -\u003e str:\n        if isinstance(res, str):\n            return res", "after": "", "resolved_target": ""}, {"code": "OW-RISK-01", "target": "chat_completion", "file": "backend/open_webui/main.py", "line": 1098, "flag": "HIGH_COMPLEXITY", "occurrence": null, "verdict": "risk", "kind": "", "title": "High-complexity orchestration hub (CC=93) in chat_completion endpoint", "explanation": "`chat_completion` combines model resolution, machine/folder defaults, tool/MCP wiring, background task dispatch, and streaming orchestration in one 600+ line handler, increasing regression risk when modifying any single stage.", "suggestion": "Extract model-capability resolution, machine/folder setup, and streaming dispatch into focused helper functions or a service module.", "before": "@app.post('/api/chat/completions')\n@app.post('/api/v1/chat/completions')  # Experimental: Compatibility with OpenAI API\nasync def chat_completion(", "after": "", "resolved_target": ""}, {"code": "OW-RISK-02", "target": "chat_completion", "file": "backend/open_webui/main.py", "line": 1692, "flag": "HIGH_COMPLEXITY", "occurrence": null, "verdict": "risk", "kind": "", "title": "Nested chat execution pipeline (CC=40) with deep branching", "explanation": "The inner `process_chat` coroutine handles router-model redirection, parameter merging, fallback retries, and streaming lifecycle inside a deeply nested closure over `chat_completion` locals.", "suggestion": "Promote `process_chat` to a top-level helper taking an explicit context dataclass so each branch can be unit-tested independently.", "before": "    async def process_chat(request, form_data, user, metadata, model, tasks=None):\n        error_detail = None\n        try:", "after": "", "resolved_target": ""}, {"code": "OW-RISK-03", "target": "load_oauth_providers", "file": "backend/open_webui/config.py", "line": 2937, "flag": "HIGH_COMPLEXITY", "occurrence": null, "verdict": "risk", "kind": "", "title": "Repetitive per-provider registration blocks in load_oauth_providers (CC=12)", "explanation": "Each OAuth provider (Google, Microsoft, GitHub, OIDC, Feishu) repeats similar config-lookup and `oauth.register(...)` wiring inside one long function.", "suggestion": "Parameterize common provider registration via a declarative table of provider keys and metadata URLs.", "before": "async def load_oauth_providers():\n    config = await Config.get_namespace('oauth')\n    oauth_timeout = config.get('oauth.timeout')", "after": "", "resolved_target": ""}, {"code": "OW-ARCH-01", "target": "", "file": "backend/open_webui/env.py", "line": null, "flag": "", "occurrence": null, "verdict": "info", "kind": "", "title": "Core environment \u0026 runtime configuration hub (114 inbound dependents)", "explanation": "`env.py` is one of the highest fan-in modules in the backend, centralizing `.env` loading, `OPEN_WEBUI_DIR` / `BASE_DIR` paths, Docker/CUDA flags, and logging/SSL configuration.", "suggestion": "", "before": "", "after": "", "resolved_target": ""}, {"code": "OW-ARCH-02", "target": "extract_ssl_params_from_url", "file": "backend/open_webui/internal/db.py", "line": 60, "flag": "", "occurrence": null, "verdict": "info", "kind": "", "title": "Central database URL \u0026 SSL normalization hub (103 inbound dependents)", "explanation": "`internal/db.py` bridges sync psycopg2/Alembic and async driver URLs by normalizing PostgreSQL SSL query parameters while keeping connection pooling isolated from routers.", "suggestion": "", "before": "", "after": "", "resolved_target": ""}];
+  </script>
+
+  <!-- INTERACTIVE APPLICATION SCRIPT -->
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      // --- STATE ---
+      if (window.parent !== window) {
+        document.body.classList.add("in-studio");
+        const bar = document.querySelector(".scenario-bar");
+        const sbox = document.querySelector(".search-box");
+        const rst = document.getElementById("btnResetView");
+        const exp = document.getElementById("btnExportSvg");
+        if (bar && sbox) bar.prepend(sbox);
+        if (bar && rst) bar.appendChild(rst);
+        if (bar && exp) bar.appendChild(exp);
+      }
+      let zoom = 1.0;
+      let panX = 40;
+      let panY = 40;
+      let isDragging = false;
+      let startX, startY;
+      let selectedNodeId = null;
+      let activeScenario = null;
+      let currentStepIndex = 0;
+      let playInterval = null;
+
+      // ---- i18n -----------------------------------------------------------
+      const I18N = {
+        en: { brand: "ARCH-MAP", search: "Search nodes, files, rules (Ctrl+K)...", theme: "Toggle dark / light theme",
+              reset: "Reset view", prev: "Previous", next: "Next step", play: "▶ Play", pause: "⏸ Pause", close: "✕ Close",
+              step: "Step", line: "Line", copy_ai: "📋 Copy AI Context", open_mindmap: "🧠 Show in Mind Map", open_flow: "🔀 Inspect in Flow Map", copied: "✓ Copied!", copy_path_hint: "Click to copy file path",
+              export_svg: "⬇ SVG", export_svg_t: "Download standalone SVG",
+              lbl_reviews: "AI Review Verdicts", lbl_overview: "Source & Responsibility",
+              tab_all: "All", tab_bug: "Bug", tab_risk: "Risk", tab_ok: "Intentional", tab_info: "Note",
+              v_bug: "🔴 Bug", v_risk: "🟡 Risk", v_ok: "🟢 Intentional", v_info: "🔵 Note", fix_prefix: "Suggestion: ",
+              lbl_source: "Source location (ground truth)", lbl_summary: "Responsibility", lbl_methods: "Key functions & signals",
+              lbl_rules: "Rules & conventions", lbl_links: "Connected components",
+              bridge_table: "Shared Data", bridge_api: "API",
+              bridge_detail_tables: "Shared SQL tables", bridge_detail_api: "Matched HTTP endpoints",
+              diag_spof: "SPOF", diag_bottleneck: "Bottlenecks", diag_mst: "MST Backbone",
+              diag_ghosts: "AI Ghosts", diag_acyclic: "Acyclic", diag_cycles: "Cycles",
+              diag_mode_btn: "🩺 Diagnostics", diag_left_h: "Analysis Modules", diag_right_h: "Audit Report & Metrics",
+              diag_findings_h: "Structural Findings", diag_mod_acyclic: "Acyclic Modules", diag_mod_tested: "Tested Hub Files",
+              diag_mod_balance: "Structural Counts", diag_sw_spof: "SPOF & Bridges", diag_sw_bn: "Centrality & Bottlenecks",
+              diag_sw_mst: "Core Backbone (MST)", diag_sw_blind: "Blind Spots & AI Ghosts", diag_sw_cross: "Cross-Stack Bridges" },
+        tr: { brand: "MİMARİ HARİTA", search: "Düğüm, dosya veya kural ara (Ctrl+K)...", theme: "Koyu/Açık tema değiştir",
+              reset: "Merkeze hizala", prev: "Önceki", next: "Sonraki adım", play: "▶ Oynat", pause: "⏸ Duraklat", close: "✕ Kapat",
+              step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_mindmap: "🧠 Zihin Haritasında Göster", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
+              export_svg: "⬇ SVG", export_svg_t: "SVG olarak indir",
+              lbl_reviews: "AI İnceleme Kararları", lbl_overview: "Kaynak & Sorumluluk",
+              tab_all: "Tümü", tab_bug: "Hata", tab_risk: "Risk", tab_ok: "Bilinçli", tab_info: "Not",
+              v_bug: "🔴 Hata", v_risk: "🟡 Risk", v_ok: "🟢 Bilinçli Tasarım", v_info: "🔵 Not", fix_prefix: "Öneri: ",
+              lbl_source: "Kaynak kod konumu (gerçek kaynak)", lbl_summary: "Mimari sorumluluk", lbl_methods: "Kritik fonksiyon ve sinyaller",
+              lbl_rules: "İş kuralları ve standartlar", lbl_links: "Bağlantılı bileşenler",
+              bridge_table: "Paylaşılan Veri", bridge_api: "API",
+              bridge_detail_tables: "Paylaşılan SQL tabloları", bridge_detail_api: "Eşleşen HTTP uç noktaları",
+              diag_spof: "SPOF", diag_bottleneck: "Darboğazlar", diag_mst: "MST Omurga",
+              diag_ghosts: "AI Hayaletler", diag_acyclic: "Döngüsüz", diag_cycles: "Döngü",
+              diag_mode_btn: "🩺 Tanı Modu", diag_left_h: "Analiz Modülleri", diag_right_h: "Denetim Raporu & Metrikler",
+              diag_findings_h: "Yapısal Tespitler", diag_mod_acyclic: "Döngüsüz Modüller", diag_mod_tested: "Testli Hub Dosyalar",
+              diag_mod_balance: "Yapısal Sayımlar", diag_sw_spof: "SPOF & Köprüler", diag_sw_bn: "Merkezilik & Darboğazlar",
+              diag_sw_mst: "Çekirdek Omurga (MST)", diag_sw_blind: "Kör Noktalar & Hayaletler", diag_sw_cross: "Çapraz-Yığın Köprüleri" }
+      };
+      const L = Object.assign({}, I18N[ARCH_DATA.lang] || I18N.en, ARCH_DATA.labels || {});
+      document.querySelectorAll("[data-i18n]").forEach(el => { if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n]; });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = L[el.dataset.i18nPlaceholder]; });
+      document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = L[el.dataset.i18nTitle]; });
+      document.getElementById("btnPlayScenario").textContent = L.play;
+
+      // ---- Auto layout ----------------------------------------------------
+      // Zones are stacked top-to-bottom; nodes flow left-to-right inside a zone.
+      // A node may pin itself with numeric "x"/"y" in the spec.
+      const NODE_W = 230, NODE_H = 80, GAP_X = 36, GAP_Y = 28, ZONE_PAD_X = 40, ZONE_HEAD = 64, ZONE_PAD_B = 28, ZONE_GAP = 36;
+      const COLS = Math.max(1, (ARCH_DATA.layout && ARCH_DATA.layout.columns) || 7);
+      const nodePositions = {};
+      const zoneBounds = [];
+      const zoneColor = {};
+      (function computeLayout() {
+        const maxCols = Math.min(COLS, Math.max(1, ...ARCH_DATA.zones.map(z => ARCH_DATA.nodes.filter(n => n.zone_id === z.id).length)));
+        const zoneWidth = ZONE_PAD_X * 2 + maxCols * NODE_W + (maxCols - 1) * GAP_X;
+        let y = 40;
+        ARCH_DATA.zones.forEach(z => {
+          zoneColor[z.id] = z.color || "#38BDF8";
+          const members = ARCH_DATA.nodes.filter(n => n.zone_id === z.id);
+          const rows = Math.max(1, Math.ceil(members.length / maxCols));
+          const height = ZONE_HEAD + rows * NODE_H + (rows - 1) * GAP_Y + ZONE_PAD_B;
+          members.forEach((n, i) => {
+            const col = i % maxCols, row = Math.floor(i / maxCols);
+            const autoX = 40 + ZONE_PAD_X + col * (NODE_W + GAP_X);
+            const autoY = y + ZONE_HEAD + row * (NODE_H + GAP_Y);
+            nodePositions[n.id] = {
+              x: Number.isFinite(n.x) ? n.x : autoX,
+              y: Number.isFinite(n.y) ? n.y : autoY,
+              width: NODE_W, height: NODE_H
+            };
+          });
+          zoneBounds.push({ id: z.id, x: 40, y: y, width: zoneWidth, height: height,
+                            color: z.color || "#38BDF8", title: z.name || z.id, sub: z.subtitle || "" });
+          y += height + ZONE_GAP;
+        });
+      })();
+
+      // DOM Elements
+      const container = document.getElementById("canvasContainer");
+      const viewportGroup = document.getElementById("viewportGroup");
+      const zonesLayer = document.getElementById("zonesLayer");
+      const edgesLayer = document.getElementById("edgesLayer");
+      const nodesLayer = document.getElementById("nodesLayer");
+      const drawer = document.getElementById("codeDrawer");
+      const scenarioList = document.getElementById("scenarioList");
+      const stepperControls = document.getElementById("stepperControls");
+      const stepCounter = document.getElementById("stepCounter");
+      const scenarioFloatingCard = document.getElementById("scenarioFloatingCard");
+      const floatingStepTitle = document.getElementById("floatingStepTitle");
+      const floatingStepDesc = document.getElementById("floatingStepDesc");
+
+      // --- RENDER ZONES ---
+      zoneBounds.forEach(z => {
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("class", "zone-rect");
+        rect.setAttribute("x", z.x);
+        rect.setAttribute("y", z.y);
+        rect.setAttribute("width", z.width);
+        rect.setAttribute("height", z.height);
+        rect.setAttribute("fill", `rgba(${hexToRgb(z.color)}, 0.03)`);
+        rect.setAttribute("stroke", `rgba(${hexToRgb(z.color)}, 0.35)`);
+        rect.style.setProperty("--zone-bg", `rgba(${hexToRgb(z.color)}, 0.03)`);
+        rect.style.setProperty("--zone-border", `rgba(${hexToRgb(z.color)}, 0.35)`);
+
+        const titleText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        titleText.setAttribute("class", "zone-header-text");
+        titleText.setAttribute("x", z.x + 20);
+        titleText.setAttribute("y", z.y + 30);
+        titleText.setAttribute("fill", z.color);
+        titleText.style.setProperty("--zone-color", z.color);
+        titleText.textContent = z.title;
+
+        const subText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        subText.setAttribute("class", "zone-subtitle-text");
+        subText.setAttribute("x", z.x + 20);
+        subText.setAttribute("y", z.y + 46);
+        subText.textContent = z.sub;
+
+        g.appendChild(rect);
+        g.appendChild(titleText);
+        g.appendChild(subText);
+        zonesLayer.appendChild(g);
+      });
+
+      // --- RENDER EDGES ---
+      (ARCH_DATA.edges = ARCH_DATA.edges || []).forEach((edge, index) => {
+        const fromPos = nodePositions[edge.from];
+        const toPos = nodePositions[edge.to];
+        if (!fromPos || !toPos) return;
+
+        // Smart edge routing
+        const x1 = fromPos.x + fromPos.width / 2;
+        const y1 = fromPos.y + fromPos.height;
+        const x2 = toPos.x + toPos.width / 2;
+        const y2 = toPos.y;
+
+        // Path generator
+        let pathD = "";
+        if (Math.abs(fromPos.y - toPos.y) < 40) {
+          if (Math.abs(fromPos.x - toPos.x) > NODE_W + GAP_X + 10) {
+            const sx = fromPos.x + fromPos.width / 2;
+            const ex = toPos.x + toPos.width / 2;
+            const topY = fromPos.y;
+            const arcH = Math.min(48, 22 + Math.abs(ex - sx) * 0.04);
+            pathD = `M ${sx} ${topY} Q ${(sx + ex) / 2} ${topY - arcH}, ${ex} ${topY}`;
+          } else {
+            const startX = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
+            const endX = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
+            const midY = fromPos.y + fromPos.height / 2;
+            pathD = `M ${startX} ${midY} L ${endX} ${midY}`;
+          }
+        } else if (y1 < y2) {
+          // Top down with gentle S-curve
+          const midY = y1 + (y2 - y1) / 2;
+          pathD = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+        } else {
+          // Bottom up reverse curve
+          const midY = y2 + (y1 - y2) / 2;
+          pathD = `M ${x1} ${fromPos.y} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${toPos.y + toPos.height}`;
+        }
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("class", "edge-line");
+        path.setAttribute("d", pathD);
+        path.setAttribute("id", `edge_${edge.from}_${edge.to}`);
+        path.setAttribute("data-from", edge.from);
+        path.setAttribute("data-to", edge.to);
+        path.setAttribute("marker-end", "url(#arrowhead)");
+
+        edgesLayer.appendChild(path);
+      });
+      if ((ARCH_DATA.edges || []).length >= 40) document.body.classList.add("dense-edges");
+
+      const archMeasureCanvas = document.createElement("canvas");
+      const archMeasureCtx = archMeasureCanvas.getContext("2d");
+      function fitArchText(text, maxW, font) {
+        const s = String(text || "");
+        archMeasureCtx.font = font;
+        if (archMeasureCtx.measureText(s).width <= maxW) return s;
+        let out = s;
+        while (out.length > 2 && archMeasureCtx.measureText(out + "…").width > maxW) {
+          out = out.slice(0, -1);
+        }
+        return out + "…";
+      }
+
+      // --- RENDER CROSS-STACK BRIDGES (OFF BY DEFAULT) ---
+      const overlayControls = document.getElementById("overlayControls");
+      const bridgeTableLayer = document.getElementById("bridgeTableLayer");
+      const bridgeApiLayer = document.getElementById("bridgeApiLayer");
+      const bridges = ARCH_DATA.bridges || {};
+      const tableBridges = bridges.shared_table || [];
+      const apiBridges = bridges.api_call || [];
+
+      function buildCurvePath(fromPos, toPos) {
+        const x1 = fromPos.x + fromPos.width / 2;
+        const y1 = fromPos.y + fromPos.height;
+        const x2 = toPos.x + toPos.width / 2;
+        const y2 = toPos.y;
+        if (Math.abs(fromPos.y - toPos.y) < 40) {
+          const sx = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
+          const ex = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
+          const sy = fromPos.y + fromPos.height / 2;
+          return `M ${sx} ${sy} C ${(sx + ex) / 2} ${sy - 36}, ${(sx + ex) / 2} ${sy - 36}, ${ex} ${sy}`;
+        }
+        if (y1 < y2) {
+          const midY = y1 + (y2 - y1) / 2;
+          return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+        }
+        const midY = y2 + (y1 - y2) / 2;
+        return `M ${x1} ${fromPos.y} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${toPos.y + toPos.height}`;
+      }
+
+      function setDrawerAccordionOpen(sectionEl) {
+        const items = Array.from(document.querySelectorAll("#drawerAccordion .acc-item"));
+        items.forEach(item => {
+          const open = item === sectionEl;
+          item.classList.toggle("open", open);
+          const hdr = item.querySelector(".acc-header");
+          if (hdr) hdr.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+      }
+
+      function openDrawerAccordion(sectionEl) {
+        const items = Array.from(document.querySelectorAll("#drawerAccordion .acc-item"));
+        const target = (sectionEl && sectionEl.style.display !== "none")
+          ? sectionEl
+          : items.find(el => el.style.display !== "none");
+        setDrawerAccordionOpen(target || null);
+      }
+
+      document.querySelectorAll("#drawerAccordion .acc-header").forEach(hdr => {
+        hdr.addEventListener("click", () => {
+          const item = hdr.closest(".acc-item");
+          if (!item) return;
+          if (item.classList.contains("open")) {
+            setDrawerAccordionOpen(null);
+          } else {
+            setDrawerAccordionOpen(item);
+          }
+        });
+      });
+
+      function renderDrawerReviews(hits) {
+        const revSec = document.getElementById("drawerReviewsSection");
+        const revList = document.getElementById("drawerReviewsList");
+        const revTabs = document.getElementById("drawerReviewsTabs");
+        const revSummary = document.getElementById("drawerReviewsSummary");
+        revList.textContent = "";
+        revTabs.textContent = "";
+        revSummary.textContent = "";
+        if (!hits || !hits.length) {
+          revSec.style.display = "none";
+          return;
+        }
+        revSec.style.display = "";
+        const normVerdict = v => (v === "bug" || v === "risk" || v === "ok") ? v : "info";
+        const counts = { bug: 0, risk: 0, ok: 0, info: 0 };
+        hits.forEach(r => { counts[normVerdict(r.verdict)] += 1; });
+
+        const sevIcons = { bug: "🔴", risk: "🟡", ok: "🟢", info: "🔵" };
+        ["bug", "risk", "ok", "info"].forEach(k => {
+          if (!counts[k]) return;
+          const chip = document.createElement("span");
+          chip.className = `acc-sev-chip v-${k}`;
+          chip.textContent = `${sevIcons[k]} ${counts[k]}`;
+          revSummary.appendChild(chip);
+        });
+
+        let activeFilter = "all";
+        function renderCards() {
+          revList.textContent = "";
+          const filtered = activeFilter === "all" ? hits : hits.filter(r => normVerdict(r.verdict) === activeFilter);
+          filtered.forEach(r => {
+            const v = normVerdict(r.verdict);
+            const card = document.createElement("div");
+            card.className = `arch-review-card v-${v}`;
+            const b = document.createElement("div");
+            b.className = "arch-review-badge";
+            b.textContent = L[`v_${v}`] || L.v_info;
+            card.appendChild(b);
+            if (r.title) {
+              const t = document.createElement("div");
+              t.style.fontWeight = "700";
+              t.textContent = r.line ? `${r.title} (L${r.line})` : r.title;
+              card.appendChild(t);
+            }
+            if (r.explanation) {
+              const p = document.createElement("div");
+              p.style.color = "var(--text-muted)";
+              p.textContent = r.explanation;
+              card.appendChild(p);
+            }
+            if (r.suggestion) {
+              const s = document.createElement("div");
+              s.style.color = "var(--accent-blue)";
+              s.style.marginTop = "4px";
+              s.textContent = L.fix_prefix + r.suggestion;
+              card.appendChild(s);
+            }
+            revList.appendChild(card);
+          });
+        }
+
+        const tabDefs = [{ key: "all", label: `${L.tab_all} (${hits.length})`, cls: "" }];
+        ["bug", "risk", "ok", "info"].forEach(k => {
+          if (counts[k]) {
+            tabDefs.push({ key: k, label: `${sevIcons[k]} ${L["tab_" + k]} (${counts[k]})`, cls: `v-${k}` });
+          }
+        });
+        tabDefs.forEach(td => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `review-tab ${td.cls}${td.key === "all" ? " active" : ""}`;
+          btn.textContent = td.label;
+          btn.addEventListener("click", () => {
+            activeFilter = td.key;
+            revTabs.querySelectorAll(".review-tab").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            renderCards();
+          });
+          revTabs.appendChild(btn);
+        });
+        renderCards();
+      }
+
+      function showBridgeDrawer(title, subtitle, items, summaryText = "") {
+        document.getElementById("drawerType").textContent = subtitle;
+        document.getElementById("drawerTitle").textContent = title;
+        document.getElementById("drawerFilePath").textContent = subtitle;
+        document.getElementById("drawerLoc").textContent = "";
+        document.getElementById("drawerSummary").textContent = summaryText || subtitle;
+        document.getElementById("drawerFileWrap").style.display = subtitle ? "" : "none";
+        document.getElementById("drawerSummaryWrap").style.display = "";
+        document.getElementById("drawerOverviewSection").style.display = "";
+        renderDrawerReviews([]);
+        document.getElementById("btnArchOpenMindmap").style.display = "none";
+        document.getElementById("btnArchOpenFlow").style.display = "none";
+        const methodsEl = document.getElementById("drawerMethods");
+        methodsEl.innerHTML = "";
+        const list = items || [];
+        list.forEach(it => {
+          const li = document.createElement("li");
+          li.className = "code-method-item";
+          li.textContent = String(it);
+          methodsEl.appendChild(li);
+        });
+        document.getElementById("drawerMethodsCount").textContent = String(list.length);
+        document.getElementById("drawerMethodsSection").style.display = list.length ? "" : "none";
+        document.getElementById("drawerRules").innerHTML = "";
+        document.getElementById("drawerRulesCount").textContent = "0";
+        document.getElementById("drawerRulesSection").style.display = "none";
+        document.getElementById("drawerConnectedPills").innerHTML = "";
+        document.getElementById("drawerLinksCount").textContent = "0";
+        document.getElementById("drawerLinksSection").style.display = "none";
+        openDrawerAccordion(list.length ? document.getElementById("drawerMethodsSection") : document.getElementById("drawerOverviewSection"));
+        drawer.classList.add("open");
+      }
+
+      function addOverlayToggle(id, label, count, onToggle) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = id;
+        btn.className = "overlay-toggle";
+        btn.textContent = `${label} (${count})`;
+        btn.addEventListener("click", () => {
+          const active = btn.classList.toggle("active");
+          onToggle(active);
+        });
+        overlayControls.appendChild(btn);
+      }
+
+      if (tableBridges.length) {
+        tableBridges.forEach(b => {
+          const fp = nodePositions[b.from], tp = nodePositions[b.to];
+          if (!fp || !tp) return;
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("class", "bridge-edge-table");
+          p.setAttribute("d", buildCurvePath(fp, tp));
+          p.addEventListener("click", e => {
+            e.stopPropagation();
+            showBridgeDrawer(`${b.from.replace(/^mod_/, "")} ↔ ${b.to.replace(/^mod_/, "")}`, L.bridge_detail_tables, b.tables || []);
+          });
+          bridgeTableLayer.appendChild(p);
+        });
+        addOverlayToggle("toggleBridgeTable", L.bridge_table, tableBridges.length, on => {
+          bridgeTableLayer.style.display = on ? "" : "none";
+        });
+      }
+
+      if (apiBridges.length) {
+        apiBridges.forEach(b => {
+          const fp = nodePositions[b.from], tp = nodePositions[b.to];
+          if (!fp || !tp) return;
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("class", "bridge-edge-api");
+          p.setAttribute("d", buildCurvePath(fp, tp));
+          p.setAttribute("marker-end", "url(#arrowhead-api)");
+          p.addEventListener("click", e => {
+            e.stopPropagation();
+            const items = (b.endpoints || []).map(ep => `${ep} [${b.confidence || "exact"}]`);
+            showBridgeDrawer(`${b.from.replace(/^mod_/, "")} → ${b.to.replace(/^mod_/, "")}`, L.bridge_detail_api, items);
+          });
+          bridgeApiLayer.appendChild(p);
+        });
+        addOverlayToggle("toggleBridgeApi", L.bridge_api, apiBridges.length, on => {
+          bridgeApiLayer.style.display = on ? "" : "none";
+        });
+      }
+
+      // --- DIAGNOSTIC OVERLAYS (OFF BY DEFAULT) ---
+      const diag = ARCH_DATA.diagnostics || {};
+      const bridgeDiagLayer = document.getElementById("bridgeDiagLayer");
+      const mstLayer = document.getElementById("mstLayer");
+      const ghostLayer = document.getElementById("ghostLayer");
+      const spofNodes = diag.spof_nodes || [];
+      const diagBridges = diag.bridges || [];
+      const bottleneckNodes = diag.bottleneck_nodes || [];
+      const mstEdges = diag.mst_edges || [];
+      const untestedHubNodes = diag.untested_hub_nodes || [];
+
+      function setSpofActive(on) {
+        spofNodes.forEach(nid => {
+          const el = document.getElementById(`node_${nid}`);
+          if (el) el.classList.toggle("diag-spof", on);
+        });
+        bridgeDiagLayer.style.display = on ? "" : "none";
+        const tb = document.getElementById("toggleDiagSpof");
+        if (tb) tb.classList.toggle("active", on);
+      }
+      function setBottleneckActive(on) {
+        bottleneckNodes.forEach(nid => {
+          const el = document.getElementById(`node_${nid}`);
+          if (el) el.classList.toggle("diag-bottleneck", on);
+        });
+        const tb = document.getElementById("toggleDiagBottleneck");
+        if (tb) tb.classList.toggle("active", on);
+      }
+      function setMstActive(on) {
+        mstLayer.style.display = on ? "" : "none";
+        const tb = document.getElementById("toggleDiagMst");
+        if (tb) tb.classList.toggle("active", on);
+      }
+      function setBlindAndGhostsActive(on) {
+        untestedHubNodes.forEach(nid => {
+          const el = document.getElementById(`node_${nid}`);
+          if (el) el.classList.toggle("diag-blindspot", on);
+        });
+        ghostLayer.style.display = on ? "" : "none";
+        const tb = document.getElementById("toggleDiagGhosts");
+        if (tb) tb.classList.toggle("active", on);
+      }
+      function setCrossStackActive(on) {
+        bridgeTableLayer.style.display = on ? "" : "none";
+        bridgeApiLayer.style.display = on ? "" : "none";
+        const tt = document.getElementById("toggleBridgeTable");
+        const ta = document.getElementById("toggleBridgeApi");
+        if (tt) tt.classList.toggle("active", on);
+        if (ta) ta.classList.toggle("active", on);
+      }
+
+      if (diagBridges.length) {
+        diagBridges.forEach(b => {
+          const fp = nodePositions[b.from], tp = nodePositions[b.to];
+          if (!fp || !tp) return;
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("class", "diag-bridge-edge");
+          p.setAttribute("d", buildCurvePath(fp, tp));
+          bridgeDiagLayer.appendChild(p);
+        });
+      }
+
+      if (spofNodes.length) {
+        addOverlayToggle("toggleDiagSpof", L.diag_spof, spofNodes.length, on => setSpofActive(on));
+      }
+      if (bottleneckNodes.length) {
+        addOverlayToggle("toggleDiagBottleneck", L.diag_bottleneck, bottleneckNodes.length, on => setBottleneckActive(on));
+      }
+      if (mstEdges.length) {
+        mstEdges.forEach(e => {
+          const fp = nodePositions[e.from], tp = nodePositions[e.to];
+          if (!fp || !tp) return;
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("class", "mst-edge");
+          p.setAttribute("d", buildCurvePath(fp, tp));
+          mstLayer.appendChild(p);
+        });
+        addOverlayToggle("toggleDiagMst", L.diag_mst, mstEdges.length, on => setMstActive(on));
+      }
+      const aiGhosts = (Array.isArray(REVIEWS_DATA) ? REVIEWS_DATA : []).filter(r =>
+        ["gap", "missing"].includes(String(r.verdict || "").toLowerCase()) ||
+        ["gap", "missing", "ghost"].includes(String(r.category || r.kind || "").toLowerCase())
+      );
+      const ghostBaseY = zoneBounds.length ? (zoneBounds[zoneBounds.length - 1].y + zoneBounds[zoneBounds.length - 1].height + 24) : 40;
+      if (aiGhosts.length) {
+        aiGhosts.forEach((g, idx) => {
+          const gx = 40 + idx * 240;
+          const gy = ghostBaseY;
+          const grp = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          grp.style.cursor = "pointer";
+          const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          rect.setAttribute("class", "ghost-card");
+          rect.setAttribute("x", gx);
+          rect.setAttribute("y", gy);
+          rect.setAttribute("width", 220);
+          rect.setAttribute("height", 58);
+          const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          lbl.setAttribute("x", gx + 10);
+          lbl.setAttribute("y", gy + 24);
+          lbl.setAttribute("fill", "#F97316");
+          lbl.setAttribute("font-size", "11");
+          lbl.setAttribute("font-weight", "600");
+          lbl.textContent = fitArchText(g.title || g.code || "AI Hypothesis", 200, "600 11px sans-serif");
+          const sub = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          sub.setAttribute("x", gx + 10);
+          sub.setAttribute("y", gy + 44);
+          sub.setAttribute("fill", "var(--text-secondary)");
+          sub.setAttribute("font-size", "10");
+          sub.textContent = fitArchText(g.file || "AI Hypothesis", 200, "10px sans-serif");
+          grp.appendChild(rect);
+          grp.appendChild(lbl);
+          grp.appendChild(sub);
+          grp.addEventListener("click", e => {
+            e.stopPropagation();
+            const details = [g.file ? `${g.file}${g.line ? ":" + g.line : ""}` : "", g.suggestion ? `${L.fix_prefix}${g.suggestion}` : ""].filter(Boolean);
+            showBridgeDrawer(g.title || g.code || "AI Hypothesis", L.diag_ghosts, details, g.explanation || "");
+          });
+          ghostLayer.appendChild(grp);
+        });
+        addOverlayToggle("toggleDiagGhosts", L.diag_ghosts, aiGhosts.length, on => {
+          setBlindAndGhostsActive(on);
+        });
+      }
+      if (diag.summary) {
+        const pill = document.createElement("span");
+        pill.id = "diagMetricsPill";
+        pill.className = "diag-metrics-pill";
+        const pct = Math.round((diag.summary.acyclic_module_ratio || 0) * 100);
+        pill.textContent = `${L.diag_acyclic}: ${pct}% · ${L.diag_spof}: ${diag.summary.spof_count || 0} · ${L.diag_cycles}: ${diag.summary.cycle_count || 0}`;
+        overlayControls.appendChild(pill);
+
+        // Diagnostics Studio Mode button & side panels
+        const diagBtn = document.createElement("button");
+        diagBtn.type = "button";
+        diagBtn.id = "btnDiagnosticsMode";
+        diagBtn.className = "overlay-toggle";
+        diagBtn.textContent = L.diag_mode_btn;
+        overlayControls.appendChild(diagBtn);
+
+        document.getElementById("diagLeftTitle").textContent = L.diag_left_h;
+        document.getElementById("diagRightTitle").textContent = L.diag_right_h;
+        document.getElementById("diagFindingsTitle").textContent = L.diag_findings_h;
+
+        const swList = document.getElementById("diagSwitchList");
+        const switchDefs = [
+          { id: "swDiagSpof", color: "#EF4444", label: L.diag_sw_spof, sub: `${spofNodes.length} SPOF · ${diagBridges.length}`, fn: setSpofActive, enabled: true },
+          { id: "swDiagBn", color: "#F59E0B", label: L.diag_sw_bn, sub: `${bottleneckNodes.length}`, fn: setBottleneckActive, enabled: true },
+          { id: "swDiagMst", color: "#14B8A6", label: L.diag_sw_mst, sub: `${mstEdges.length}`, fn: setMstActive, enabled: true },
+          { id: "swDiagBlind", color: "#F97316", label: L.diag_sw_blind, sub: `${(diag.untested_hubs || []).length + aiGhosts.length}`, fn: setBlindAndGhostsActive, enabled: true },
+          { id: "swDiagCross", color: "#A855F7", label: L.diag_sw_cross, sub: `${tableBridges.length + apiBridges.length}`, fn: setCrossStackActive, enabled: false },
+        ];
+        const swButtons = [];
+        switchDefs.forEach(sw => {
+          const card = document.createElement("div");
+          card.id = sw.id;
+          card.className = "diag-switch-card";
+          const info = document.createElement("div");
+          info.className = "diag-switch-info";
+          const dot = document.createElement("span");
+          dot.className = "diag-dot";
+          dot.style.background = sw.color;
+          const txt = document.createElement("div");
+          const lbl = document.createElement("div");
+          lbl.className = "diag-switch-label";
+          lbl.textContent = sw.label;
+          const sub = document.createElement("div");
+          sub.className = "diag-switch-sub";
+          sub.textContent = sw.sub;
+          txt.appendChild(lbl);
+          txt.appendChild(sub);
+          info.appendChild(dot);
+          info.appendChild(txt);
+          const pillSw = document.createElement("span");
+          pillSw.className = "diag-switch-pill";
+          card.appendChild(info);
+          card.appendChild(pillSw);
+          card.addEventListener("click", () => {
+            const active = card.classList.toggle("active");
+            sw.fn(active);
+          });
+          swList.appendChild(card);
+          swButtons.push({ card, def: sw });
+        });
+
+        function buildGaugeSvg(ratio, color) {
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("width", "76");
+          svg.setAttribute("height", "44");
+          svg.setAttribute("viewBox", "0 0 76 44");
+          const bg = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          bg.setAttribute("d", "M 8 38 A 30 30 0 0 1 68 38");
+          bg.setAttribute("fill", "none");
+          bg.setAttribute("stroke", "var(--border)");
+          bg.setAttribute("stroke-width", "6");
+          bg.setAttribute("stroke-linecap", "round");
+          const fg = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
+          const arcLen = Math.PI * 30;
+          fg.setAttribute("d", "M 8 38 A 30 30 0 0 1 68 38");
+          fg.setAttribute("fill", "none");
+          fg.setAttribute("stroke", color);
+          fg.setAttribute("stroke-width", "6");
+          fg.setAttribute("stroke-linecap", "round");
+          fg.setAttribute("stroke-dasharray", `${(clamped * arcLen).toFixed(1)} ${arcLen.toFixed(1)}`);
+          svg.appendChild(bg);
+          svg.appendChild(fg);
+          return svg;
+        }
+
+        function addGaugeCard(label, valText, subText, ratio, color) {
+          const box = document.getElementById("diagGaugesBox");
+          const card = document.createElement("div");
+          card.className = "diag-gauge-card";
+          const left = document.createElement("div");
+          const lEl = document.createElement("div");
+          lEl.className = "diag-gauge-label";
+          lEl.textContent = label;
+          const vEl = document.createElement("div");
+          vEl.className = "diag-gauge-val";
+          vEl.textContent = valText;
+          const sEl = document.createElement("div");
+          sEl.className = "diag-gauge-sub";
+          sEl.textContent = subText;
+          left.appendChild(lEl);
+          left.appendChild(vEl);
+          left.appendChild(sEl);
+          card.appendChild(left);
+          if (ratio !== null) card.appendChild(buildGaugeSvg(ratio, color));
+          box.appendChild(card);
+        }
+
+        const acyRatio = diag.summary.acyclic_module_ratio ?? 1;
+        const hubRatio = diag.summary.tested_hub_ratio ?? 1;
+        addGaugeCard(L.diag_mod_acyclic, `${Math.round(acyRatio * 100)}%`, `${L.diag_cycles}: ${diag.summary.cycle_count || 0}`, acyRatio, "#10B981");
+        addGaugeCard(L.diag_mod_tested, `${Math.round(hubRatio * 100)}%`, `${diag.summary.untested_hub_count || 0} untested / ${diag.summary.hub_count || 0} hubs`, hubRatio, hubRatio >= 0.6 ? "#10B981" : "#F59E0B");
+        const tb = diag.tree_balance || {};
+        addGaugeCard(L.diag_mod_balance, `${diag.summary.spof_count || 0} SPOF`, `Bridges: ${diag.summary.bridge_count || 0} · Files: ${tb.min_files ?? 0}-${tb.max_files ?? 0}`, null, "#EF4444");
+
+        const fList = document.getElementById("diagFindingsList");
+        const addFindingRow = (tagText, color, labelText, targetNodeId) => {
+          const item = document.createElement("div");
+          item.className = "diag-finding-item";
+          const tEl = document.createElement("span");
+          tEl.className = "diag-finding-tag";
+          tEl.style.color = color;
+          tEl.textContent = tagText;
+          const bEl = document.createElement("div");
+          bEl.textContent = labelText;
+          item.appendChild(tEl);
+          item.appendChild(bEl);
+          if (targetNodeId) {
+            item.addEventListener("click", () => selectNode(targetNodeId));
+          }
+          fList.appendChild(item);
+        };
+        spofNodes.slice(0, 4).forEach(nid => {
+          const n = ARCH_DATA.nodes.find(x => x.id === nid);
+          addFindingRow("SPOF [verified]", "#EF4444", n ? n.title : nid, nid);
+        });
+        (diag.untested_hubs || []).slice(0, 3).forEach(h => {
+          addFindingRow("Untested Hub [verified]", "#F97316", `${h.file} (in=${h.in_degree})`, untestedHubNodes[0] || null);
+        });
+        aiGhosts.slice(0, 3).forEach(g => {
+          addFindingRow("AI Hypothesis", "#F97316", g.title || g.code || "Gap", null);
+        });
+
+        let diagInitialized = false;
+        diagBtn.addEventListener("click", () => {
+          const on = document.body.classList.toggle("diag-mode");
+          diagBtn.classList.toggle("active", on);
+          if (on && !diagInitialized) {
+            diagInitialized = true;
+            swButtons.forEach(({ card, def }) => {
+              if (def.enabled) {
+                card.classList.add("active");
+                def.fn(true);
+              }
+            });
+          } else if (!on) {
+            swButtons.forEach(({ card, def }) => {
+              card.classList.remove("active");
+              def.fn(false);
+            });
+          }
+        });
+      }
+
+      // --- RENDER NODES ---
+      ARCH_DATA.nodes.forEach(node => {
+        const pos = nodePositions[node.id];
+        if (!pos) return;
+
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.setAttribute("class", "node-group");
+        g.setAttribute("id", `node_${node.id}`);
+        g.setAttribute("transform", `translate(${pos.x}, ${pos.y})`);
+
+        const tooltip = document.createElementNS("http://www.w3.org/2000/svg", "title");
+        tooltip.textContent = node.file ? `${node.title} — ${node.file}` : String(node.title || "");
+        g.appendChild(tooltip);
+
+        // Node card rectangle
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("class", "node-card");
+        rect.setAttribute("width", pos.width);
+        rect.setAttribute("height", pos.height);
+
+        // Node tag (Type)
+        const maxCardTextW = pos.width - 28;
+        const tag = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        tag.setAttribute("class", "node-tag");
+        tag.setAttribute("x", 14);
+        tag.setAttribute("y", 22);
+        tag.setAttribute("fill", node.color || zoneColor[node.zone_id] || "#94A3B8");
+        tag.textContent = fitArchText((node.type || "").toUpperCase(), maxCardTextW, "600 9.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif");
+
+        // Node Title
+        const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        title.setAttribute("class", "node-title");
+        title.setAttribute("x", 14);
+        title.setAttribute("y", 44);
+        title.textContent = fitArchText(node.title, maxCardTextW, "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif");
+
+        // Node File
+        const meta = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        meta.setAttribute("class", "node-meta");
+        meta.setAttribute("x", 14);
+        meta.setAttribute("y", 64);
+        meta.textContent = fitArchText((node.file || "").split("/").slice(-2).join("/"), maxCardTextW, "10px ui-monospace, Consolas, monospace");
+
+        g.appendChild(rect);
+        g.appendChild(tag);
+        g.appendChild(title);
+        g.appendChild(meta);
+
+        // Diagnostic corner badges (shown when .diag-spof / .diag-bottleneck active)
+        const spofBadge = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        spofBadge.setAttribute("class", "diag-badge-spof");
+        const spofCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        spofCircle.setAttribute("cx", pos.width - 10);
+        spofCircle.setAttribute("cy", 10);
+        spofCircle.setAttribute("r", 9);
+        spofCircle.setAttribute("fill", "#EF4444");
+        const spofTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        spofTxt.setAttribute("x", pos.width - 10);
+        spofTxt.setAttribute("y", 14);
+        spofTxt.setAttribute("text-anchor", "middle");
+        spofTxt.setAttribute("fill", "#FFFFFF");
+        spofTxt.setAttribute("font-size", "11");
+        spofTxt.setAttribute("font-weight", "800");
+        spofTxt.textContent = "!";
+        spofBadge.appendChild(spofCircle);
+        spofBadge.appendChild(spofTxt);
+
+        const bnBadge = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        bnBadge.setAttribute("class", "diag-badge-bn");
+        const bnCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        bnCircle.setAttribute("cx", pos.width - 30);
+        bnCircle.setAttribute("cy", 10);
+        bnCircle.setAttribute("r", 9);
+        bnCircle.setAttribute("fill", "#F59E0B");
+        const bnTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        bnTxt.setAttribute("x", pos.width - 30);
+        bnTxt.setAttribute("y", 14);
+        bnTxt.setAttribute("text-anchor", "middle");
+        bnTxt.setAttribute("fill", "#090D16");
+        bnTxt.setAttribute("font-size", "10");
+        bnTxt.setAttribute("font-weight", "800");
+        bnTxt.textContent = "⚡";
+        bnBadge.appendChild(bnCircle);
+        bnBadge.appendChild(bnTxt);
+
+        g.appendChild(spofBadge);
+        g.appendChild(bnBadge);
+
+        // Click handler to open code drawer
+        g.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectNode(node.id);
+        });
+
+        nodesLayer.appendChild(g);
+      });
+
+      // --- SCENARIO BUTTONS IN HEADER ---
+      (ARCH_DATA.scenarios || []).forEach((sc, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "scenario-tab";
+        const dot = document.createElement("span");
+        dot.className = "scenario-indicator";
+        dot.style.background = sc.color || "#38BDF8";
+        btn.appendChild(dot);
+        btn.appendChild(document.createTextNode(" " + (sc.badge || sc.name)));
+        btn.title = sc.description;
+        btn.addEventListener("click", () => activateScenario(sc.id));
+        scenarioList.appendChild(btn);
+      });
+
+      // --- NODE SELECTION & CODE DRAWER ---
+      function clearFocusHighlight() {
+        selectedNodeId = null;
+        document.querySelectorAll(".node-group").forEach(el => {
+          el.classList.remove("selected", "focus-dimmed");
+        });
+        document.querySelectorAll(".edge-line").forEach(el => {
+          el.classList.remove("focus-dimmed", "focus-out", "focus-in");
+        });
+      }
+
+      function selectNode(nodeId) {
+        selectedNodeId = nodeId;
+        const node = ARCH_DATA.nodes.find(n => n.id === nodeId);
+        if (!node) return;
+
+        const neighbors = new Set([nodeId]);
+        (ARCH_DATA.edges || []).forEach(e => {
+          if (e.from === nodeId) neighbors.add(e.to);
+          if (e.to === nodeId) neighbors.add(e.from);
+        });
+
+        // UI highlights
+        document.querySelectorAll(".node-group").forEach(el => {
+          const nid = el.id.replace(/^node_/, "");
+          el.classList.toggle("selected", nid === nodeId);
+          el.classList.toggle("focus-dimmed", !neighbors.has(nid));
+        });
+        document.querySelectorAll(".edge-line").forEach(el => {
+          el.classList.remove("focus-dimmed", "focus-out", "focus-in");
+          if (el.dataset.from === nodeId) el.classList.add("focus-out");
+          else if (el.dataset.to === nodeId) el.classList.add("focus-in");
+          else el.classList.add("focus-dimmed");
+        });
+
+        // Populate Drawer
+        const inStudio = window.parent !== window;
+        const btnArchOpenMindmap = document.getElementById("btnArchOpenMindmap");
+        if (btnArchOpenMindmap) btnArchOpenMindmap.style.display = inStudio ? "" : "none";
+        const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
+        if (btnArchOpenFlow) {
+          btnArchOpenFlow.style.display = (inStudio && node.file) ? "" : "none";
+        }
+        let reviewHits = [];
+        if (Array.isArray(REVIEWS_DATA) && REVIEWS_DATA.length) {
+          const hay = `${node.title || ""} ${node.file || ""} ${(node.methods || []).join(" ")}`.toLowerCase();
+          const nodeFiles = Array.isArray(node.files) ? node.files.map(x => String(x).replace(/\\/g, "/").toLowerCase()) : [];
+          reviewHits = REVIEWS_DATA.filter(r => {
+            const t = String(r.resolved_target || r.target || "").toLowerCase();
+            const f = String(r.file || "").replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+            const fileHit = f && (hay.includes(f) || nodeFiles.some(nf => nf === f || nf.endsWith("/" + f) || f.endsWith("/" + nf)));
+            return (t && hay.includes(t)) || fileHit;
+          });
+        }
+        renderDrawerReviews(reviewHits);
+        document.getElementById("drawerTitle").textContent = node.title;
+        document.getElementById("drawerType").textContent = node.type;
+        document.getElementById("drawerFilePath").textContent = node.file || "";
+        document.getElementById("drawerLoc").textContent = node.loc || "";
+        document.getElementById("drawerSummary").textContent = node.summary || "";
+        const hasFile = Boolean(node.file);
+        const hasSummary = Boolean(node.summary);
+        document.getElementById("drawerFileWrap").style.display = hasFile ? "" : "none";
+        document.getElementById("drawerSummaryWrap").style.display = hasSummary ? "" : "none";
+        document.getElementById("drawerOverviewSection").style.display = (hasFile || hasSummary) ? "" : "none";
+
+        // Populate Methods
+        const methodsList = document.getElementById("drawerMethods");
+        methodsList.innerHTML = "";
+        const methods = node.methods || [];
+        methods.forEach(m => {
+          const li = document.createElement("li");
+          li.className = "code-method-item";
+          li.textContent = m;
+          methodsList.appendChild(li);
+        });
+        document.getElementById("drawerMethodsCount").textContent = String(methods.length);
+        document.getElementById("drawerMethodsSection").style.display = methods.length ? "" : "none";
+
+        // Populate Rules
+        const rulesList = document.getElementById("drawerRules");
+        rulesList.innerHTML = "";
+        const rules = node.rules || [];
+        rules.forEach(r => {
+          const li = document.createElement("li");
+          li.className = "rule-bullet-item";
+          li.textContent = r;
+          rulesList.appendChild(li);
+        });
+        document.getElementById("drawerRulesCount").textContent = String(rules.length);
+        document.getElementById("drawerRulesSection").style.display = rules.length ? "" : "none";
+
+        // Populate Connected Pills
+        const pillsContainer = document.getElementById("drawerConnectedPills");
+        pillsContainer.innerHTML = "";
+        const connectedEdges = ARCH_DATA.edges.filter(e => e.from === nodeId || e.to === nodeId);
+        let linkCount = 0;
+        connectedEdges.forEach(e => {
+          const targetId = e.from === nodeId ? e.to : e.from;
+          const targetNode = ARCH_DATA.nodes.find(n => n.id === targetId);
+          if (targetNode) {
+            linkCount += 1;
+            const pill = document.createElement("span");
+            pill.className = "connected-pill";
+            pill.textContent = (e.from === nodeId ? "➔ " : "⬅ ") + targetNode.title;
+            pill.addEventListener("click", () => {
+              selectNode(targetId);
+              centerOnNode(targetId);
+            });
+            pillsContainer.appendChild(pill);
+          }
+        });
+        document.getElementById("drawerLinksCount").textContent = String(linkCount);
+        document.getElementById("drawerLinksSection").style.display = linkCount ? "" : "none";
+
+        openDrawerAccordion(document.getElementById("drawerOverviewSection"));
+        drawer.classList.add("open");
+      }
+
+      // --- SCENARIO STEP ENGINE ---
+      function activateScenario(scId) {
+        clearFocusHighlight();
+        activeScenario = (ARCH_DATA.scenarios || []).find(s => s.id === scId);
+        if (!activeScenario) return;
+
+        currentStepIndex = 0;
+        stepperControls.style.display = "flex";
+        scenarioFloatingCard.classList.add("active");
+        scenarioFloatingCard.style.setProperty("--scenario-color", activeScenario.color);
+
+        // Highlight scenario button
+        document.querySelectorAll(".scenario-tab").forEach(tab => {
+          tab.classList.toggle("active", tab.textContent.includes(activeScenario.badge || activeScenario.name));
+        });
+
+        renderCurrentStep();
+      }
+
+      function renderCurrentStep() {
+        if (!activeScenario) return;
+        const step = activeScenario.steps[currentStepIndex];
+        if (!step) return;
+
+        stepCounter.textContent = `${L.step} ${currentStepIndex + 1} / ${activeScenario.steps.length}`;
+        floatingStepTitle.textContent = "";
+        const num = document.createElement("span");
+        num.style.color = activeScenario.color || "#38BDF8";
+        num.textContent = "#" + step.step;
+        floatingStepTitle.appendChild(num);
+        floatingStepTitle.appendChild(document.createTextNode(" " + step.title));
+        floatingStepDesc.textContent = step.text;
+
+        // Reset highlights
+        document.querySelectorAll(".node-group").forEach(el => {
+          el.classList.remove("active-scenario", "dimmed");
+        });
+        document.querySelectorAll(".edge-line").forEach(el => {
+          el.classList.remove("active-flow", "dimmed");
+          el.setAttribute("marker-end", "url(#arrowhead)");
+        });
+
+        // Dim all non-scenario nodes
+        document.querySelectorAll(".node-group").forEach(el => {
+          const nid = el.id.replace("node_", "");
+          if (step.active_nodes.includes(nid)) {
+            el.classList.add("active-scenario");
+            el.style.setProperty("--scenario-color", activeScenario.color);
+          } else {
+            el.classList.add("dimmed");
+          }
+        });
+
+        // Highlight active edges
+        step.active_edges.forEach(edgeKey => {
+          const [f, t] = edgeKey.split("->");
+          const edgeEl = document.getElementById(`edge_${f}_${t}`);
+          if (edgeEl) {
+            edgeEl.classList.add("active-flow");
+            edgeEl.style.setProperty("--scenario-color", activeScenario.color);
+            edgeEl.setAttribute("marker-end", "url(#arrowhead-active)");
+          }
+        });
+
+        // Center on primary node of this step
+        if (step.active_nodes.length > 0) {
+          centerOnNode(step.active_nodes[0]);
+        }
+      }
+
+      function nextStep() {
+        if (!activeScenario) return;
+        if (currentStepIndex < activeScenario.steps.length - 1) {
+          currentStepIndex++;
+          renderCurrentStep();
+        } else {
+          stopPlayback();
+        }
+      }
+
+      function prevStep() {
+        if (!activeScenario) return;
+        if (currentStepIndex > 0) {
+          currentStepIndex--;
+          renderCurrentStep();
+        }
+      }
+
+      function playScenario() {
+        if (playInterval) {
+          stopPlayback();
+          return;
+        }
+        document.getElementById("btnPlayScenario").textContent = L.pause;
+        playInterval = setInterval(() => {
+          if (currentStepIndex < activeScenario.steps.length - 1) {
+            nextStep();
+          } else {
+            stopPlayback();
+          }
+        }, 3500);
+      }
+
+      function stopPlayback() {
+        if (playInterval) {
+          clearInterval(playInterval);
+          playInterval = null;
+        }
+        document.getElementById("btnPlayScenario").textContent = L.play;
+      }
+
+      function closeScenario() {
+        stopPlayback();
+        activeScenario = null;
+        stepperControls.style.display = "none";
+        scenarioFloatingCard.classList.remove("active");
+        document.querySelectorAll(".scenario-tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".node-group").forEach(el => el.classList.remove("active-scenario", "dimmed"));
+        document.querySelectorAll(".edge-line").forEach(el => {
+          el.classList.remove("active-flow", "dimmed");
+          el.setAttribute("marker-end", "url(#arrowhead)");
+        });
+      }
+
+      // --- PAN & ZOOM CAMERA ---
+      function updateTransform() {
+        viewportGroup.setAttribute("transform", `translate(${panX}, ${panY}) scale(${zoom})`);
+      }
+
+      function centerOnNode(nodeId) {
+        const pos = nodePositions[nodeId];
+        if (!pos) return;
+        const rect = container.getBoundingClientRect();
+        panX = (rect.width / 2) - ((pos.x + pos.width / 2) * zoom);
+        panY = (rect.height / 2) - ((pos.y + pos.height / 2) * zoom);
+        updateTransform();
+      }
+
+      function resetView() {
+        zoom = 0.82;
+        panX = 30;
+        panY = 20;
+        updateTransform();
+      }
+
+      let dragged = false;
+      let downX = 0;
+      let downY = 0;
+      container.addEventListener("mousedown", (e) => {
+        if (e.target.closest(".node-group")) return;
+        isDragging = true;
+        dragged = false;
+        downX = e.clientX;
+        downY = e.clientY;
+        startX = e.clientX - panX;
+        startY = e.clientY - panY;
+        container.classList.add("panning");
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 4) dragged = true;
+        panX = e.clientX - startX;
+        panY = e.clientY - startY;
+        updateTransform();
+      });
+
+      window.addEventListener("mouseup", () => {
+        isDragging = false;
+        container.classList.remove("panning");
+      });
+
+      container.addEventListener("click", (e) => {
+        if (!dragged && !e.target.closest(".node-group, .ghost-card, .bridge-edge-table, .bridge-edge-api")) {
+          drawer.classList.remove("open");
+          clearFocusHighlight();
+        }
+      });
+
+      container.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.08 : 0.92;
+        const newZoom = Math.min(Math.max(zoom * factor, 0.3), 2.5);
+        
+        // Zoom towards mouse
+        const mouseX = e.clientX - container.offsetLeft;
+        const mouseY = e.clientY - container.offsetTop;
+        panX = mouseX - (mouseX - panX) * (newZoom / zoom);
+        panY = mouseY - (mouseY - panY) * (newZoom / zoom);
+        zoom = newZoom;
+        updateTransform();
+      }, { passive: false });
+
+      // --- SEARCH ENGINE ---
+      const searchInput = document.getElementById("searchInput");
+      searchInput.addEventListener("input", (e) => {
+        const query = e.target.value.toLowerCase().trim();
+        if (!query) {
+          document.querySelectorAll(".node-group").forEach(el => el.classList.remove("dimmed"));
+          return;
+        }
+
+        ARCH_DATA.nodes.forEach(node => {
+          const matches = (node.title || "").toLowerCase().includes(query) ||
+                          (node.file || "").toLowerCase().includes(query) ||
+                          (node.summary && node.summary.toLowerCase().includes(query)) ||
+                          (node.methods && node.methods.some(m => m.toLowerCase().includes(query)));
+          const el = document.getElementById(`node_${node.id}`);
+          if (el) {
+            el.classList.toggle("dimmed", !matches);
+          }
+        });
+      });
+
+      // Keyboard shortcut Ctrl+K & studio view switching
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && (drawer.classList.contains("open") || selectedNodeId)) {
+          drawer.classList.remove("open");
+          clearFocusHighlight();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          searchInput.focus();
+          return;
+        }
+        if (window.parent !== window && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+          if (e.key === "1" || e.key === "2" || e.key === "3") {
+            window.parent.postMessage({ type: "studio:switch-view", key: e.key }, "*");
+          }
+        }
+      });
+
+      function copyClipboard(text, onDone) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(onDone).catch(() => {
+            fallbackCopy(text);
+            onDone();
+          });
+        } else {
+          fallbackCopy(text);
+          onDone();
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function buildArchAiContext(node) {
+        const lines = [`## ${node.title} (${node.type || ""})`];
+        if (node.file) lines.push(`File: ${node.file}${node.loc ? ":" + node.loc : ""}`);
+        if (node.summary) lines.push(`Summary: ${node.summary}`);
+        if (node.methods && node.methods.length) {
+          lines.push("Key symbols:");
+          node.methods.forEach(m => lines.push(`- ${m}`));
+        }
+        if (node.rules && node.rules.length) {
+          lines.push("Rules:");
+          node.rules.forEach(r => lines.push(`- ${r}`));
+        }
+        const connected = ARCH_DATA.edges.filter(e => e.from === node.id || e.to === node.id);
+        if (connected.length) {
+          const names = connected.map(e => {
+            const tid = e.from === node.id ? e.to : e.from;
+            const tn = ARCH_DATA.nodes.find(n => n.id === tid);
+            return tn ? (e.from === node.id ? `-> ${tn.title}` : `<- ${tn.title}`) : null;
+          }).filter(Boolean);
+          if (names.length) lines.push("Connections: " + names.join(", "));
+        }
+        return lines.join("\n");
+      }
+
+      const btnCopyArchContext = document.getElementById("btnCopyArchContext");
+      btnCopyArchContext.addEventListener("click", () => {
+        const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+        if (!node) return;
+        copyClipboard(buildArchAiContext(node), () => {
+          btnCopyArchContext.textContent = L.copied;
+          setTimeout(() => { btnCopyArchContext.textContent = L.copy_ai; }, 1400);
+        });
+      });
+
+      const btnArchOpenMindmap = document.getElementById("btnArchOpenMindmap");
+      if (btnArchOpenMindmap) {
+        btnArchOpenMindmap.addEventListener("click", () => {
+          const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+          if (node && window.parent !== window) {
+            window.parent.postMessage({ type: "studio:drill", target: "mindmap", query: node.title || node.file || "" }, "*");
+          }
+        });
+      }
+
+      const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
+      if (btnArchOpenFlow) {
+        btnArchOpenFlow.addEventListener("click", () => {
+          const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+          if (node && node.file && window.parent !== window) {
+            window.parent.postMessage({ type: "studio:drill", target: "flow", query: node.file }, "*");
+          }
+        });
+      }
+
+      window.addEventListener("message", (e) => {
+        const msg = e.data;
+        if (!msg || typeof msg !== "object") return;
+        if (msg.type === "studio:theme") {
+          document.body.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
+        } else if (msg.type === "studio:open-arch" && (msg.query || msg.module_id || msg.file)) {
+          const modId = msg.module_id ? `mod_${msg.module_id}` : "";
+          const fpath = String(msg.file || "").toLowerCase();
+          const q = String(msg.query || "").toLowerCase();
+          const hit = (modId && ARCH_DATA.nodes.find(n => n.id === modId))
+            || (fpath && ARCH_DATA.nodes.find(n => n.file && n.file.toLowerCase() === fpath))
+            || (q && ARCH_DATA.nodes.find(n =>
+              (n.title && n.title.toLowerCase().includes(q)) ||
+              (n.file && n.file.toLowerCase().includes(q)) ||
+              (n.methods && n.methods.some(m => m.toLowerCase().includes(q)))
+            ));
+          if (hit) {
+            selectNode(hit.id);
+            centerOnNode(hit.id);
+          }
+        }
+      });
+
+      const drawerFileCard = document.getElementById("drawerFileCard");
+      drawerFileCard.addEventListener("click", () => {
+        const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+        if (!node || !node.file) return;
+        const locEl = document.getElementById("drawerLoc");
+        const prevLoc = locEl.textContent;
+        const text = node.loc ? `${node.file}:${node.loc}` : node.file;
+        copyClipboard(text, () => {
+          locEl.textContent = L.copied;
+          setTimeout(() => { locEl.textContent = prevLoc; }, 1200);
+        });
+      });
+
+      // --- EVENT LISTENERS ---
+      document.getElementById("btnNextStep").addEventListener("click", nextStep);
+      document.getElementById("btnPrevStep").addEventListener("click", prevStep);
+      document.getElementById("btnPlayScenario").addEventListener("click", playScenario);
+      document.getElementById("btnCloseScenario").addEventListener("click", closeScenario);
+      document.getElementById("btnCloseDrawer").addEventListener("click", () => {
+        drawer.classList.remove("open");
+        clearFocusHighlight();
+      });
+      document.getElementById("btnResetView").addEventListener("click", resetView);
+      document.getElementById("btnZoomIn").addEventListener("click", () => { zoom *= 1.15; updateTransform(); });
+      document.getElementById("btnZoomOut").addEventListener("click", () => { zoom *= 0.85; updateTransform(); });
+      document.getElementById("btnZoomReset").addEventListener("click", resetView);
+
+      document.getElementById("btnExportSvg").addEventListener("click", () => {
+        const svgEl = document.getElementById("mapSvg");
+        const cs = getComputedStyle(document.body);
+        const bg = cs.getPropertyValue("--bg").trim() || "#090D16";
+        const clone = svgEl.cloneNode(true);
+        clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        const box = viewportGroup.getBBox();
+        const pad = 40;
+        const vx = Math.floor(box.x - pad), vy = Math.floor(box.y - pad);
+        const vw = Math.max(400, Math.ceil(box.width + pad * 2));
+        const vh = Math.max(300, Math.ceil(box.height + pad * 2));
+        clone.setAttribute("viewBox", `${vx} ${vy} ${vw} ${vh}`);
+        clone.setAttribute("width", String(vw));
+        clone.setAttribute("height", String(vh));
+        const vg = clone.querySelector("#viewportGroup");
+        if (vg) vg.removeAttribute("transform");
+        const svgStyle = document.createElementNS("http://www.w3.org/2000/svg", "style");
+        svgStyle.textContent = [
+          ".zone-rect { stroke-width: 1.5; stroke-dasharray: 4 4; rx: 12px; }",
+          ".zone-header-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }",
+          ".zone-subtitle-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; fill: var(--text-dim); }",
+          ".node-card { fill: var(--bg-surface); stroke: var(--border); stroke-width: 1.5; rx: 8px; }",
+          ".node-group.selected .node-card { stroke-width: 2.5px; stroke: var(--accent-blue); fill: var(--bg-surface-elevated); }",
+          ".node-group.dimmed { opacity: 0.25; }",
+          ".node-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 600; fill: var(--text); }",
+          ".node-meta { font-family: ui-monospace, Consolas, monospace; font-size: 10px; fill: var(--text-dim); }",
+          ".node-tag { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }",
+          ".edge-line { fill: none; stroke: var(--border); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }",
+          ".edge-line.active-flow { stroke: var(--accent-blue); stroke-width: 2.5; stroke-dasharray: 6 4; }",
+          ".edge-line.dimmed { opacity: 0.15; }",
+        ].join("\n");
+        clone.insertBefore(svgStyle, clone.firstChild);
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", String(vx)); rect.setAttribute("y", String(vy));
+        rect.setAttribute("width", String(vw)); rect.setAttribute("height", String(vh));
+        rect.setAttribute("fill", bg);
+        clone.insertBefore(rect, svgStyle.nextSibling);
+        let xml = new XMLSerializer().serializeToString(clone);
+        ["--bg","--bg-surface","--bg-surface-elevated","--border","--border-subtle","--text","--text-muted","--text-dim",
+         "--accent-blue","--accent-purple","--accent-green","--accent-amber","--accent-pink"].forEach(v => {
+          const val = cs.getPropertyValue(v).trim();
+          if (val) xml = xml.split(`var(${v})`).join(val);
+        });
+        const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "architecture.svg"; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      // Theme toggle
+      document.getElementById("btnThemeToggle").addEventListener("click", () => {
+        const isDark = document.body.getAttribute("data-theme") === "dark";
+        document.body.setAttribute("data-theme", isDark ? "light" : "dark");
+      });
+
+      // Helpers
+      function hexToRgb(hex) {
+        const result = /^#?([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/i.exec(hex);
+        return result ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : "56, 189, 248";
+      }
+
+      // Hide scenario bar only in standalone mode when both scenarios and overlay toggles are empty
+      if (!document.body.classList.contains("in-studio") && !(ARCH_DATA.scenarios || []).length && !overlayControls.children.length) {
+        document.querySelector('.scenario-bar').style.display = 'none';
+      }
+      resetView();
+    });
+  </script>
+</body>
+</html>

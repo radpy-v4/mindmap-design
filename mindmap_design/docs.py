@@ -507,7 +507,7 @@ def _review_matches(
     if rflag and rflag != fflag:
         return False
 
-    target, fn = str(review.get("target") or ""), finding["function"]
+    target, fn = str(review.get("resolved_target") or review.get("target") or ""), finding["function"]
     target_ok = bool(target) and (target == fn or target.endswith("." + fn) or fn.endswith("." + target))
     rline = review.get("line")
     rline_int = rline if isinstance(rline, int) and not isinstance(rline, bool) else None

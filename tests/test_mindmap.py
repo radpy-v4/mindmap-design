@@ -875,6 +875,47 @@ def trapped(xs):
         self.assertTrue(glob_match("Src/App.py", ["Src/*"]))
         self.assertFalse(glob_match("src/app.py", ["Src/*"]))
 
+    def test_drawer_and_panel_accordion_with_review_tabs(self):
+        with tempfile.TemporaryDirectory() as d:
+            out_dir = Path(d) / "out"
+            code = cli_main(["build", str(SAMPLE), "-o", str(out_dir), "--lang", "tr"])
+            self.assertEqual(code, 0)
+
+            arch_html = (out_dir / "architecture.html").read_text(encoding="utf-8")
+            for marker in (
+                'id="drawerAccordion"',
+                'id="drawerReviewsTabs"',
+                'id="drawerReviewsSummary"',
+                'id="drawerOverviewSection"',
+                'id="drawerMethodsCount"',
+                'id="drawerRulesCount"',
+                'id="drawerLinksCount"',
+                "function setDrawerAccordionOpen",
+                "function renderDrawerReviews",
+                'lbl_overview: "Source & Responsibility"',
+                'lbl_overview: "Kaynak & Sorumluluk"',
+                'tab_all: "All"',
+                'tab_all: "Tümü"',
+            ):
+                self.assertIn(marker, arch_html)
+
+            mm_html = (out_dir / "mindmap.html").read_text(encoding="utf-8")
+            for marker in (
+                'id="panelAccordion"',
+                'id="panelReviewsTabs"',
+                'id="panelReviewsSummary"',
+                'id="panelDetailsSection"',
+                'id="panelCitationSection"',
+                'id="panelRelationsSection"',
+                'id="panelRelationsCount"',
+                "function setPanelAccordionOpen",
+                'lbl_details: "Details"',
+                'lbl_details: "Ayrıntılar"',
+                'tab_all: "All"',
+                'tab_all: "Tümü"',
+            ):
+                self.assertIn(marker, mm_html)
+
 
 if __name__ == "__main__":
     unittest.main()

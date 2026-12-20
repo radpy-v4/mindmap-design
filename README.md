@@ -6,7 +6,7 @@
 
 **One command. Self-contained HTML. No server, no cloud, no dependencies.**
 
-[English](README.md) · [Türkçe](README.tr.md) · [Live Demo](https://radpy-v4.github.io/mindmap-design/) · [1,000+ File Live Demo](https://radpy-v4.github.io/mindmap-design/synthetic/)
+[English](README.md) · [Türkçe](README.tr.md) · [Live Demo](https://radpy-v4.github.io/mindmap-design/) · [Open WebUI Demo (605 Files)](https://radpy-v4.github.io/mindmap-design/open-webui/) · [1,000+ File Live Demo](https://radpy-v4.github.io/mindmap-design/synthetic/)
 
 [![PyPI](https://img.shields.io/pypi/v/mindmap-design)](https://pypi.org/project/mindmap-design/)
 [![Python 3.9+](https://img.shields.io/pypi/pyversions/mindmap-design)](https://pypi.org/project/mindmap-design/)
@@ -115,6 +115,23 @@ mindmap build . -o mindmap-out --docs --cache   # run in your project root
   * Quick examples: *"Before changing `X`, use `mindmap_query` (`callers`, `tests_for`) to show the blast radius."* · *"Review `src/pkg/` with mindmap-design, write `reviews.json`, and run `mindmap_build` with `report='mindmap-out/audit_report.md'`."*
 * Add `mindmap-out/` to your project's `.gitignore`.
 
+## Token Efficiency & Benchmarks (MCP)
+
+In large agentic sessions, the biggest token cost isn't one tool call — it's **multi-turn blind exploration** (`grep` → open full file → re-`grep` → open DB/infra helpers → find tests), where conversation history is re-sent on every turn ($O(T^2)$).
+
+Measured on a real **1,021-file, 10,473-symbol Python + TypeScript codebase** (`~4 chars ≈ 1 token`; cumulative context assumes a `3,000`-token base prompt):
+
+| Task | Without MCP (Classic Discovery) | With `mindmap-design` MCP | Savings (Raw / Cumulative) |
+| :-- | :-- | :-- | :-- |
+| **Impact analysis** (hub method callers) | **5 turns** · `~78.9k` raw / `~226.8k` cum. tok *(grep alone: 315 hits / ~6.6k tok)* | **1 turn** (`mindmap_query`) · **`~551`** raw / **`~3.6k`** cum. tok | **-99% / -98%** |
+| **Deep code review** (1 complex service method) | **4 turns** · `~50.7k` raw / `~129.2k` cum. tok | **1 turn** (`mindmap_review_context`: slice + callers + `[HUB]` contracts + tests + CFG) · **`~4.0k`** raw / **`~7.0k`** cum. tok | **-92% / -95%** |
+| **Module bug triage** (11 service files) | **3 batched turns** · `~249.7k` raw / `~500.8k` cum. tok | **1 turn** (`mindmap_findings`) · **`~750`** raw / **`~3.8k`** cum. tok | **-99% / -99%** |
+| **Repo onboarding + health audit** | **5 turns** · `~21.5k` raw / `~72.5k` cum. tok | **1 turn** (`overview` + `audit`) · **`~634`** raw / **`~3.6k`** cum. tok | **-97% / -95%** |
+
+* **Built-in token guardrails:** Both `content.text` and `structuredContent` are hard-capped at `16,000` chars (`~4k` tokens) per call; multi-symbol `mindmap_review_context` calls automatically split the source line budget across symbols (`max(40, 240 // N)`); and the 7-tool MCP schema is compact (`~2.8k` tokens total, or `~35` tokens at startup on lazy-loading hosts like Antigravity).
+* **No-MCP progressive-disclosure docs (`--docs`):** Even without configuring MCP, `mindmap build --docs` generates 4 `@`-mentionable Markdown files per module under `docs/modules/<mod>/` — `README.md` (`~450` tok, entry points & module deps; hand-edited notes preserved on rebuild), `files.md` (`~1.5k` tok, file sizes + 1-line grounded summaries), `graph.md` (key symbols, `file:line` callers, SQL tables), and `schema.md` (grounded `CREATE TABLE` definitions) — so any IDE agent (Antigravity, Cursor, Copilot, Claude Code, Codex) can load only the exact context layer it needs.
+* **Honest caveats:** Against an agent reading targeted line slices instead of full files, raw savings are typically **70–85%** (still saving **3–4 turns**, latency, thinking tokens, and context rot). Prompt caching lowers repeated-turn input rates, though fewer turns still reduce billable calls. For a known 50-line file you already intend to edit, read/edit it directly — `mindmap-design` shines on **100–5,000+ file repos** for impact analysis, code review, triage, and onboarding.
+
 ## Make it fit your project
 
 Automatic grouping works from your folder structure (wrapper folders like `src/` are skipped). To take control:
@@ -174,6 +191,7 @@ Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`,
 | Path | Contents |
 | :-- | :-- |
 | `examples/sample-shop/` | small Python + TypeScript + SQL project used by the tests; generated output in `examples/sample-shop-out/` |
+| `examples/open-webui-demo/` | real-world 605-file live demo generated from `open-webui/open-webui` (`8f8ff29`) with non-security architectural & maintainability review cards |
 | `examples/ai_systems_architecture.*` | hand-written Markdown mind map |
 
 ## Safety & privacy

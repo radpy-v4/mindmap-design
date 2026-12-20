@@ -993,12 +993,16 @@
         if (rf && fnFile && !(fnFile === rf || fnFile.endsWith("/" + rf) || rf.endsWith("/" + fnFile))) {
           return false;
         }
-        const t = (r.target || "").toLowerCase();
+        const t = String(r.resolved_target || r.target || "").toLowerCase();
         const hasLine = typeof r.line === "number" && Number.isFinite(r.line);
-        if (hasLine && fnStart && r.line >= fnStart && r.line <= fnEnd) return true;
-        if (t && (t === fnName || fnName.endsWith("." + t) || t.endsWith("." + fnName))) return true;
-        if (t && !hasLine && fnName.startsWith(t + ".")) return true;
-        return !t && !hasLine && Boolean(rf && fnFile);
+        const inSpan = hasLine && fnStart && r.line >= fnStart && r.line <= fnEnd;
+        if (t) {
+          if (t === fnName || fnName.endsWith("." + t) || t.endsWith("." + fnName)) return true;
+          if ((fnName.startsWith(t + ".") || t.startsWith(fnName + ".")) && (!hasLine || inSpan)) return true;
+          return false;
+        }
+        if (hasLine) return Boolean(inSpan);
+        return Boolean(rf && fnFile);
       }) : [];
 
       reviews.forEach(r => {

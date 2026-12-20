@@ -24,7 +24,7 @@ from .config import LANGUAGES, Config
 
 MAX_CALLS_PER_FILE = 4000
 MAX_CALLERS_PER_SYMBOL = 40
-CACHE_VERSION = 5
+CACHE_VERSION = 9
 
 _TEST_DIR_NAMES = {"tests", "test", "__tests__", "spec", "specs", "e2e"}
 _TEST_FILE_PATTERNS = (
@@ -206,8 +206,22 @@ _JS_REEXPORT = re.compile(
 )
 _JS_CLASS = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)(?:\s+extends\s+([A-Za-z_$][\w$.]*))?")
 _JS_FUNC = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)")
-_JS_ARROW = re.compile(r"^\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:React\.)?(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::\s*[^=]+)?=>")
+_JS_ARROW = re.compile(
+    r"^\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*"
+    r"(?:(?:React\.)?(?:useCallback|memo|forwardRef)\s*(?:<[^>=]*>)?\s*\(\s*)?"
+    r"(?:React\.)?(?:async\s*)?(?:function\b\s*\([^)]*\)|(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::\s*[^=]+)?=>)"
+)
+_JS_HOOK_START = re.compile(
+    r"^\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*"
+    r"(?:React\.)?(?:useCallback|memo|forwardRef)\s*(?:<[^>=]*>)?\s*\(\s*$"
+)
+_JS_ARROW_MULTI_START = re.compile(
+    r"^\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*"
+    r"(?:(?:React\.)?(?:useCallback|memo|forwardRef)\s*(?:<[^>=]*>)?\s*\(\s*)?"
+    r"(?:async\s*)?(\([^)]*)$"
+)
 _JS_ROUTE = re.compile(r"""\b(?:router|app|server)\.(get|post|put|delete|patch|all)\s*\(\s*["'`]([^"'`]+)["'`]""")
+_JS_ROUTE_OPEN = re.compile(r"\b(?:router|app|server)\.(?:get|post|put|delete|patch|all)\s*\(\s*$")
 _JS_ROUTER_USE = re.compile(r"""\b(?:app|server|router)\.use\s*\(\s*["']([^"']+)["']""")
 _JS_IMPORT_BIND = re.compile(r"""^\s*import\s+([A-Za-z_$][\w$]*)(?:\s*,\s*\{[^}]*\})?\s+from\s+['"]([^'"]+)['"]""", re.M)
 _JS_REQUIRE_BIND = re.compile(r"""\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*require\(\s*['"]([^'"]+)['"]\s*\)""")
@@ -612,20 +626,51 @@ class CodeGraph:
             info["reexports"] = list(dict.fromkeys(reexports))
 
         brace_depth = 0
-        class_stack: list[tuple[str, int]] = []
-        func_scope: tuple[str, int] | None = None
+        paren_depth = 0
+        class_stack: list[tuple[str, int, dict[str, Any]]] = []
+        func_stack: list[list[Any]] = []
         scope = "<module>"
 
-        def advance_braces(no_str: str) -> None:
-            nonlocal brace_depth, func_scope, scope
+        def advance_braces(no_str: str, lineno: int) -> None:
+            nonlocal brace_depth, paren_depth, scope
+            paren_delta = no_str.count("(") - no_str.count(")")
+            paren_depth = max(0, paren_depth + paren_delta)
             delta = no_str.count("{") - no_str.count("}")
             brace_depth = max(0, brace_depth + delta)
-            if (func_scope is not None and brace_depth <= func_scope[1]
-                    and (delta != 0 or "}" in no_str or ("{" not in no_str and "=>" in no_str))):
-                func_scope = None
+            expr_arrow_done = False
+            if func_stack:
+                top = func_stack[-1]
+                _, entry_depth, top_sym, body_opened, is_arrow = top
+                if not body_opened:
+                    if is_arrow:
+                        if "=>" in no_str:
+                            after_arrow = no_str.split("=>", 1)[1]
+                            top[3] = True
+                            if "{" not in after_arrow:
+                                expr_arrow_done = True
+                    else:
+                        if paren_depth == 0 and "{" in no_str:
+                            if ")" in no_str:
+                                if no_str.rfind("{") > no_str.rfind(")"):
+                                    top[3] = True
+                            else:
+                                top[3] = True
+                        if (not top[3] and paren_depth == 0 and brace_depth <= entry_depth
+                                and (no_str.rstrip().endswith(";") or lineno - int(top_sym["line"]) >= 20)):
+                            func_stack.pop()
+                            top_sym["end_line"] = lineno
+            while func_stack:
+                top = func_stack[-1]
+                if top[3] and brace_depth <= top[1] and (delta != 0 or "}" in no_str or expr_arrow_done):
+                    func_stack.pop()
+                    top[2]["end_line"] = lineno
+                    expr_arrow_done = False
+                else:
+                    break
             while class_stack and brace_depth <= class_stack[-1][1] and (delta != 0 or "}" in no_str):
-                class_stack.pop()
-            scope = func_scope[0] if func_scope else (class_stack[-1][0] if class_stack else "<module>")
+                _, _, popped_cls = class_stack.pop()
+                popped_cls["end_line"] = lineno
+            scope = func_stack[-1][0] if func_stack else (class_stack[-1][0] if class_stack else "<module>")
 
         def scan_calls(snippet: str, lineno: int, current_scope: str) -> None:
             if len(calls) >= MAX_CALLS_PER_FILE:
@@ -688,44 +733,101 @@ class CodeGraph:
             m = _JS_CLASS.match(code)
             if m:
                 cls = m.group(1)
-                symbols.append({"id": f"{rel}::{cls}", "name": cls, "kind": "class", "line": lineno,
-                                "end_line": lineno, "parent": "", "doc": leading_comment(lines, idx),
-                                "bases": [m.group(2)] if m.group(2) else []})
-                class_stack.append((cls, brace_depth))
-                func_scope = None
-                advance_braces(no_str)
+                sym = {"id": f"{rel}::{cls}", "name": cls, "kind": "class", "line": lineno,
+                       "end_line": lineno, "parent": "", "doc": leading_comment(lines, idx),
+                       "bases": [m.group(2)] if m.group(2) else []}
+                symbols.append(sym)
+                class_stack.append((cls, brace_depth, sym))
+                func_stack.clear()
+                advance_braces(no_str, lineno)
                 continue
-            m = _JS_FUNC.match(code) or _JS_ARROW.match(code)
+            is_arrow_decl = False
+            m = _JS_FUNC.match(code)
+            if not m:
+                m = _JS_ARROW.match(code)
+                if m:
+                    is_arrow_decl = True
+            if not m and idx + 1 < len(stripped_lines):
+                hm = _JS_HOOK_START.match(code)
+                if hm and ("=>" in stripped_lines[idx + 1] or "function" in stripped_lines[idx + 1]):
+                    m = hm
+                    is_arrow_decl = "=>" in stripped_lines[idx + 1]
+            if not m:
+                mm_arr = _JS_ARROW_MULTI_START.match(code)
+                if mm_arr:
+                    pdepth = 0
+                    end_look = min(len(stripped_lines), idx + 45)
+                    for j in range(idx, end_look):
+                        seg = mm_arr.group(2) if j == idx else stripped_lines[j]
+                        done = False
+                        for pos, ch in enumerate(seg):
+                            if ch == "(":
+                                pdepth += 1
+                            elif ch == ")":
+                                pdepth -= 1
+                                if pdepth <= 0:
+                                    tail = seg[pos + 1 :]
+                                    nxt = stripped_lines[j + 1] if j + 1 < len(stripped_lines) else ""
+                                    if "=>" in tail or "=>" in nxt:
+                                        m = mm_arr
+                                        is_arrow_decl = True
+                                    done = True
+                                    break
+                        if done:
+                            break
             if m:
                 fn = m.group(1)
-                symbols.append({"id": f"{rel}::{fn}", "name": fn, "kind": "function", "line": lineno,
-                                "end_line": lineno, "parent": "", "doc": leading_comment(lines, idx)})
-                func_scope = (fn, brace_depth)
-                if "{" in no_str:
-                    scan_calls(no_str.split("{", 1)[1], lineno, fn)
-                elif "=>" in no_str:
-                    scan_calls(no_str.split("=>", 1)[1], lineno, fn)
-                advance_braces(no_str)
+                if not func_stack and not class_stack:
+                    sym = {"id": f"{rel}::{fn}", "name": fn, "kind": "function", "line": lineno,
+                           "end_line": lineno, "parent": "", "doc": leading_comment(lines, idx)}
+                    symbols.append(sym)
+                    func_stack.append([fn, brace_depth, sym, False, is_arrow_decl])
+                    if "=>" in no_str:
+                        scan_calls(no_str.split("=>", 1)[1], lineno, fn)
+                    elif "{" in no_str and paren_depth == 0:
+                        scan_calls(no_str.split("{", 1)[1], lineno, fn)
+                elif len(func_stack) == 1 and not class_stack:
+                    outer = func_stack[0][0]
+                    qual = f"{outer}.{fn}"
+                    sym = {"id": f"{rel}::{qual}", "name": fn, "kind": "method", "line": lineno,
+                           "end_line": lineno, "parent": outer, "doc": leading_comment(lines, idx)}
+                    symbols.append(sym)
+                    func_stack.append([qual, brace_depth, sym, False, is_arrow_decl])
+                    if "=>" in no_str:
+                        scan_calls(no_str.split("=>", 1)[1], lineno, qual)
+                    elif "{" in no_str and paren_depth == 0:
+                        scan_calls(no_str.split("{", 1)[1], lineno, qual)
+                else:
+                    scan_calls(no_str, lineno, scope)
+                advance_braces(no_str, lineno)
                 continue
             if class_stack and brace_depth == class_stack[-1][1] + 1:
                 m = _JS_METHOD.match(code)
                 if m and m.group(1) not in _JS_METHOD_STOP:
                     cls = class_stack[-1][0]
                     meth = m.group(1)
-                    symbols.append({"id": f"{rel}::{cls}.{meth}", "name": meth, "kind": "method", "line": lineno,
-                                    "end_line": lineno, "parent": cls, "doc": leading_comment(lines, idx)})
-                    func_scope = (f"{cls}.{meth}", brace_depth)
+                    qual = f"{cls}.{meth}"
+                    sym = {"id": f"{rel}::{qual}", "name": meth, "kind": "method", "line": lineno,
+                           "end_line": lineno, "parent": cls, "doc": leading_comment(lines, idx)}
+                    symbols.append(sym)
+                    func_stack.append([qual, brace_depth, sym, False, False])
                     if "{" in no_str:
-                        scan_calls(no_str.split("{", 1)[1], lineno, f"{cls}.{meth}")
-                    advance_braces(no_str)
+                        scan_calls(no_str.split("{", 1)[1], lineno, qual)
+                    advance_braces(no_str, lineno)
                     continue
             m = _JS_ROUTE.search(code)
+            if not m and idx + 1 < len(stripped_lines) and _JS_ROUTE_OPEN.search(code):
+                m = _JS_ROUTE.search(code + " " + stripped_lines[idx + 1])
             if m:
                 raw_path = m.group(2)
                 norm_path = normalize_route_path(f"{file_prefix}/{raw_path}" if file_prefix and not raw_path.startswith(file_prefix) else raw_path)
                 routes.append({"route": f"{m.group(1).upper()} {norm_path}", "line": lineno, "handler": scope})
             scan_calls(no_str, lineno, scope)
-            advance_braces(no_str)
+            advance_braces(no_str, lineno)
+        for entry in func_stack:
+            entry[2]["end_line"] = max(entry[2]["line"], len(lines))
+        for _, _, unclosed_cls in class_stack:
+            unclosed_cls["end_line"] = max(unclosed_cls["line"], len(lines))
 
     # ---- Go / Java / Kotlin / C# / Rust / PHP / Ruby (best effort)
 

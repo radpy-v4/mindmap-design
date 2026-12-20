@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.5.0] - 2026-12-21
+
+### Added
+
+- **Review grounding validator (`validate_reviews`, `--strict-reviews`, MCP `strict_reviews`):** verifies `FILE_NOT_FOUND`, `TARGET_NOT_FOUND`, `LINE_OUT_OF_RANGE`, `LINE_OUTSIDE_TARGET`, `BEFORE_NOT_FOUND`, `BEFORE_LINE_MISMATCH`, and `MISSING_BEFORE_SNIPPET`, with `±20`-line auto-snapping via verbatim `"before"` snippets (`LINE_SNAPPED`).
+- **Downstream `callees` & `[HUB]` infrastructure contracts in `mindmap_review_context`:** bundles 1-hop callees and up to 5 2-hop `[HUB]` callees (extracting multi-line docstrings and invariants, default `max_source_lines=200`, configurable `40..500`).
+- **Open WebUI 605-file live demo:** added `examples/open-webui-demo/` (`open-webui/open-webui@8f8ff29`) with non-security architectural & maintainability review cards, wired into GitHub Pages (`/open-webui/`).
+- **Token Efficiency & Benchmarks:** added real-world 1,021-file / 10,473-symbol benchmark tables (MCP + zero-MCP 4-file progressive-disclosure `--docs`) to `README.md` and `README.tr.md`.
+
+### Changed
+
+- **MCP token optimizations (`mcp_server.py`):** tightened the 7-tool `TOOLS` schema (~42% smaller), hard-capped `structuredContent` to `MAX_OUTPUT_CHARS` (`16,000` chars) via `_bound_structured`, and auto-split `max_source_lines` across multi-symbol `mindmap_review_context` calls (`max(40, 240 // N)`).
+- **Cache & skill contracts:** bumped `CACHE_VERSION` to `9` and updated `skills/mindmap-design/` + `mindmap_design/assets/skill/` review and delivery contracts.
+
+### Fixed
+
+- **JS/TS scanner (`scanner.py`):** accurate `end_line` tracking with `class_stack`/`func_stack`/`paren_depth`, React inner `useCallback`/`memo`/`forwardRef` indexing, balanced-paren lookahead (up to 45 lines) for large destructured `React.FC` components, and Prettier multi-line Express route indexing (`_JS_ROUTE_OPEN`).
+- **HTML review rendering:** added `files` to module nodes (`autospec.py` / `archmap_template.html`) for multi-file drawer matching and enforced strict explicit-target matching in `mindmap_template.html` and `flow_template.html`.
+- **MCP & validator guards:** added `_resolve_project` guard rejecting relative `project="."` when `MINDMAP_MCP_ROOT=*` resolves to `Path.home()` or filesystem root, and normalized `str` `project_root` in `validate_reviews`.
+
 ## [2.4.2] - 2026-12-19
 
 ### Added
