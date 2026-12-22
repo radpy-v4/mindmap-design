@@ -22,8 +22,9 @@ examples/radpys/
 .code_graph_cache.json
 .schema_cache.json
 # local development notes
-docs/v2.3.0-dev-notes.md
+docs/roadmap.md
 docs/v2.3.0-dev-notes1.md
 docs/gelecek.pdf
 # Chromium/Playwright runtime log on Windows
 debug.log
+docs/talk.md

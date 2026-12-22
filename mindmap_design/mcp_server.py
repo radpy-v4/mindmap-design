@@ -40,6 +40,8 @@ from .scanner import CodeGraph
 PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_OUTPUT_CHARS = 16000
+MAX_TOOL_INPUT_SCHEMA_BYTES = 5 * 1024
+_FORBIDDEN_SCHEMA_COMBINATORS = frozenset({"oneOf", "allOf", "anyOf", "not"})
 
 _PROJECT = {
     "type": "string",
@@ -101,6 +103,16 @@ TOOLS: list[dict[str, Any]] = [
                     "type": "boolean",
                     "default": False,
                     "description": "Fail build on missing files, drifted lines, unknown targets, or missing 'before' snippets.",
+                },
+                "no_html": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Fast refresh: write code_graph.json (+ docs/report) without HTML or flow analysis.",
+                },
+                "plan": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Include deterministic topological remediation plan in 'report' Markdown output.",
                 },
             },
         },
@@ -238,8 +250,10 @@ TOOLS: list[dict[str, Any]] = [
                     "enum": [
                         "UNREACHABLE_CODE",
                         "INFINITE_LOOP_RISK",
+                        "FINALLY_OVERRIDES_EXIT",
                         "SWALLOWED_EXCEPTION",
                         "INCONSISTENT_RETURN",
+                        "MUTABLE_DEFAULT_ARG",
                         "DEEP_NESTING",
                         "HIGH_COMPLEXITY",
                     ],
@@ -496,6 +510,42 @@ TOOLS: list[dict[str, Any]] = [
     },
 ]
 
+_TOOL_ALLOWED_KEYS: dict[str, tuple[str, ...]] = {
+    t["name"]: tuple(t["inputSchema"]["properties"].keys()) for t in TOOLS
+}
+
+_QUERY_MODE_ALLOWED_KEYS: dict[str, tuple[str, ...]] = {
+    "callers": ("kind", "target", "project", "limit"),
+    "callees": ("kind", "target", "project", "depth", "limit"),
+    "trace": ("kind", "target", "project", "depth", "limit"),
+    "deps": ("kind", "target", "project"),
+    "file": ("kind", "target", "project"),
+    "search": ("kind", "target", "project", "limit"),
+    "overview": ("kind", "target", "project", "limit"),
+    "tests_for": ("kind", "target", "project", "limit"),
+    "subclasses": ("kind", "target", "project", "limit"),
+}
+
+
+def _format_allowed_keys(allowed: tuple[str, ...]) -> str:
+    return f"allowed_keys: [{', '.join(repr(k) for k in allowed)}]"
+
+
+def _check_allowed_keys(
+    args: dict[str, Any],
+    allowed: tuple[str, ...],
+    context: str,
+    *,
+    hint: str = "",
+) -> None:
+    allowed_set = set(allowed)
+    unexpected = [str(k) for k in args if k not in allowed_set]
+    if unexpected:
+        extra = f" ({hint})" if hint else ""
+        raise ValueError(
+            f"unsupported parameter(s) {unexpected} for {context}{extra}; {_format_allowed_keys(allowed)}"
+        )
+
 
 def _summarize_flow_fn(fn: dict[str, Any]) -> dict[str, Any]:
     return {
@@ -603,8 +653,8 @@ def _resolve_confined(value: str, root: Path | str | None = None) -> str:
 
 
 _VALID_FLAGS = frozenset({
-    "UNREACHABLE_CODE", "INFINITE_LOOP_RISK", "SWALLOWED_EXCEPTION",
-    "INCONSISTENT_RETURN", "DEEP_NESTING", "HIGH_COMPLEXITY",
+    "UNREACHABLE_CODE", "INFINITE_LOOP_RISK", "FINALLY_OVERRIDES_EXIT", "SWALLOWED_EXCEPTION",
+    "INCONSISTENT_RETURN", "MUTABLE_DEFAULT_ARG", "DEEP_NESTING", "HIGH_COMPLEXITY",
 })
 
 
@@ -686,7 +736,10 @@ def _call_build(args: dict[str, Any], workspace_root: Path | str | None) -> tupl
         argv.extend(["--reviews", reviews_path])
     if args.get("report"):
         if not args.get("reviews"):
-            raise ValueError("'report' requires 'reviews' to be provided")
+            raise ValueError(
+                f"'report' requires 'reviews' to be provided; "
+                f"{_format_allowed_keys(_TOOL_ALLOWED_KEYS['mindmap_build'])}"
+            )
         report_path = _resolve_relative_confined(str(args["report"]), project, workspace_root)
         argv.extend(["--report", report_path])
     if args.get("scope") is not None:
@@ -700,6 +753,10 @@ def _call_build(args: dict[str, Any], workspace_root: Path | str | None) -> tupl
         argv.append("--include-tests")
     if args.get("strict_reviews") is not None and _validate_bool(args["strict_reviews"], "strict_reviews"):
         argv.append("--strict-reviews")
+    if args.get("no_html") is not None and _validate_bool(args["no_html"], "no_html"):
+        argv.append("--no-html")
+    if args.get("plan") is not None and _validate_bool(args["plan"], "plan"):
+        argv.append("--plan")
     text = _run_cli(argv)
     structured: dict[str, Any] = {
         "status": "ok",
@@ -716,18 +773,24 @@ def _call_build(args: dict[str, Any], workspace_root: Path | str | None) -> tupl
 
 def _call_query(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
     kind = args.get("kind")
-    if kind not in QUERY_KINDS:
-        raise ValueError(f"'kind' must be one of {', '.join(QUERY_KINDS)}")
+    if not isinstance(kind, str) or kind not in QUERY_KINDS:
+        raise ValueError(
+            f"'kind' must be one of {', '.join(QUERY_KINDS)}; "
+            f"{_format_allowed_keys(_TOOL_ALLOWED_KEYS['mindmap_query'])}"
+        )
+    mode_keys = _QUERY_MODE_ALLOWED_KEYS[kind]
+    hint = "use kind='trace' for multi-hop callers" if kind == "callers" and "depth" in args else ""
+    _check_allowed_keys(args, mode_keys, f"mindmap_query (kind={kind!r})", hint=hint)
     raw_target = args.get("target")
     if kind != "overview" and (raw_target is None or not str(raw_target).strip()):
-        raise ValueError(f"'target' is required for kind='{kind}'")
+        raise ValueError(f"'target' is required for kind='{kind}'; {_format_allowed_keys(mode_keys)}")
     limit = _validate_clamped_limit(args.get("limit"), 40)
     depth_val = _validate_int_range(args["depth"], "depth", 1, 5) if args.get("depth") is not None else None
     project = _resolve_project(str(args.get("project") or "."), workspace_root)
     data = load_graph_data(project_root=Path(project))
     res = run_query(
         data,
-        str(kind),
+        kind,
         str(raw_target) if raw_target is not None else None,
         limit=limit,
         depth=depth_val,
@@ -737,7 +800,7 @@ def _call_query(args: dict[str, Any], workspace_root: Path | str | None) -> tupl
 
 def _call_flow(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
     if not args.get("file"):
-        raise ValueError("'file' is required")
+        raise ValueError(f"'file' is required; {_format_allowed_keys(_TOOL_ALLOWED_KEYS['mindmap_flow'])}")
     file_path = _resolve_confined(str(args["file"]), workspace_root)
     func_name = str(args["function"]) if args.get("function") else None
     return _format_flow_mcp_structured(file_path, func_name=func_name)
@@ -773,7 +836,10 @@ def _call_findings(args: dict[str, Any], workspace_root: Path | str | None) -> t
 def _call_review_context(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
     raw_syms = args.get("symbols")
     if not isinstance(raw_syms, list) or not raw_syms or len(raw_syms) > 10:
-        raise ValueError("'symbols' must be a non-empty list of 1..10 symbol names")
+        raise ValueError(
+            f"'symbols' must be a non-empty list of 1..10 symbol names; "
+            f"{_format_allowed_keys(_TOOL_ALLOWED_KEYS['mindmap_review_context'])}"
+        )
     symbols = [str(s).strip() for s in raw_syms if isinstance(s, str) and s.strip()]
     if len(symbols) != len(raw_syms):
         raise ValueError("'symbols' must contain non-empty strings")
@@ -962,6 +1028,11 @@ def call_tool_structured(
     handler = _TOOL_HANDLERS.get(name)
     if handler is None:
         raise ValueError(f"unknown tool: {name}")
+    allowed = _TOOL_ALLOWED_KEYS[name]
+    if not isinstance(args, dict):
+        raise ValueError(f"'arguments' for {name} must be a JSON object; {_format_allowed_keys(allowed)}")
+    if name != "mindmap_query":
+        _check_allowed_keys(args, allowed, name)
     text, structured = handler(args, workspace_root)
     return text, _bound_structured(structured, MAX_OUTPUT_CHARS)
 
@@ -1004,9 +1075,11 @@ def handle(msg: Any, workspace_root: Path | str | None = None) -> dict[str, Any]
         return ok({"tools": TOOLS})
     if method == "tools/call":
         params = msg.get("params") or {}
+        raw_args = params.get("arguments")
+        call_args = {} if raw_args is None else raw_args
         try:
             text, structured = call_tool_structured(
-                params.get("name", ""), params.get("arguments") or {}, workspace_root=workspace_root
+                params.get("name", ""), call_args, workspace_root=workspace_root
             )
             return ok({"content": [{"type": "text", "text": text}], "structuredContent": structured, "isError": False})
         except Exception as exc:  # noqa: BLE001 — tool errors are reported in-band

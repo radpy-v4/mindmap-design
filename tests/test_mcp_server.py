@@ -10,7 +10,17 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from mindmap_design.mcp_server import MAX_OUTPUT_CHARS, TOOLS, _bound_structured, _run_cli, handle, serve  # noqa: E402
+from mindmap_design.mcp_server import (  # noqa: E402
+    _FORBIDDEN_SCHEMA_COMBINATORS,
+    _QUERY_MODE_ALLOWED_KEYS,
+    MAX_OUTPUT_CHARS,
+    MAX_TOOL_INPUT_SCHEMA_BYTES,
+    TOOLS,
+    _bound_structured,
+    _run_cli,
+    handle,
+    serve,
+)
 from mindmap_design.query import QUERY_KINDS  # noqa: E402
 
 SAMPLE = ROOT / "examples" / "sample-shop"
@@ -627,6 +637,170 @@ class McpServerTests(unittest.TestCase):
                 txt = res["result"]["content"][0]["text"]
                 for fn_name in ("fn_0", "fn_1", "fn_2"):
                     self.assertIn(fn_name, txt)
+
+    def test_each_tool_input_schema_is_flat_and_within_5kb_budget(self):
+        tools = rpc("tools/list")["result"]["tools"]
+        self.assertEqual(set(_QUERY_MODE_ALLOWED_KEYS), set(QUERY_KINDS))
+        for tool in tools:
+            name = tool["name"]
+            schema = tool["inputSchema"]
+            self.assertEqual(schema.get("type"), "object", f"{name} root inputSchema must be type='object'")
+            for bad_key in (*_FORBIDDEN_SCHEMA_COMBINATORS, "$defs", "definitions"):
+                self.assertNotIn(bad_key, schema, f"{name} root inputSchema must stay flat (found {bad_key!r})")
+            for prop_name, prop_schema in (schema.get("properties") or {}).items():
+                for bad_key in _FORBIDDEN_SCHEMA_COMBINATORS:
+                    self.assertNotIn(bad_key, prop_schema, f"{name}.{prop_name} must not use {bad_key!r}")
+            compact_bytes = len(json.dumps(schema, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            pretty_bytes = len(json.dumps(schema, ensure_ascii=False, indent=2).encode("utf-8"))
+            self.assertLess(
+                compact_bytes,
+                MAX_TOOL_INPUT_SCHEMA_BYTES,
+                f"{name} compact inputSchema exceeds 5KB budget: {compact_bytes} bytes",
+            )
+            self.assertLess(
+                pretty_bytes,
+                MAX_TOOL_INPUT_SCHEMA_BYTES,
+                f"{name} indented inputSchema exceeds 5KB budget: {pretty_bytes} bytes",
+            )
+
+    def test_mode_specific_and_tool_allowed_keys_on_validation_errors(self):
+        # 1. mindmap_query mode-incompatible parameter: 'depth' on kind='callers'
+        r_depth = rpc("tools/call", {
+            "name": "mindmap_query",
+            "arguments": {"kind": "callers", "target": "Order", "depth": 2, "project": str(SAMPLE)},
+        })
+        self.assertTrue(r_depth["result"]["isError"])
+        txt_depth = r_depth["result"]["content"][0]["text"]
+        self.assertIn("allowed_keys: ['kind', 'target', 'project', 'limit']", txt_depth)
+        self.assertIn("kind='trace'", txt_depth)
+
+        # 2. mindmap_query mode-incompatible parameter: 'limit' on kind='file', 'depth' on kind='deps'
+        r_file = rpc("tools/call", {
+            "name": "mindmap_query",
+            "arguments": {"kind": "file", "target": "routes.py", "limit": 5, "project": str(SAMPLE)},
+        })
+        self.assertTrue(r_file["result"]["isError"])
+        self.assertIn("allowed_keys: ['kind', 'target', 'project']", r_file["result"]["content"][0]["text"])
+
+        r_deps = rpc("tools/call", {
+            "name": "mindmap_query",
+            "arguments": {"kind": "deps", "target": "routes.py", "depth": 1, "project": str(SAMPLE)},
+        })
+        self.assertTrue(r_deps["result"]["isError"])
+        self.assertIn("allowed_keys: ['kind', 'target', 'project']", r_deps["result"]["content"][0]["text"])
+
+        # 3. mindmap_query hallucinated parameter name ('symbol' instead of 'target') and missing 'target'
+        r_sym = rpc("tools/call", {
+            "name": "mindmap_query",
+            "arguments": {"kind": "callers", "symbol": "Order", "project": str(SAMPLE)},
+        })
+        self.assertTrue(r_sym["result"]["isError"])
+        self.assertIn("allowed_keys: ['kind', 'target', 'project', 'limit']", r_sym["result"]["content"][0]["text"])
+
+        r_no_tgt = rpc("tools/call", {
+            "name": "mindmap_query",
+            "arguments": {"kind": "search", "project": str(SAMPLE)},
+        })
+        self.assertTrue(r_no_tgt["result"]["isError"])
+        self.assertIn("allowed_keys: ['kind', 'target', 'project', 'limit']", r_no_tgt["result"]["content"][0]["text"])
+
+        # 4. mindmap_query missing/invalid 'kind' -> shows top-level mindmap_query allowed_keys
+        r_no_kind = rpc("tools/call", {"name": "mindmap_query", "arguments": {}})
+        self.assertTrue(r_no_kind["result"]["isError"])
+        self.assertIn(
+            "allowed_keys: ['kind', 'target', 'project', 'depth', 'limit']",
+            r_no_kind["result"]["content"][0]["text"],
+        )
+
+        # 5. Other tools: unknown parameter and non-object arguments return tool-specific allowed_keys
+        r_flow = rpc("tools/call", {"name": "mindmap_flow", "arguments": {"path": "foo.py"}})
+        self.assertTrue(r_flow["result"]["isError"])
+        self.assertIn("allowed_keys: ['file', 'function']", r_flow["result"]["content"][0]["text"])
+
+        r_non_obj = rpc("tools/call", {"name": "mindmap_flow", "arguments": ["foo.py"]})
+        self.assertTrue(r_non_obj["result"]["isError"])
+        self.assertIn("allowed_keys: ['file', 'function']", r_non_obj["result"]["content"][0]["text"])
+
+    def test_build_no_html_honours_strict_reviews_report_and_arch_rules(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            proj = Path(tmp) / "proj"
+            (proj / "domain").mkdir(parents=True)
+            (proj / "ui").mkdir(parents=True)
+            (proj / "domain" / "core.py").write_text(
+                "from ui.page import render\n\ndef compute(x):\n    return render(x)\n",
+                encoding="utf-8",
+            )
+            (proj / "ui" / "page.py").write_text("def render(x):\n    return x\n", encoding="utf-8")
+            (proj / "mindmap.config.json").write_text(
+                json.dumps({
+                    "modules": [
+                        {"id": "domain", "title": "Domain", "include": ["domain/*"]},
+                        {"id": "ui", "title": "UI", "include": ["ui/*"]},
+                    ],
+                    "forbid_deps": {"domain": ["ui"]},
+                }),
+                encoding="utf-8",
+            )
+            (proj / "good_reviews.json").write_text(
+                json.dumps([{
+                    "code": "REV-01",
+                    "file": "domain/core.py",
+                    "target": "compute",
+                    "line": 4,
+                    "verdict": "risk",
+                    "before": "return render(x)",
+                    "title": "Layer leak",
+                }]),
+                encoding="utf-8",
+            )
+            (proj / "bad_reviews.json").write_text(
+                json.dumps([{
+                    "code": "REV-BAD",
+                    "file": "domain/core.py",
+                    "target": "nonexistent_fn",
+                    "line": 4,
+                    "verdict": "bug",
+                    "before": "return render(x)",
+                    "title": "Missing target",
+                }]),
+                encoding="utf-8",
+            )
+
+            with mock.patch.dict(os.environ, {"MINDMAP_MCP_ROOT": tmp}):
+                # 1. MCP no_html writes code_graph.json, docs, and report without HTML
+                ok_res = rpc("tools/call", {
+                    "name": "mindmap_build",
+                    "arguments": {
+                        "project": str(proj),
+                        "no_html": True,
+                        "reviews": "good_reviews.json",
+                        "strict_reviews": True,
+                        "report": "mindmap-out/audit_report.md",
+                    },
+                })
+                self.assertFalse(ok_res["result"]["isError"], ok_res)
+                self.assertTrue((proj / "mindmap-out" / "code_graph.json").is_file())
+                self.assertTrue((proj / "mindmap-out" / "docs" / "README.md").is_file())
+                self.assertTrue((proj / "mindmap-out" / "audit_report.md").is_file())
+                self.assertFalse((proj / "mindmap-out" / "index.html").exists())
+
+                # 2. no_html still fails under strict_reviews when a review target is invalid
+                bad_res = rpc("tools/call", {
+                    "name": "mindmap_build",
+                    "arguments": {
+                        "project": str(proj),
+                        "no_html": True,
+                        "reviews": "bad_reviews.json",
+                        "strict_reviews": True,
+                    },
+                })
+                self.assertTrue(bad_res["result"]["isError"])
+                self.assertIn("target 'nonexistent_fn' not found", bad_res["result"]["content"][0]["text"])
+
+            # 3. CLI --no-html --fail-on-arch-violations still exits non-zero on forbidden dependency
+            with self.assertRaises(RuntimeError) as ctx:
+                _run_cli(["build", str(proj), "-o", str(proj / "mindmap-out"), "--no-html", "--fail-on-arch-violations"])
+            self.assertIn("Arch violations", str(ctx.exception))
 
 
 def _assert_matches_schema(tc: unittest.TestCase, value: object, schema: dict) -> None:

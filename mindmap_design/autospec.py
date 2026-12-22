@@ -15,9 +15,24 @@ from .diagnostics import (
     find_articulation_and_bridges,
 )
 from .modules import build_bridge_edges, detect_cycles, detect_layer, module_edges, module_of_file, plural, prettify
+from .remediation import build_remediation_plan, build_remediation_tour
 from .scanner import CodeGraph
 
 MAX_FILE_LEVEL_NODES = 36
+_DEFAULT_LAYER_ORDER = ("presentation", "application", "domain", "persistence", "tooling")
+
+
+def _order_zones(zones: dict[str, dict[str, Any]], cfg: Config) -> list[dict[str, Any]]:
+    if cfg.layers:
+        custom_rank: dict[str, int] = {}
+        for idx, layer in enumerate(cfg.layers):
+            lid = layer.get("id") or slugify(str(layer.get("name", "")))
+            custom_rank.setdefault(lid, idx)
+        fallback = len(custom_rank)
+        return sorted(zones.values(), key=lambda z: custom_rank.get(z["id"], fallback))
+    default_rank = {lid: idx for idx, lid in enumerate(_DEFAULT_LAYER_ORDER)}
+    fallback = len(default_rank)
+    return sorted(zones.values(), key=lambda z: default_rank.get(z["id"], fallback))
 
 ENTRY_NAMES = {"main.py", "main.pyw", "__main__.py", "app.py", "manage.py", "cli.py", "server.py", "index.js",
                "index.ts", "index.tsx", "main.ts", "main.js", "main.go", "program.cs", "main.rs", "main.java"}
@@ -266,6 +281,7 @@ def build_arch_spec(
     cfg: Config,
     *,
     all_modules: list[dict[str, Any]] | None = None,
+    reviews: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     t = TEXT.get(cfg.lang, TEXT["en"])
     if len(modules) == 1 and len(modules[0]["files"]) > 1:
@@ -328,8 +344,7 @@ def build_arch_spec(
         if tour:
             scenarios.append(tour)
 
-    ordered = sorted(zones.values(), key=lambda z: ["presentation", "application", "domain", "persistence", "tooling"].index(z["id"])
-                     if z["id"] in ("presentation", "application", "domain", "persistence", "tooling") else 9)
+    ordered = _order_zones(zones, cfg)
     bridges = build_bridge_edges(graph, modules)
 
     # Compact module-level diagnostics for archmap overlays
@@ -352,6 +367,11 @@ def build_arch_spec(
         "callers": graph.callers,
         "callers_by_id": graph.callers_by_id,
     }
+    if reviews:
+        rem_plan = build_remediation_plan(reviews, graph_data, modules, cfg, lang=cfg.lang)
+        rem_tour = build_remediation_tour(rem_plan, modules, dict(top_edges), lang=cfg.lang)
+        if rem_tour:
+            scenarios.append(rem_tour)
     balance = compute_tree_balance(modules)
     blind = compute_blind_spots(graph_data, modules)
     owner = module_of_file(modules)

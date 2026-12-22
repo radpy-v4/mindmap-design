@@ -3,7 +3,7 @@ name: mindmap-design
 description: Turn any code base or Markdown notes into an offline 3-tab HTML studio (NotebookLM-style mind map, Archify-style layered architecture map, Visustin-style control-flow flowchart), module-first Markdown docs, instant code-graph queries (callers/deps/file), and AI code-review verdicts embedded into HTML. Use when the user asks to map a codebase, visualize architecture or execution flows, find bugs or inspect complex functions, analyze impact before editing, or turn notes/documents into a mind map.
 license: MIT
 metadata:
-  version: "2.5.0"
+  version: "2.5.1"
 ---
 
 # MindMap Design
@@ -22,7 +22,7 @@ All three views share one offline HTML studio (`index.html`), support 3-way dril
 
 | User intent | Mode | Load reference & primary command |
 |---|---|---|
-| *"Find bugs", "review this file/module", "investigate bottlenecks/side effects with mindmap-design"* | **🐞 Code Review & Bug-Hunt** | Read [`references/review-contract.md`](references/review-contract.md) → `mindmap_review_context` (or `mindmap flow` + `query callers`) → write `reviews.json` (with verbatim `before` on every `bug`/`risk`) → `mindmap build --reviews reviews.json --report audit_report.md --strict-reviews` (or MCP `strict_reviews: true`) |
+| *"Find bugs", "review this file/module", "investigate bottlenecks/side effects with mindmap-design"* | **🐞 Code Review & Bug-Hunt** | Read [`references/review-contract.md`](references/review-contract.md) (and [`references/remediation-plan-contract.md`](references/remediation-plan-contract.md) for multi-module fix ordering) → `mindmap_review_context` (or `mindmap flow` + `query callers`) → write `reviews.json` (with verbatim `before` on every `bug`/`risk`, optional `depends_on` / `phase`) → `mindmap build --reviews reviews.json --report audit_report.md --plan --strict-reviews` (or MCP `strict_reviews: true, plan: true`) |
 | *"Map this repo", "onboard me", "generate docs"* | **🗺️ Codebase Exploration** | `mindmap build <dir> -o mindmap-out --docs --cache` (add `--lang tr` for Turkish) |
 | *"Design/curate architecture & walkthrough flows"* | **🏗️ Curated Architecture** | Read [`references/authoring-contract.md`](references/authoring-contract.md) → `mindmap build --cache` → hand-curate `mindmap.md` + `spec.json` → `mindmap merge` |
 | *"Turn these notes / paper / plan into a mind map"* | **🧠 Concept Mind Map** | Read [`references/authoring-contract.md`](references/authoring-contract.md) → `mindmap render outline.md -o map.html` |

@@ -29,9 +29,9 @@ Open `mindmap-out/index.html` in your browser (`1` Mind Map · `2` Architecture 
 
 ## 3 Core Workflows
 
-1. **Understand a codebase offline:** `mindmap build . -o mindmap-out --docs --cache` generates the unified 3-tab Studio (`index.html`), module-first Markdown docs, and `code_graph.json`.
+1. **Understand a codebase offline:** `mindmap build . -o mindmap-out --docs --cache` generates the unified 3-tab Studio (`index.html`), module-first Markdown docs, and `code_graph.json` (`code_graph.json` is always written; `--cache` enables incremental re-use via `scan_cache.json` + git-blob content hashing, and `--no-html` refreshes `code_graph.json` / `docs/` in sub-seconds).
 2. **Check blast radius before editing:** `mindmap query callers <Symbol>` / `tests_for` / `trace` (or `mindmap_query` via MCP) maps impact before you touch code.
-3. **Audit architecture & hunt bugs with AI:** `mindmap audit` detects SPOFs, bottlenecks, and blind spots; `mindmap flow` inspects function CFGs; `mindmap build --reviews reviews.json --report ...` embeds AI verdicts; `mindmap diff-arch` catches cycle/complexity regressions.
+3. **Audit architecture & hunt bugs with AI:** `mindmap audit` detects SPOFs, bottlenecks, and blind spots; `mindmap flow` / `static_findings.md` surface zero-token **maintainability signals** (`HIGH_COMPLEXITY`, `DEEP_NESTING`) and **unverified bug-risk candidates** (`SWALLOWED_EXCEPTION`, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`); actual domain/logic bug verification happens in the **AI review layer** (`mindmap_review_context` → `reviews.json` → `mindmap build --reviews reviews.json --report ...`); `mindmap diff-arch` catches cycle/complexity regressions.
 
 ## What it does
 
@@ -42,8 +42,8 @@ Point it at any code base and get an offline **3-tab HTML studio** (`index.html`
 | `index.html` | Unified 3-tab studio (`1` Mind Map · `2` Architecture Map · `3` Flow Map) with cross-view drill-down and shared theme |
 | `mindmap.html` | `project → modules → files → classes / functions`, foldable, searchable (Ctrl+K), docstrings shown as grounded citations + **Copy AI Context** |
 | `architecture.html` | modules placed in layers (presentation / application / domain / data / tooling) with dependency arrows, click-for-details drawer and a guided *dependency tour* |
-| `mindmap flow <file.py>` | Visustin-style control-flow flowchart + synchronized source code + static bug flags + **Copy AI Bug-Hunt Prompt** |
-| `static_findings.md` | **Every** static flag in the project as a compact table (Flow Map shows only the top 20 functions). *Unverified candidates* - ranked bug-risk first, linked to the matching `audit_report.md` entry when the AI already reviewed that function |
+| `mindmap flow <file.py>` | Visustin-style control-flow flowchart + synchronized source code + static signals (unverified bug-risk candidates ranked ahead of maintainability hotspots) + **Copy AI Bug-Hunt Prompt** |
+| `static_findings.md` | **Every** static signal in the project split into **Bug-risk candidates** vs **Maintainability signals** (Flow Map shows the top 20 functions, prioritizing bug-risk candidates first). *Unverified candidates* — actual bug confirmation belongs to the AI review layer (`reviews.json` / `audit_report.md`) |
 
 It also renders **any Markdown outline** (research notes, whitepapers, plans) as a mind map.
 
@@ -132,6 +132,7 @@ Measured on a real **1,021-file, 10,473-symbol Python + TypeScript codebase** (`
 * **Built-in token guardrails:** Both `content.text` and `structuredContent` are hard-capped at `16,000` chars (`~4k` tokens) per call; multi-symbol `mindmap_review_context` calls automatically split the source line budget across symbols (`max(40, 240 // N)`); and the 7-tool MCP schema is compact (`~2.8k` tokens total, or `~35` tokens at startup on lazy-loading hosts like Antigravity).
 * **No-MCP progressive-disclosure docs (`--docs`):** Even without configuring MCP, `mindmap build --docs` generates 4 `@`-mentionable Markdown files per module under `docs/modules/<mod>/` — `README.md` (`~450` tok, entry points & module deps; hand-edited notes preserved on rebuild), `files.md` (`~1.5k` tok, file sizes + 1-line grounded summaries), `graph.md` (key symbols, `file:line` callers, SQL tables), and `schema.md` (grounded `CREATE TABLE` definitions) — so any IDE agent (Antigravity, Cursor, Copilot, Claude Code, Codex) can load only the exact context layer it needs.
 * **Honest caveats:** Against an agent reading targeted line slices instead of full files, raw savings are typically **70–85%** (still saving **3–4 turns**, latency, thinking tokens, and context rot). Prompt caching lowers repeated-turn input rates, though fewer turns still reduce billable calls. For a known 50-line file you already intend to edit, read/edit it directly — `mindmap-design` shines on **100–5,000+ file repos** for impact analysis, code review, triage, and onboarding.
+* **Reproduce locally on any repo:** Run [`benchmarks/token_bench.py`](benchmarks/token_bench.py) against both **Full-File** and **Targeted-Slice** baselines (`python benchmarks/token_bench.py --repo . --markdown`, `python benchmarks/token_bench.py --markdown`, or `--repo /path/to/open-webui`); raw outputs are checked into [`benchmarks/results_self.json`](benchmarks/results_self.json) and [`benchmarks/results_synthetic_1020.json`](benchmarks/results_synthetic_1020.json) (e.g. on this repo: **-74% to -85%** raw and **-73% to -84%** cumulative savings even against targeted line-slice reading; turn counts are a fixed modeled workflow per task while raw char/token volumes are measured directly on the repo and live MCP responses).
 
 ## Make it fit your project
 
@@ -154,16 +155,16 @@ mindmap build /path/to/project
 }
 ```
 
-Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`, `test_*.py`, `*.test.ts`, …) are indexed in the graph but hidden from maps/findings by default unless `--include-tests` is passed. Set `"respect_gitignore": true` or `"unexclude_dirs": ["env"]` in `mindmap.config.json` (unknown keys on older versions raise an `unknown key` error). Full reference (layers, excludes, hand-written outline and architecture spec): [`docs/reference.md`](docs/reference.md).
+Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`, `test_*.py`, `*.test.ts`, …) are indexed in the graph but hidden from maps/findings by default unless `--include-tests` is passed. Sample and fixture folders below the scanned root (`examples`, `example`, `samples`, `fixtures`, `testdata`, `test_data`, `third_party`) are skipped by default and reported on stdout (`Skipped sample/fixture dirs: …`; standard build/dependency folders like `vendor`, `node_modules`, `dist`, `venv` are always skipped silently). Set `"respect_gitignore": true` or `"unexclude_dirs": ["examples", "env"]` in `mindmap.config.json` to re-include any default-excluded folder (unknown keys on older versions raise an `unknown key` error). Full reference (layers, excludes, hand-written outline and architecture spec): [`docs/reference.md`](docs/reference.md).
 
 ## Commands
 
 | Command | Purpose |
 | :-- | :-- |
-| `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--hotspots N] [--lang tr]` | scan → outline → `index.html` (unified) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4-file docs, + JSON). `--scope` writes non-overwriting slices under `scopes/` while keeping the full `code_graph.json`; `--reviews` merges a file or `reviews/` folder read-only |
+| `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--no-html] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--plan] [--hotspots N] [--lang tr]` | scan → `code_graph.json` (always written) + `index.html` (unified) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4-file docs). `--cache` reuses unchanged files via `scan_cache.json` + content hash; `--no-html` refreshes `code_graph.json` (+ `docs/`) without HTML/flow; `--scope` writes slices under `scopes/`; `--reviews` merges a file or `reviews/` folder read-only (`--plan` adds topological remediation plan to `--report`) |
 | `mindmap merge outline.md spec.json [--flow file.py] -o studio.html` | combine Mind Map + Architecture Map (+ optional Flow Map) into one unified HTML |
 | `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
-| `mindmap report reviews.json -o report.md` | structured Markdown audit report (summary table + findings + code fixes) |
+| `mindmap report reviews.json -o report.md [-p dir] [--plan]` | structured Markdown audit report (summary table + optional topological Mermaid/impact-matrix remediation plan + findings + code fixes) |
 | `mindmap audit [dir] [--scope ...] [--preset quick_triage\|strict_audit] [--json]` | deterministic structural graph diagnostics (SPOF, bottlenecks, MST, blind spots) |
 | `mindmap diff <base..head> [-g code_graph.json]` | git-diff impact analysis: changed symbols, callers, and affected tests |
 | `mindmap diff-arch <before> <after> [--json] [--fail-on-regression]` | compare two snapshots for Tarjan SCC import cycles, edge deltas, and complexity regressions |

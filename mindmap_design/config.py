@@ -16,6 +16,11 @@ DEFAULT_EXCLUDE_DIRS = [
     "target", "out", ".idea", ".vscode", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox",
     ".next", ".nuxt", "coverage", "vendor", ".gradle", "obj", "site-packages", "mindmap-out",
 ]
+# Sample / fixture / third-party trees: real source files, but not *this* project's architecture.
+# Excluded by default (only below the scanned root - the root itself is never skipped) and reported
+# by `build`, so users can opt back in with "unexclude_dirs".
+NOISE_EXCLUDE_DIRS = ["examples", "example", "samples", "fixtures", "testdata", "test_data", "third_party"]
+DEFAULT_EXCLUDE_DIRS += NOISE_EXCLUDE_DIRS
 
 LANGUAGES = {
     ".py": "python", ".pyw": "python",

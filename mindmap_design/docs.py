@@ -9,6 +9,7 @@ from typing import Any
 
 from .config import Config, _legacy_slugify
 from .modules import build_bridge_edges, detect_cycles, module_edges
+from .remediation import format_remediation_plan_markdown
 from .render import load_reviews
 from .scanner import CodeGraph, glob_match
 
@@ -311,8 +312,14 @@ _FENCE_LANG = {
 _SEV_ORDER = {"bug": 0, "risk": 1, "info": 2, "ok": 3}
 
 
-def write_review_report(reviews: list[dict[str, Any]], output_path: str | Path,
-                        title: str | None = None, lang: str = "en") -> Path:
+def write_review_report(
+    reviews: list[dict[str, Any]],
+    output_path: str | Path,
+    title: str | None = None,
+    lang: str = "en",
+    *,
+    remediation_plan: dict[str, Any] | None = None,
+) -> Path:
     """Write a structured Markdown audit report from normalized review entries."""
     t = REPORT_TEXT.get(lang, REPORT_TEXT["en"])
     hdr_title = str(title or "Code Audit")
@@ -341,6 +348,10 @@ def write_review_report(reviews: list[dict[str, Any]], output_path: str | Path,
             lines.append(f"| {code} | {sev} | `{target}` | {desc} |")
 
         if coded:
+            if remediation_plan and remediation_plan.get("active"):
+                plan_md = format_remediation_plan_markdown(remediation_plan, lang=lang).rstrip()
+                if plan_md:
+                    lines.extend(["", "---", "", plan_md])
             lines.extend(["", "---", "", f"## {t['details']}", ""])
             for idx, (code, r) in enumerate(coded, 1):
                 sev = t.get(r.get("verdict", "info"), t["info"])
@@ -422,8 +433,10 @@ STATIC_TEXT = {
         "meaning": {
             "UNREACHABLE_CODE": "Code after return/raise/break/continue never runs.",
             "INFINITE_LOOP_RISK": "`while True` without break, return or raise.",
+            "FINALLY_OVERRIDES_EXIT": "`return`/`break`/`continue` inside `finally` discards active exceptions.",
             "SWALLOWED_EXCEPTION": "`except` block does nothing.",
             "INCONSISTENT_RETURN": "Some paths return a value, others use bare return or fall through.",
+            "MUTABLE_DEFAULT_ARG": "Mutable default argument (`[]`, `{}`, `set()`) is shared across calls.",
             "DEEP_NESTING": "Control-flow nesting depth >= 4.",
             "HIGH_COMPLEXITY": "Cyclomatic complexity >= 10.",
         },
@@ -458,16 +471,26 @@ STATIC_TEXT = {
         "meaning": {
             "UNREACHABLE_CODE": "return/raise/break/continue sonrası kod hiç çalışmaz.",
             "INFINITE_LOOP_RISK": "`while True` içinde break, return veya raise yok.",
+            "FINALLY_OVERRIDES_EXIT": "`finally` içindeki `return`/`break`/`continue` aktif istisnaları yutar.",
             "SWALLOWED_EXCEPTION": "`except` bloğu hiçbir şey yapmıyor.",
             "INCONSISTENT_RETURN": "Bazı dallar değer döner, diğerleri boş return yapar veya sona düşer.",
+            "MUTABLE_DEFAULT_ARG": "Değiştirilebilir varsayılan argüman (`[]`, `{}`, `set()`) çağrılar arasında paylaşılır.",
             "DEEP_NESTING": "Kontrol akışı iç içe derinliği >= 4.",
             "HIGH_COMPLEXITY": "Siklomatik karmaşıklık >= 10.",
         },
     },
 }
 
-_CODE_ORDER = ["UNREACHABLE_CODE", "INFINITE_LOOP_RISK", "SWALLOWED_EXCEPTION", "INCONSISTENT_RETURN",
-               "DEEP_NESTING", "HIGH_COMPLEXITY"]
+_CODE_ORDER = [
+    "UNREACHABLE_CODE",
+    "INFINITE_LOOP_RISK",
+    "FINALLY_OVERRIDES_EXIT",
+    "SWALLOWED_EXCEPTION",
+    "INCONSISTENT_RETURN",
+    "MUTABLE_DEFAULT_ARG",
+    "DEEP_NESTING",
+    "HIGH_COMPLEXITY",
+]
 _MAINTAINABILITY = {"DEEP_NESTING", "HIGH_COMPLEXITY"}
 _VERDICT_ICON = {"bug": "🔴", "risk": "🟡", "info": "🟢", "ok": "✅"}
 MAINTAINABILITY_ROW_CAP = 100

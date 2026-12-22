@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import ast
+import heapq
+from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
 _MATCH_TYPE = getattr(ast, "Match", None)
 _TRY_STAR_TYPE = getattr(ast, "TryStar", None)
+
+MAINTAINABILITY_CODES = frozenset({"DEEP_NESTING", "HIGH_COMPLEXITY"})
+_MUTABLE_CALL_NAMES = frozenset({"list", "dict", "set", "bytearray"})
+MAX_FUNCTIONS_PER_QUEUED_FILE = 8
+_ROLE_ORDER = {"hub": 0, "service": 1, "leaf": 2}
 
 TEXT = {
     "en": {
@@ -18,6 +25,8 @@ TEXT = {
         "swallowed": "Swallowed exception: except block does nothing.",
         "inconsistent_return": "Inconsistent return: some paths return a value while others use bare return or fall through.",
         "infinite_loop": "Possible infinite loop: 'while True' has no break, return, or raise.",
+        "finally_override": "Control-flow exit ('{kind}') inside 'finally' silently discards active exceptions.",
+        "mutable_default": "Mutable default argument ({expr}): shared across calls unless copied.",
         "deep_nesting": "Deep control-flow nesting (depth {d} >= 4).",
         "high_complexity": "High cyclomatic complexity (CC = {cc} >= 10).",
     },
@@ -29,6 +38,8 @@ TEXT = {
         "swallowed": "Yutulmuş istisna: except bloğu hiçbir işlem yapmıyor.",
         "inconsistent_return": "Tutarsız return: bazı dallar değer dönerken diğerleri boş return yapıyor veya fonksiyon sonuna düşüyor.",
         "infinite_loop": "Sonsuz döngü riski: 'while True' içinde break, return veya raise yok.",
+        "finally_override": "'finally' bloğu içindeki '{kind}' aktif istisnaları sessizce yutar ve dönüş değerini ezer.",
+        "mutable_default": "Değiştirilebilir varsayılan argüman ({expr}): çağrılar arasında aynı nesne paylaşılır.",
         "deep_nesting": "Derin iç içe dallanma (derinlik {d} >= 4).",
         "high_complexity": "Yüksek siklomatik karmaşıklık (CC = {cc} >= 10).",
     },
@@ -175,6 +186,65 @@ def _has_yield(stmts: list[ast.stmt]) -> bool:
     return False
 
 
+def _is_mutable_default_expr(expr: ast.AST | None) -> bool:
+    if expr is None:
+        return False
+    if isinstance(expr, (ast.List, ast.Dict, ast.Set)):
+        return True
+    return (
+        isinstance(expr, ast.Call)
+        and isinstance(expr.func, ast.Name)
+        and expr.func.id in _MUTABLE_CALL_NAMES
+    )
+
+
+def _iter_mutable_defaults(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> list[tuple[str, ast.AST]]:
+    hits: list[tuple[str, ast.AST]] = []
+    pos_args = [*fn.args.posonlyargs, *fn.args.args]
+    defaults = list(fn.args.defaults)
+    offset = len(pos_args) - len(defaults)
+    for arg, default_expr in zip(pos_args[offset:], defaults):
+        if _is_mutable_default_expr(default_expr):
+            hits.append((arg.arg, default_expr))
+    for arg, kw_default in zip(fn.args.kwonlyargs, fn.args.kw_defaults):
+        if kw_default is not None and _is_mutable_default_expr(kw_default):
+            hits.append((arg.arg, kw_default))
+    return hits
+
+
+def _finally_escaping_exits(stmts: list[ast.stmt], *, in_loop: bool = False) -> list[tuple[str, int]]:
+    """Find ``return`` / ``break`` / ``continue`` escaping a ``finally`` block (ignoring inner defs/loops)."""
+    exits: list[tuple[str, int]] = []
+    for node in stmts:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(node, ast.Return):
+            exits.append(("return", getattr(node, "lineno", 1)))
+            continue
+        if isinstance(node, ast.Break) and not in_loop:
+            exits.append(("break", getattr(node, "lineno", 1)))
+            continue
+        if isinstance(node, ast.Continue) and not in_loop:
+            exits.append(("continue", getattr(node, "lineno", 1)))
+            continue
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
+            exits.extend(_finally_escaping_exits(node.body, in_loop=True))
+            exits.extend(_finally_escaping_exits(node.orelse, in_loop=in_loop))
+            continue
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.stmt):
+                exits.extend(_finally_escaping_exits([child], in_loop=in_loop))
+            elif isinstance(child, ast.ExceptHandler) or (
+                hasattr(ast, "match_case") and isinstance(child, ast.match_case)
+            ):
+                exits.extend(_finally_escaping_exits(child.body, in_loop=in_loop))
+    return exits
+
+
+def _bug_risk_count(findings: list[dict[str, Any]]) -> int:
+    return sum(1 for f in findings if f.get("code") not in MAINTAINABILITY_CODES)
+
+
 class _CFGBuilder:
     def __init__(self, lang: str = "en") -> None:
         self.t = TEXT.get(lang, TEXT["en"])
@@ -207,9 +277,31 @@ class _CFGBuilder:
         for nid, ekind in tails:
             self._add_edge(nid, dst, kind=ekind, label="True" if ekind == "true" else ("False" if ekind == "false" else ""))
 
+    def _emit_finding(self, severity: str, code: str, line: int, message: str, node_id: str) -> None:
+        category = "maintainability" if code in MAINTAINABILITY_CODES else "bug_risk"
+        self.findings.append({
+            "severity": severity,
+            "code": code,
+            "category": category,
+            "line": line,
+            "message": message,
+            "node_id": node_id,
+        })
+
     def build_function(self, fn: ast.FunctionDef | ast.AsyncFunctionDef | ast.Module,
                        name: str, start_line: int, end_line: int) -> dict[str, Any]:
         start_id = self._add_node("start", f"{self.t['start']}: {name}", start_line, start_line)
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for arg_name, default_expr in _iter_mutable_defaults(fn):
+                dline = getattr(default_expr, "lineno", start_line)
+                expr_txt = f"{arg_name}={_short_expr(default_expr, 24)}"
+                self._emit_finding(
+                    "warn",
+                    "MUTABLE_DEFAULT_ARG",
+                    dline,
+                    self.t["mutable_default"].format(expr=expr_txt),
+                    start_id,
+                )
         body = list(fn.body)
         # Skip leading docstring node in flowchart for readability
         if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
@@ -223,29 +315,11 @@ class _CFGBuilder:
             self._connect_all(tails, end_id)
 
         if not isinstance(fn, ast.Module) and self._has_value_return and self._has_none_return:
-            self.findings.append({
-                "severity": "warn",
-                "code": "INCONSISTENT_RETURN",
-                "line": start_line,
-                "message": self.t["inconsistent_return"],
-                "node_id": start_id,
-            })
+            self._emit_finding("warn", "INCONSISTENT_RETURN", start_line, self.t["inconsistent_return"], start_id)
         if self.max_depth >= 4:
-            self.findings.append({
-                "severity": "warn",
-                "code": "DEEP_NESTING",
-                "line": start_line,
-                "message": self.t["deep_nesting"].format(d=self.max_depth),
-                "node_id": start_id,
-            })
+            self._emit_finding("warn", "DEEP_NESTING", start_line, self.t["deep_nesting"].format(d=self.max_depth), start_id)
         if self.complexity >= 10:
-            self.findings.append({
-                "severity": "warn",
-                "code": "HIGH_COMPLEXITY",
-                "line": start_line,
-                "message": self.t["high_complexity"].format(cc=self.complexity),
-                "node_id": start_id,
-            })
+            self._emit_finding("warn", "HIGH_COMPLEXITY", start_line, self.t["high_complexity"].format(cc=self.complexity), start_id)
 
         return {
             "name": name,
@@ -278,13 +352,7 @@ class _CFGBuilder:
                 dead_line = getattr(stmt, "lineno", 1)
                 dead_end = getattr(stmt, "end_lineno", dead_line) or dead_line
                 dead_id = self._add_node("dead", self.t["dead_prefix"] + _short_expr(stmt, 42), dead_line, dead_end)
-                self.findings.append({
-                    "severity": "error",
-                    "code": "UNREACHABLE_CODE",
-                    "line": dead_line,
-                    "message": self.t["unreachable"],
-                    "node_id": dead_id,
-                })
+                self._emit_finding("error", "UNREACHABLE_CODE", dead_line, self.t["unreachable"], dead_id)
                 break
 
             if not self._is_compound(stmt):
@@ -343,13 +411,7 @@ class _CFGBuilder:
             self._connect_all(incoming, loop_id)
             always_true = _is_always_true(stmt.test)
             if always_true and not _has_loop_exit(stmt.body) and not _has_yield(stmt.body):
-                self.findings.append({
-                    "severity": "error",
-                    "code": "INFINITE_LOOP_RISK",
-                    "line": sline,
-                    "message": self.t["infinite_loop"],
-                    "node_id": loop_id,
-                })
+                self._emit_finding("error", "INFINITE_LOOP_RISK", sline, self.t["infinite_loop"], loop_id)
             break_tails = []
             self._loop_stack.append((loop_id, break_tails))
             body_tails = self._process_block(stmt.body, [(loop_id, "true")], depth + 1)
@@ -378,16 +440,18 @@ class _CFGBuilder:
                 hid = self._add_node("except", f"except {htype}{hname}:", hline, hline)
                 self._add_edge(try_id, hid, kind="except", label="except")
                 if _is_swallowed_handler(handler):
-                    self.findings.append({
-                        "severity": "warn",
-                        "code": "SWALLOWED_EXCEPTION",
-                        "line": hline,
-                        "message": self.t["swallowed"],
-                        "node_id": hid,
-                    })
+                    self._emit_finding("warn", "SWALLOWED_EXCEPTION", hline, self.t["swallowed"], hid)
                 exc_tails.extend(self._process_block(handler.body, [(hid, "normal")], depth + 1))
             all_tails = ok_tails + exc_tails
             if stmt.finalbody:
+                for exit_kind, exit_line in _finally_escaping_exits(stmt.finalbody):
+                    self._emit_finding(
+                        "error",
+                        "FINALLY_OVERRIDES_EXIT",
+                        exit_line,
+                        self.t["finally_override"].format(kind=exit_kind),
+                        try_id,
+                    )
                 if all_tails:
                     all_tails = self._process_block(stmt.finalbody, all_tails, depth + 1)
                 else:
@@ -492,8 +556,8 @@ def analyze_python_source(source: str, filename: str = "<string>",
         for full_name, fn in funcs:
             end_line = getattr(fn, "end_lineno", fn.lineno) or fn.lineno
             analyzed.append(_CFGBuilder(lang=lang).build_function(fn, full_name, fn.lineno, end_line))
-        # Sort highest risk / complexity first so problem hotspots surface immediately
-        analyzed.sort(key=lambda f: (-len(f["findings"]), -f["complexity"], f["line"]))
+        # Sort genuine bug-risk candidates ahead of pure complexity/nesting hotspots
+        analyzed.sort(key=lambda f: (-_bug_risk_count(f["findings"]), -len(f["findings"]), -f["complexity"], f["line"]))
     else:
         analyzed.append(_CFGBuilder(lang=lang).build_function(tree, "<module>", 1, max(1, len(source_lines))))
 
@@ -514,22 +578,301 @@ def analyze_python_file(file_path: str | Path, func_name: str | None = None, lan
     return analyze_python_source(source, filename=path.as_posix(), func_name=func_name, lang=lang)
 
 
-def analyze_project(root: Path, rel_files: list[str], max_functions: int = 20,
-                    lang: str = "en") -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _norm_flow_rel(raw: Any) -> str:
+    rel = str(raw or "").replace("\\", "/").strip()
+    while rel.startswith("./"):
+        rel = rel[2:]
+    return rel
+
+
+def _review_targets_fn(rev: dict[str, Any], rel: str, fn: dict[str, Any]) -> bool:
+    rf = _norm_flow_rel(rev.get("file"))
+    if not rf or not (rf == rel or rf.endswith("/" + rel) or rel.endswith("/" + rf)):
+        return False
+    target = str(rev.get("resolved_target") or rev.get("target") or "").strip()
+    fn_name = str(fn["name"])
+    rline = rev.get("line")
+    in_span = isinstance(rline, int) and not isinstance(rline, bool) and fn["line"] <= rline <= fn["end_line"]
+    if target:
+        direct = target == fn_name or target.endswith("." + fn_name) or fn_name.endswith("." + target)
+        cls_hit = fn_name.startswith(target + ".") and in_span
+        return direct or cls_hit
+    return in_span
+
+
+def _fn_review_status(rel: str, fn: dict[str, Any], reviews: list[dict[str, Any]]) -> tuple[int, bool]:
+    """Return ``(open_bug_or_risk_count, all_flags_verified_ok)`` for ``fn``."""
+    if not reviews:
+        return 0, False
+    matched = [r for r in reviews if _review_targets_fn(r, rel, fn)]
+    if not matched:
+        return 0, False
+    open_count = sum(1 for r in matched if r.get("verdict") in ("bug", "risk"))
+    if open_count > 0:
+        return open_count, False
+    ok_revs = [r for r in matched if r.get("verdict") == "ok"]
+    if not ok_revs or not fn["findings"]:
+        return 0, False
+    if any(not str(r.get("flag") or "").strip() for r in ok_revs):
+        return 0, True
+    covered_flags = {str(r.get("flag") or "").strip().upper() for r in ok_revs}
+    fn_flags = {str(f["code"]).upper() for f in fn["findings"]}
+    return 0, fn_flags.issubset(covered_flags)
+
+
+def _compute_file_graph_metrics(
+    graph_data: dict[str, Any] | None,
+) -> tuple[dict[str, set[str]], dict[str, set[str]], dict[str, int]]:
+    """Return ``(direct_dependents, transitive_imports, max_symbol_fan_in_by_file)``."""
+    if not graph_data:
+        return {}, {}, {}
+    direct_dependents: dict[str, set[str]] = defaultdict(set)
+    out_imports: dict[str, set[str]] = defaultdict(set)
+    for edge in graph_data.get("edges") or []:
+        if len(edge) >= 2 and edge[0] != edge[1]:
+            src, dst = str(edge[0]), str(edge[1])
+            out_imports[src].add(dst)
+            direct_dependents[dst].add(src)
+
+    trans_imports: dict[str, set[str]] = {}
+    for start in list(out_imports):
+        visited: set[str] = set()
+        queue: deque[tuple[str, int]] = deque([(start, 0)])
+        while queue:
+            cur, depth = queue.popleft()
+            if depth >= 4:
+                continue
+            for nxt in out_imports.get(cur, ()):
+                if nxt != start and nxt not in visited:
+                    visited.add(nxt)
+                    queue.append((nxt, depth + 1))
+        trans_imports[start] = visited
+
+    files = graph_data.get("files") or {}
+    callers_by_id = graph_data.get("callers_by_id") or {}
+    trunc_by_id = ((graph_data.get("truncated") or {}).get("callers_by_id")) or {}
+    max_sym_fan: dict[str, int] = {}
+    for rel, info in files.items():
+        best = 0
+        for sym in info.get("symbols") or []:
+            qual = f"{sym['parent']}.{sym['name']}" if sym.get("parent") else str(sym["name"])
+            sid = str(sym.get("id") or f"{rel}::{qual}")
+            fan = max(len(callers_by_id.get(sid) or []), int(trunc_by_id.get(sid) or 0))
+            if fan > best:
+                best = fan
+        max_sym_fan[rel] = best
+    return direct_dependents, trans_imports, max_sym_fan
+
+
+def _classify_role(file_fan_in: int, sym_fan_in: int) -> str:
+    if file_fan_in >= 3 or sym_fan_in >= 5:
+        return "hub"
+    if file_fan_in == 0 and sym_fan_in == 0:
+        return "leaf"
+    return "service"
+
+
+def _compute_fix_order_ranks(
+    entries: list[dict[str, Any]],
+    trans_imports: dict[str, set[str]],
+) -> dict[str, int]:
+    """Topological core-first fix order (depended-on core hubs -> services -> leaf/UI callers)."""
+    by_rel = {e["file"]: e for e in entries}
+    adj: dict[str, set[str]] = {e["file"]: set() for e in entries}
+    in_deg: dict[str, int] = {e["file"]: 0 for e in entries}
+    for caller in entries:
+        c_rel = caller["file"]
+        c_deps = trans_imports.get(c_rel, set())
+        for callee_rel in c_deps:
+            if (
+                callee_rel in by_rel
+                and callee_rel != c_rel
+                and c_rel not in trans_imports.get(callee_rel, set())
+                and c_rel not in adj[callee_rel]
+            ):
+                adj[callee_rel].add(c_rel)
+                in_deg[c_rel] += 1
+
+    def prio(rel: str) -> tuple[int, int, int, int, str]:
+        e = by_rel[rel]
+        return (
+            _ROLE_ORDER.get(e["role"], 1),
+            -max(e["file_fan_in"], e["symbol_fan_in"]),
+            -e["bug_risk_count"],
+            -e["flag_count"],
+            rel,
+        )
+
+    heap = [(prio(rel), rel) for rel, deg in in_deg.items() if deg == 0]
+    heapq.heapify(heap)
+    ordered: list[str] = []
+    while heap:
+        _, cur = heapq.heappop(heap)
+        ordered.append(cur)
+        for nxt in sorted(adj.get(cur, ())):
+            in_deg[nxt] -= 1
+            if in_deg[nxt] == 0:
+                heapq.heappush(heap, (prio(nxt), nxt))
+    if len(ordered) < len(entries):
+        remaining = sorted((e["file"] for e in entries if e["file"] not in set(ordered)), key=prio)
+        ordered.extend(remaining)
+    return {rel: idx for idx, rel in enumerate(ordered, 1)}
+
+
+def _build_file_queue_and_functions(
+    by_file: dict[str, list[dict[str, Any]]],
+    fn_total_by_file: dict[str, int],
+    max_items: int,
+    sort_key: Any,
+    graph_data: dict[str, Any] | None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    if max_items <= 0 or not by_file:
+        return [], []
+    direct_dependents, trans_imports, max_sym_fan = _compute_file_graph_metrics(graph_data)
+
+    # Single-file projects preserve exact max_functions slicing for backward compatibility
+    if len(by_file) == 1:
+        only_rel, fns = next(iter(by_file.items()))
+        active_fns = [f for f in fns if not f.get("verified_ok")] or fns
+        active_fns.sort(key=sort_key)
+        shown = active_fns[:max_items]
+        f_fan = len(direct_dependents.get(only_rel, set()))
+        s_fan = max_sym_fan.get(only_rel, 0)
+        flag_cnt = sum(len(f["findings"]) for f in shown)
+        bug_cnt = sum(_bug_risk_count(f["findings"]) for f in shown)
+        queue_item = {
+            "file": only_rel,
+            "fn_count": fn_total_by_file.get(only_rel, len(fns)),
+            "shown_fn_count": len(shown),
+            "flag_count": flag_cnt,
+            "bug_risk_count": bug_cnt,
+            "open_review_count": sum(int(f.get("open_reviews") or 0) for f in shown),
+            "role": _classify_role(f_fan, s_fan),
+            "file_fan_in": f_fan,
+            "symbol_fan_in": s_fan,
+            "fix_rank": 1,
+            "flag_rank": 1,
+            "core_deps": [],
+            "dependents_sample": sorted(direct_dependents.get(only_rel, set()))[:5],
+            "function_indices": list(range(len(shown))),
+        }
+        return shown, [queue_item]
+
+    file_candidates: list[dict[str, Any]] = []
+    for rel, fns in by_file.items():
+        unverified_flagged = [f for f in fns if (f["findings"] or f.get("open_reviews")) and not f.get("verified_ok")]
+        verified_ok_fns = [f for f in fns if f.get("verified_ok")]
+        unverified_flagged.sort(key=sort_key)
+        has_active = bool(unverified_flagged)
+        resolved_ok = (not has_active) and bool(verified_ok_fns)
+        if has_active:
+            chosen_fns = unverified_flagged[:MAX_FUNCTIONS_PER_QUEUED_FILE]
+        else:
+            fallback_fns = sorted([f for f in fns if not f.get("verified_ok")] or fns, key=sort_key)
+            chosen_fns = fallback_fns[:1]
+        open_revs = sum(int(f.get("open_reviews") or 0) for f in unverified_flagged)
+        bug_cnt = sum(_bug_risk_count(f["findings"]) for f in unverified_flagged)
+        flag_cnt = sum(len(f["findings"]) for f in unverified_flagged)
+        max_cc = max((f["complexity"] for f in chosen_fns), default=1)
+        f_fan = len(direct_dependents.get(rel, set()))
+        s_fan = max_sym_fan.get(rel, 0)
+        file_candidates.append({
+            "file": rel,
+            "has_active": has_active,
+            "resolved_ok": resolved_ok,
+            "fn_count": fn_total_by_file.get(rel, len(fns)),
+            "flag_count": flag_cnt,
+            "bug_risk_count": bug_cnt,
+            "open_review_count": open_revs,
+            "max_cc": max_cc,
+            "role": _classify_role(f_fan, s_fan),
+            "file_fan_in": f_fan,
+            "symbol_fan_in": s_fan,
+            "_chosen_fns": chosen_fns,
+        })
+
+    # Files whose flagged functions are all verified "ok" drop out of the active queue so unverified files advance
+    unresolved_pool = [c for c in file_candidates if not c["resolved_ok"]]
+    pool = unresolved_pool if unresolved_pool else file_candidates
+    pool.sort(key=lambda c: (
+        -int(c["has_active"]),
+        -c["open_review_count"],
+        -c["bug_risk_count"],
+        -c["flag_count"],
+        -c["max_cc"],
+        c["file"],
+    ))
+    top_files = pool[:max_items]
+    for rank_idx, entry in enumerate(top_files, 1):
+        entry["flag_rank"] = rank_idx
+
+    fix_ranks = _compute_fix_order_ranks(top_files, trans_imports)
+    for entry in top_files:
+        entry["fix_rank"] = fix_ranks[entry["file"]]
+
+    active_flagged_set = {e["file"] for e in top_files if e["flag_count"] > 0 or e["open_review_count"] > 0}
+    top_files.sort(key=lambda e: e["fix_rank"])
+
+    shown_functions: list[dict[str, Any]] = []
+    file_queue: list[dict[str, Any]] = []
+    for entry in top_files:
+        rel = entry["file"]
+        chosen = entry.pop("_chosen_fns")
+        entry.pop("has_active", None)
+        entry.pop("resolved_ok", None)
+        indices: list[int] = []
+        for fn in chosen:
+            indices.append(len(shown_functions))
+            shown_functions.append(fn)
+        upstream_flagged = sorted(
+            (dep for dep in trans_imports.get(rel, set()) if dep in active_flagged_set and dep != rel),
+            key=lambda d: fix_ranks.get(d, 999),
+        )
+        file_queue.append({
+            **entry,
+            "shown_fn_count": len(indices),
+            "core_deps": upstream_flagged[:6],
+            "dependents_sample": sorted(direct_dependents.get(rel, set()))[:5],
+            "function_indices": indices,
+        })
+    return shown_functions, file_queue
+
+
+def analyze_project(
+    root: Path,
+    rel_files: list[str],
+    max_functions: int = 20,
+    lang: str = "en",
+    *,
+    reviews: list[dict[str, Any]] | None = None,
+    graph_data: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Scan Python files once and return ``(hotspots, findings)``.
 
-    * ``hotspots`` - the top ``max_functions`` risk/complexity functions with full CFGs (what the Flow Map
-      renders), plus ``total_functions`` / ``flagged_functions`` counters so the UI can say "top N of M".
+    * ``hotspots`` - unique file-based Top-``max_functions`` remediation queue (with per-file flagged functions,
+      full CFGs, ``hub``/``service``/``leaf`` role badges, and dependency fix order), plus ``total_functions`` /
+      ``flagged_functions`` counters. Functions whose flags are all verified ``"ok"`` in ``reviews`` drop out of
+      the active queue so the next riskiest files advance automatically.
     * ``findings`` - a compact record for **every** static flag in the project (no code, no CFG), used for
       ``static_findings.md``. Nothing is dropped just because the Flow Map shows only the top N.
     """
     title = "Proje Risk Odakları" if lang == "tr" else "Project Hotspots"
     max_functions = max(0, max_functions)
+    rev_list = list(reviews or [])
 
-    def sort_key(f: dict[str, Any]) -> tuple[int, int, int, str, int]:
-        return (-len(f["findings"]), -f["complexity"], -f["max_depth"], f["file"], f["line"])
+    def sort_key(f: dict[str, Any]) -> tuple[int, int, int, int, int, str, int]:
+        return (
+            -int(f.get("open_reviews") or 0),
+            -_bug_risk_count(f["findings"]),
+            -len(f["findings"]),
+            -f["complexity"],
+            -f["max_depth"],
+            f["file"],
+            f["line"],
+        )
 
-    collected: list[dict[str, Any]] = []
+    by_file: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    fn_total_by_file: dict[str, int] = defaultdict(int)
     findings: list[dict[str, Any]] = []
     total_functions = flagged_functions = 0
     for rel in rel_files:
@@ -546,31 +889,46 @@ def analyze_project(root: Path, rel_files: list[str], max_functions: int = 20,
             if fn["name"] == "<module>" and not fn["findings"] and fn["complexity"] <= 1:
                 continue
             total_functions += 1
+            fn_total_by_file[rel] += 1
             if fn["findings"]:
                 flagged_functions += 1
                 findings.extend({
-                    "severity": f["severity"], "code": f["code"], "file": rel, "line": f["line"],
-                    "function": fn["name"], "symbol_id": f"{rel}::{fn['name']}",
-                    "fn_line": fn["line"], "fn_end": fn["end_line"],
-                    "complexity": fn["complexity"], "max_depth": fn["max_depth"],
+                    "severity": f["severity"],
+                    "code": f["code"],
+                    "category": f.get("category") or ("maintainability" if f["code"] in MAINTAINABILITY_CODES else "bug_risk"),
+                    "file": rel,
+                    "line": f["line"],
+                    "function": fn["name"],
+                    "symbol_id": f"{rel}::{fn['name']}",
+                    "fn_line": fn["line"],
+                    "fn_end": fn["end_line"],
+                    "complexity": fn["complexity"],
+                    "max_depth": fn["max_depth"],
                 } for f in fn["findings"])
+            open_revs, verified_ok = _fn_review_status(rel, fn, rev_list)
             fn["file"] = rel
+            fn["open_reviews"] = open_revs
+            fn["verified_ok"] = verified_ok
             fn["code_slice"] = src_lines[max(0, fn["line"] - 1): fn["end_line"]]
-            collected.append(fn)
-        if len(collected) > max_functions * 2:
-            collected.sort(key=sort_key)
-            collected = collected[:max_functions]
+            by_file[rel].append(fn)
 
-    collected.sort(key=sort_key)
-    shown = collected[:max_functions]
+    shown, file_queue = _build_file_queue_and_functions(
+        by_file, fn_total_by_file, max_functions, sort_key, graph_data
+    )
+    bug_risk_total = sum(1 for f in findings if f["code"] not in MAINTAINABILITY_CODES)
     hotspots = {
         "file": title,
         "lang": lang,
         "multi_file": True,
         "source_lines": [],
         "functions": shown,
+        "file_queue": file_queue,
+        "queued_files": len(file_queue),
+        "total_files": len(by_file),
         "total_functions": total_functions,
         "flagged_functions": flagged_functions,
+        "bug_risk_findings": bug_risk_total,
+        "maintainability_findings": len(findings) - bug_risk_total,
     }
     return hotspots, findings
 

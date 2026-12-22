@@ -1,0 +1,142 @@
+{
+  "benchmark_version": 1,
+  "dataset": "synthetic-python-ts-1020",
+  "git_commit": null,
+  "assumptions": {
+    "chars_per_token": 4,
+    "base_prompt_tokens": 3000,
+    "mcp_7_tool_schema_tokens": 2634,
+    "turn_model": "Turns are a modeled fixed-step workflow per task (not live LLM runs); raw character/token sizes are measured directly on the repository and live MCP outputs."
+  },
+  "repo_stats": {
+    "files": 1019,
+    "symbols": 3751,
+    "modules": 36
+  },
+  "tasks": [
+    {
+      "id": "impact_analysis",
+      "task": "Impact analysis (hub callers)",
+      "target": "BaseRepo.save",
+      "full_file_baseline": {
+        "turns": 5,
+        "raw_chars": 153629,
+        "raw_tokens": 38407,
+        "cumulative_tokens": 204876
+      },
+      "targeted_slice_baseline": {
+        "turns": 4,
+        "raw_chars": 9674,
+        "raw_tokens": 2419,
+        "cumulative_tokens": 19954
+      },
+      "mcp": {
+        "turns": 1,
+        "raw_chars": 2553,
+        "raw_tokens": 638,
+        "cumulative_tokens": 3638
+      },
+      "savings_vs_full_file": {
+        "raw_pct": 98.3,
+        "cumulative_pct": 98.2
+      },
+      "savings_vs_targeted_slice": {
+        "raw_pct": 73.6,
+        "cumulative_pct": 81.8
+      }
+    },
+    {
+      "id": "deep_code_review",
+      "task": "Deep code review (1 complex symbol)",
+      "target": "CheckoutPipeline.execute_checkout",
+      "full_file_baseline": {
+        "turns": 4,
+        "raw_chars": 2590,
+        "raw_tokens": 648,
+        "cumulative_tokens": 13917
+      },
+      "targeted_slice_baseline": {
+        "turns": 4,
+        "raw_chars": 2705,
+        "raw_tokens": 677,
+        "cumulative_tokens": 14031
+      },
+      "mcp": {
+        "turns": 1,
+        "raw_chars": 2208,
+        "raw_tokens": 552,
+        "cumulative_tokens": 3552
+      },
+      "savings_vs_full_file": {
+        "raw_pct": 14.8,
+        "cumulative_pct": 74.5
+      },
+      "savings_vs_targeted_slice": {
+        "raw_pct": 18.5,
+        "cumulative_pct": 74.7
+      }
+    },
+    {
+      "id": "module_bug_triage",
+      "task": "Module bug triage (2 files)",
+      "target": "src_app",
+      "full_file_baseline": {
+        "turns": 2,
+        "raw_chars": 1564,
+        "raw_tokens": 391,
+        "cumulative_tokens": 6406
+      },
+      "targeted_slice_baseline": {
+        "turns": 2,
+        "raw_chars": 1860,
+        "raw_tokens": 465,
+        "cumulative_tokens": 6510
+      },
+      "mcp": {
+        "turns": 1,
+        "raw_chars": 333,
+        "raw_tokens": 83,
+        "cumulative_tokens": 3083
+      },
+      "savings_vs_full_file": {
+        "raw_pct": 78.8,
+        "cumulative_pct": 51.9
+      },
+      "savings_vs_targeted_slice": {
+        "raw_pct": 82.2,
+        "cumulative_pct": 52.6
+      }
+    },
+    {
+      "id": "onboarding_and_audit",
+      "task": "Repo onboarding + structural audit",
+      "target": "synthetic-1020",
+      "full_file_baseline": {
+        "turns": 5,
+        "raw_chars": 72671,
+        "raw_tokens": 18167,
+        "cumulative_tokens": 65305
+      },
+      "targeted_slice_baseline": {
+        "turns": 3,
+        "raw_chars": 24933,
+        "raw_tokens": 6233,
+        "cumulative_tokens": 21494
+      },
+      "mcp": {
+        "turns": 1,
+        "raw_chars": 2017,
+        "raw_tokens": 504,
+        "cumulative_tokens": 3504
+      },
+      "savings_vs_full_file": {
+        "raw_pct": 97.2,
+        "cumulative_pct": 94.6
+      },
+      "savings_vs_targeted_slice": {
+        "raw_pct": 91.9,
+        "cumulative_pct": 83.7
+      }
+    }
+  ]
+}

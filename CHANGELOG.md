@@ -2,6 +2,40 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.5.1] - 2026-12-22
+
+### Fixed
+
+- **Caller precision (roadmap A1):** unresolved Python calls are no longer blindly attributed as `name-only` callers. Calls to builtins (`open`, `len` …) and to non-project modules/types (`json.dumps`, `from os.path import join`, `p = Path(); p.exists()`) are classified as `external`; calls on an unknown receiver whose method name is shared with built-in `dict`/`list`/`str`/`set`/file types (`x.get`, `x.update` …) are counted as `ambiguous` and hidden from caller lists (shown as `+N ambiguous call(s) hidden`, also in MCP `ambiguous_hidden`). On this repository, resolved-call precision rose from **57% → 99% exact** (867 → 14 `name-only`), and `query callers get` no longer reports `dict.get` calls.
+- **Better exact resolution:** `ClassName(...).method()` chains and closures that use an outer typed local (`app = App()` + nested `@app.get(...)`) now resolve to `[exact]`.
+- **JS/TS bare calls:** the ambiguous-method filter now applies only to qualified calls (`obj.format(`/`obj?.format(`); a project-level `function format()` called as `format(x)` stays a caller.
+- **`query callers` grouping:** an empty `callers_by_id` index no longer collapses same-named methods (`A.foo`, `B.foo`) into one bare-name group.
+- **Caller truncation priority:** when a symbol's 40-entry caller bucket is full, an `exact` caller now evicts a `name-only` one instead of being dropped.
+- **JS/TS calls:** the `async` and `default` keywords (`async (x) =>`, `export default (...)`) are no longer recorded as calls.
+- **Refactor (roadmap A8-a):** the regex JS/TS parser moved from the 230-line `CodeGraph._parse_js` (CC 47) into a `_JsFileParser` class (max CC 8) with byte-identical output (verified on a 185-file corpus and 3,000 differential fuzz cases); `CodeGraph.scan` split into `_load_cache` / `_reuse_cached` / `_parse_file` (CC 22 → 5).
+- **JS/TS parser limits documented (roadmap A9):** `docs/reference.md` lists 9 known blind spots, each pinned by a `test_known_limit_*` test in `tests/test_js_limits_a9.py`.
+- **Custom `layers` declaration order (roadmap A7):** `build_arch_spec` now renders custom `layers` in the exact order declared in `mindmap.config.json` (with unmatched `"other"` last) instead of first-encountered module order or built-in ID precedence.
+
+### Changed
+
+- **Content-hash incremental cache (roadmap A5):** `scan_cache.json` now stores a git-blob SHA-1 per file (`file_blobs`, pure-Python `hashlib`, identical to `git hash-object`). Files whose timestamp changed but whose size and content are identical (git checkout, branch switch, fresh CI clone) are reused instead of re-parsed; `build` reports `(cached: N, M via content hash)`. Older caches without `file_blobs` keep working.
+- **`code_graph.json` is always written (roadmap A2):** `mindmap build` writes `code_graph.json` on every run, so `mindmap query` works right after a plain build. `--cache` now only enables incremental re-use via `scan_cache.json`; a build without `--cache` removes any older `scan_cache.json`.
+- **Sample / fixture dirs skipped by default (roadmap A3):** `examples`, `example`, `samples`, `fixtures`, `testdata`, `test_data`, `third_party` are excluded below the scanned root (never the root itself) and reported as `Skipped sample/fixture dirs: …`; re-include with `"unexclude_dirs"`. On this repository `audit` drops from 6 SPOFs (5 from `examples/sample-shop`) to 1.
+- **MCP mode-specific `allowed_keys` & flat 5KB schema guard (roadmap A6):** MCP validation errors now report `allowed_keys` tailored to each tool and `mindmap_query` `kind` mode (e.g. rejecting `depth` on `kind='callers'` with a `kind='trace'` hint); unit tests enforce `< 5KB` flat `inputSchema` budgets without `oneOf`/`allOf`/`anyOf`.
+- **Static signal positioning & hotspot ranking (roadmap A10):** `analyze_python_source` and `analyze_project` now tag findings with `"category"` (`"bug_risk"` vs `"maintainability"`), rank genuine bug-risk candidates ahead of pure `HIGH_COMPLEXITY` / `DEEP_NESTING` functions in Flow Map's top-N selector, and clarify across Flow Map and `README.{md,tr.md}` that static flags are unverified candidates while actual bug confirmation belongs to the AI review layer.
+- **`validate_reviews` complexity refactor (roadmap A8-b):** split `validate_reviews` in `render.py` into focused file, snippet, and symbol/route target helpers (cyclomatic complexity reduced below 20 with zero behavioral change).
+- **`query/` sub-package & `query_search` prefix handlers (roadmap A8-c):** split the 1,860-line `query.py` into `mindmap_design/query/` (`_base`, `basic`, `diff`, `dispatch`, `overview`, `relations`, `review`, `search`, `traverse`, `__init__` preserving 100% of external imports) and refactored `query_search` (CC 37 → < 10) into a per-prefix handler table.
+
+### Added
+
+- **`mindmap build --no-html` (roadmap A4):** fast refresh that writes only `code_graph.json` (+ docs with `--docs`) and skips HTML rendering and flow analysis.
+- `code_graph.json` gains `ambiguous_callers` and `stats.ambiguous_calls` / `stats.external_calls`; `query overview` reports them. Bumped `CACHE_VERSION` to `10` (call encoding changed).
+- **New Python AST bug-risk rules (roadmap A10):** `MUTABLE_DEFAULT_ARG` (`[]`, `{}`, `set()`, `list()`, `dict()`, `bytearray()` default parameters) and `FINALLY_OVERRIDES_EXIT` (`return`/`break`/`continue` escaping a `finally` block and silently discarding active exceptions), exposed in `flow`, `static_findings.{md,json}`, and `mindmap_findings`.
+- **Reproducible MCP token benchmark (roadmap A11):** added `benchmarks/token_bench.py` comparing full-file discovery, targeted line-slice reading, and live MCP tool calls on any repository (`--repo`) or the deterministic 1,020-file synthetic project, with checked-in raw reports (`benchmarks/results_self.json`, `benchmarks/results_synthetic_1020.json`).
+- **Single-branch release hygiene checker (roadmap A12):** added `scripts/release_check.py` verifying `pyproject.toml`/`__init__.py`/`CHANGELOG.md` version parity, clean linear branch state against `<remote>/<branch>`, and duplicate `Release vX.Y.Z` commit protection.
+- **Topological remediation planner core & review dependency validation (roadmap B1a core):** added backward-compatible `depends_on` and `phase` fields in `render.py` (`SELF_DEPENDENCY`, `UNKNOWN_DEPENDS_ON`, `DEPENDENCY_CYCLE` checks + directory namespace rewriting), `mindmap_design/remediation.py` (`build_remediation_plan`, `build_remediation_tour`, `format_remediation_plan_markdown`), and `remediation-plan-contract.md`.
+- **Relational Remediation Plan CLI/MCP & 3-pane Flow Map (roadmap B1):** wired `mindmap report --plan`, `mindmap build --plan`, and MCP `mindmap_build(plan=True)` to emit deterministic Mermaid `flowchart TD`, Cross-Module Impact Matrix, and Phase/Wave Priority Tables; added optional `"🐞 Remediation Tour"` (`scenario_remediation`) in `architecture.html`; upgraded `flow.py` + `flow_template.html` to a unique file-based Top-N remediation queue (`verdict: "ok"` auto-dequeuing) with a VS Code-style 3-column layout (collapsible File Explorer with `🔴 HUB / 🟡 SERVICE / 🟢 LEAF` badges & `Core→UI` vs `Flags` sort toggle, Flagged Function Outline, CFG canvas, and Hub blast-radius / 1-click upstream Core Dependency jump banner).
+
 ## [2.5.0] - 2026-12-21
 
 ### Added

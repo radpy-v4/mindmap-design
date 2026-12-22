@@ -10,7 +10,7 @@ Auto-detected in the project directory (also `.mindmap.json`) or passed with `-c
 | `version`, `description` | string | – | shown in the architecture header / outline |
 | `lang` | `"en"` \| `"tr"` | `en` | UI language of generated maps |
 | `include` | string[] | whole project | only scan these project-relative folders/files |
-| `exclude_dirs` | string[] | – | extra folder names to skip (prefix `!name` to unexclude a default such as `!build`; added to `.git`, `node_modules`, `venv`, `dist`, `build`, …; dot-folders are always skipped) |
+| `exclude_dirs` | string[] | – | extra folder names to skip (prefix `!name` to unexclude a default such as `!build`; added to `.git`, `node_modules`, `venv`, `dist`, `build`, …; dot-folders are always skipped). Sample / fixture trees (`examples`, `example`, `samples`, `fixtures`, `testdata`, `test_data`, `third_party`) are also skipped by default *below* the scanned root (the root itself is never skipped) and listed by `build` as `Skipped sample/fixture dirs: …` |
 | `unexclude_dirs` | string[] | `[]` | *(v2.3.0+)* default `exclude_dirs` entries to re-include (e.g. `["env", "build"]`) |
 | `respect_gitignore` | bool | `false` | *(v2.3.0+)* honour project `.gitignore` rules during file discovery |
 | `extensions` | string[] | all supported | e.g. `[".py", ".ts"]` |
@@ -33,7 +33,7 @@ All paths must be relative and stay inside the project.
 
 ## CLI extras
 
-- `mindmap build [dir] --docs [--refresh-readmes] [--cache] [--include-tests] [--scope <module|glob>]`: generates per-module `README.md`, `files.md`, `graph.md`, and `schema.md` (and builds the Mind Map HTML directly from the lossless `MindMapNode` code IR carrying `file`, `line`, `end_line`, `symbol_id`, and `module_id` for structural drill-down, while still exporting `mindmap.md`). Existing `README.md` files are preserved unless `--refresh-readmes` is passed. `code_graph.json` is stored compactly at `<output>/code_graph.json` while raw incremental parse state lives in `scan_cache.json`. With `--scope`, sliced HTML, docs, and `static_findings` are written into `<output>/scopes/<slug>/` (or `glob_<slug>_<sha1[:8]>/`) without overwriting other scopes, while keeping the full root `code_graph.json`. `--reviews` accepts either a single JSON file or a read-only `reviews/` directory of `*.json` files (colliding `code` IDs are namespaced `<stem>:<code>`).
+- `mindmap build [dir] --docs [--refresh-readmes] [--cache] [--no-html] [--include-tests] [--scope <module|glob>]`: generates per-module `README.md`, `files.md`, `graph.md`, and `schema.md` (and builds the Mind Map HTML directly from the lossless `MindMapNode` code IR carrying `file`, `line`, `end_line`, `symbol_id`, and `module_id` for structural drill-down, while still exporting `mindmap.md`). Existing `README.md` files are preserved unless `--refresh-readmes` is passed. `code_graph.json` is always written compactly to `<output>/code_graph.json`; `--cache` enables incremental re-use of unchanged files via `scan_cache.json` (mtime/size fast path + git-blob content hash; a build without `--cache` removes any older `scan_cache.json`). `--no-html` is a fast refresh mode that writes only `code_graph.json` (plus docs with `--docs`) and skips HTML rendering and flow analysis. With `--scope`, sliced HTML, docs, and `static_findings` are written into `<output>/scopes/<slug>/` (or `glob_<slug>_<sha1[:8]>/`) without overwriting other scopes, while keeping the full root `code_graph.json`. `--reviews` accepts either a single JSON file or a read-only `reviews/` directory of `*.json` files (colliding `code` IDs are namespaced `<stem>:<code>`).
 - `mindmap query <callers|callees|deps|file|search|overview|trace|tests_for|subclasses> [target] [-g code_graph.json] [-p project] [--depth 1..5]`: instant code-graph queries. `overview` accepts an optional scope prefix; `search` supports `sym:`, `doc:`, `route:`, `table:`, `path:` (and `path:line`); `callees` (default depth 1) and `trace` (default depth 3) support `--depth 1..5` with cycle guards; `tests_for` matches tests by exact call, import, name-only, or filename convention; `subclasses` walks direct/indirect Python inheritance. When `-g` is paired with `-p`, staleness against disk sources is checked and reported.
 - `mindmap install-skill [dir] [--agent agents|antigravity|claude|cursor] [--global]`: install the bundled `mindmap-design` AI agent skill (`SKILL.md` + `references/*.md`) into a workspace or global skills folder.
 - `mindmap build ... [--hotspots N]`: also writes `static_findings.md` and `static_findings.json` (Python projects) - every static flag as a compact, unverified-candidate table/index, bug-risk flags first ordered by descending cyclomatic complexity (`UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `SWALLOWED_EXCEPTION`, `INCONSISTENT_RETURN`), then at most 100 maintainability signals (`DEEP_NESTING`, `HIGH_COMPLEXITY`). With `--reviews`, rows in a function the AI already reviewed show that review's code.
@@ -42,6 +42,24 @@ All paths must be relative and stay inside the project.
 - `mindmap build ... [--fail-on-arch-violations]`: checks `forbid_deps` / `allowed_deps` rules with `file:line` evidence, writes violations to `static_findings.md` / `static_findings.json`, and exits `1` when violations exist.
 - `mindmap diff [dir] [--base HEAD] [--json] [--lang en|tr] [--dead-code-candidates]`: maps read-only `git diff` hunks to impacted symbols, callers, modules, and `tests_for` tests.
 - `mindmap audit [dir] [--scope ...] [--preset quick_triage|strict_audit] [--no-mst] [--reviews ...] [--json]`: runs deterministic structural graph diagnostics (SPOF, bottlenecks, MST backbone, tree balance, blind spots, and AI ghost separation).
+
+## JS/TS parser limits
+
+Python is parsed with `ast` (exact). JavaScript / TypeScript use a line-oriented regex parser (zero dependencies), which is good for imports, top-level functions, classes, class methods, routes and literal `fetch`/`axios` URLs, but has known blind spots. Each row below is pinned by a `test_known_limit_*` test in [`tests/test_js_limits_a9.py`](../tests/test_js_limits_a9.py); fix one → update the test and this table.
+
+| Construct | Current behaviour | Effect |
+| :-- | :-- | :-- |
+| Calls to names shorter than 3 chars (`go()`, `f(1)`) | not recorded | missing callers for very short names |
+| Code-like text inside template literals (`` `function x() {}` ``) | parsed as real code | possible phantom symbols |
+| Object-literal shorthand methods (`const api = { load() {} }`) | not symbols; calls attributed to the enclosing scope | missing symbols |
+| Anonymous default export (`export default function () {}`) | not a symbol | its calls belong to `<module>` |
+| Generic arrow functions (`const f = <T,>(x: T) => …`) | not a symbol | missing symbol |
+| Class field arrows (`load = async () => {}`) | not a method; calls attributed to the class | method-level callers collapse to the class |
+| TS `interface` / `type` / `enum` | not symbols | type-only declarations not searchable via `sym:` |
+| Third nesting level (`outer → mid → inner`) | folded into the 2nd level | calls of `inner` appear under `outer.mid` |
+| Template-literal URLs (`` fetch(`/api/${id}`) ``) | skipped on purpose | no API bridge for dynamic URLs |
+
+Supported and tested (`test_supported_*`): multi-line parameter lists, decorated class methods, braces inside strings / regex literals, `import` / `require` / dynamic `import()` / `export * from`, multi-line Express routes, JSX components, and the `obj.fn(` vs `fn(` distinction used by the ambiguous-call filter.
 
 ## MCP server
 

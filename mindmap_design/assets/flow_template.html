@@ -127,11 +127,190 @@
     .btn-ai:hover { background: var(--red); color: #fff; }
 
     .workspace {
-      --code-pane-width: 44%;
+      --code-pane-width: 42%;
+      --explorer-width: 270px;
       position: relative;
       flex: 1;
       display: flex;
       min-height: 0;
+    }
+    .explorer-pane {
+      flex: 0 0 var(--explorer-width);
+      width: var(--explorer-width);
+      min-width: 220px;
+      max-width: 340px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .workspace.explorer-hidden .explorer-pane {
+      display: none;
+    }
+    .explorer-files {
+      flex: 1.15 1 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .explorer-outline {
+      flex: 0.85 1 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .explorer-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+    .sort-group {
+      display: inline-flex;
+      gap: 3px;
+    }
+    .sort-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      text-transform: none;
+    }
+    .sort-btn:hover { border-color: var(--accent); color: var(--text); }
+    .sort-btn.is-active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .explorer-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .file-item, .fn-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 7px 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      font-family: var(--font-sans);
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .file-item:hover, .fn-item:hover {
+      background: var(--surface-2);
+      border-color: var(--border);
+    }
+    .file-item.active, .fn-item.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+    .item-name {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .item-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .role-pill {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .role-pill.role-hub {
+      background: rgba(244, 63, 94, 0.15);
+      color: var(--red);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+    }
+    .role-pill.role-service {
+      background: rgba(251, 191, 36, 0.14);
+      color: var(--amber);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+    .role-pill.role-leaf {
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--green);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .impact-banner {
+      flex-shrink: 0;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .impact-banner.is-hub {
+      background: rgba(244, 63, 94, 0.11);
+      border-left: 3px solid var(--red);
+    }
+    .impact-banner.is-dep {
+      background: rgba(251, 191, 36, 0.11);
+      border-left: 3px solid var(--amber);
+    }
+    .dep-jump-btn {
+      background: var(--surface);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .dep-jump-btn:hover {
+      background: var(--accent);
+      color: #fff;
     }
     .flow-pane {
       flex: 1 1 auto;
@@ -334,6 +513,7 @@
     }
     @media (max-width: 860px) {
       .workspace { flex-direction: column; }
+      .explorer-pane { flex: 0 0 32%; width: 100%; max-width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
       .pane-splitter { display: none; }
       .code-pane { flex: 0 0 45%; width: 100%; min-width: 0; max-width: 100%; height: 45%; border-top: 1px solid var(--border); }
       .workspace.code-hidden .code-pane { display: none; }
@@ -378,6 +558,7 @@
       <div class="title">__TITLE__</div>
     </div>
     <div class="controls">
+      <button class="btn btn-toggle is-active" id="btnToggleExplorer" type="button" aria-pressed="true" aria-controls="explorerPane" data-i18n="explorer_pane" data-i18n-title="toggle_explorer_t" title="Toggle file explorer (E)">◨ Explorer</button>
       <select id="fnSelect" class="fn-select"></select>
       <button class="btn" id="btnExportSvg" data-i18n="export_svg">⬇ SVG</button>
       <button class="btn btn-toggle is-active" id="btnToggleCode" type="button" aria-pressed="true" aria-controls="codePane" data-i18n="code_pane" data-i18n-title="toggle_code_hide_t" title="Hide code panel (P)">◧ Code Panel</button>
@@ -389,6 +570,26 @@
   </header>
 
   <main class="workspace" id="workspace">
+    <aside class="explorer-pane" id="explorerPane">
+      <div class="explorer-files" id="fileExplorerSection">
+        <div class="explorer-hdr">
+          <span data-i18n="files_h">Remediation Queue</span>
+          <div class="sort-group">
+            <button type="button" class="sort-btn is-active" id="btnSortFixOrder" data-i18n="sort_fix" data-i18n-title="sort_fix_t" title="Recommended Fix Order (Core -> Service -> UI)">Core→UI</button>
+            <button type="button" class="sort-btn" id="btnSortFlags" data-i18n="sort_flags" data-i18n-title="sort_flags_t" title="Sort by open flag count">Flags</button>
+          </div>
+        </div>
+        <div class="explorer-list" id="fileList"></div>
+      </div>
+      <div class="explorer-outline" id="fnOutlineSection">
+        <div class="explorer-hdr">
+          <span data-i18n="outline_h">Flagged Function Outline</span>
+          <span id="outlineCount"></span>
+        </div>
+        <div class="explorer-list" id="fnOutlineList"></div>
+      </div>
+    </aside>
+
     <section class="flow-pane" id="flowPane">
       <div class="metrics-bar">
         <div class="metric-pill"><span data-i18n="cc">CC</span>: <strong id="metricCC">1</strong></div>
@@ -426,8 +627,9 @@
     <div class="pane-splitter" id="paneSplitter" role="separator" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="65" aria-valuenow="44" tabindex="0" data-i18n-title="splitter_t" title="Drag to resize · Double-click to reset"></div>
 
     <aside class="code-pane" id="codePane">
+      <div class="impact-banner" id="impactBanner" style="display:none;"></div>
       <div class="findings-strip">
-        <div class="findings-header" data-i18n="findings_h">Static Risk & Bug Flags</div>
+        <div class="findings-header" data-i18n="findings_h">Static Signals (Candidates &amp; Maintainability — AI Verifies Bugs)</div>
         <div class="findings-list" id="findingsList"></div>
       </div>
       <div class="code-scroll" id="codeContainer"></div>
@@ -440,20 +642,42 @@
     const I18N = {
       en: {
         cc: "Complexity", depth: "Max Depth", risks: "Flags",
-        scope: "Top {shown} of {total} functions · {flagged} flagged", scope_file: " · full list: {file}",
-        findings_h: "Static Risk & Bug Flags", no_findings: "✓ No static risk flags detected in this function.",
+        scope: "Top {shown} of {total} functions · {flagged} flagged",
+        scope_files: "Top {qfiles} of {tfiles} files · ",
+        scope_split: " ({bugs} bug-risk, {maint} maintainability)",
+        scope_file: " · full list: {file}",
+        findings_h: "Static Signals (Candidates & Maintainability — AI Verifies Bugs)",
+        no_findings: "✓ No static signals detected in this function.",
         copy_bug: "🐞 Copy AI Bug-Hunt Prompt", copied: "✓ Copied!", export_svg: "⬇ SVG",
         open_mindmap_t: "Show in Mind Map", open_arch_t: "Show in Architecture Map",
+        explorer_pane: "◨ Explorer", toggle_explorer_t: "Toggle file & function explorer (E)",
+        files_h: "File Queue", outline_h: "Flagged Functions",
+        sort_fix: "Core→UI", sort_fix_t: "Recommended fix order (Core -> Service -> UI, fan-in based)",
+        sort_flags: "Flags", sort_flags_t: "Sort by open flag count",
+        role_hub: "🔴 HUB", role_service: "🟡 SERVICE", role_leaf: "🟢 LEAF",
+        hub_warn: "🔴 High Fan-In Hub: {fan} file(s) depend on this file (max symbol fan-in: {sym}). Check caller contracts & tests before changing signatures.",
+        dep_warn: "⚡ Open Core Dependency: Fix upstream flagged file(s) first:",
         code_pane: "◧ Code Panel", toggle_code_hide_t: "Hide code panel (P)", toggle_code_show_t: "Show code panel (P)",
         splitter_t: "Drag to resize · Double-click to reset", risks_pill_t: "Show findings & source code",
         v_bug: "AI: Bug", v_risk: "AI: Risk", v_ok: "AI: Intentional", v_info: "AI: Note", fix_prefix: "Suggestion: ",
       },
       tr: {
         cc: "Karmaşıklık", depth: "Maks. Derinlik", risks: "Uyarı",
-        scope: "İlk {shown} / {total} fonksiyon · {flagged} bayraklı", scope_file: " · tam liste: {file}",
-        findings_h: "Statik Risk & Hata Bayrakları", no_findings: "✓ Bu fonksiyonda statik risk bayrağı bulunamadı.",
+        scope: "İlk {shown} / {total} fonksiyon · {flagged} bayraklı",
+        scope_files: "İlk {qfiles} / {tfiles} dosya · ",
+        scope_split: " ({bugs} hata adayı, {maint} bakım)",
+        scope_file: " · tam liste: {file}",
+        findings_h: "Statik Sinyaller (Adaylar & Bakım — Hataları AI Doğrular)",
+        no_findings: "✓ Bu fonksiyonda statik sinyal bulunamadı.",
         copy_bug: "🐞 AI Hata Analizi Kopyala", copied: "✓ Kopyalandı!", export_svg: "⬇ SVG",
         open_mindmap_t: "Zihin Haritasında Göster", open_arch_t: "Mimari Haritada Göster",
+        explorer_pane: "◨ Gezgin", toggle_explorer_t: "Dosya ve fonksiyon gezginini aç/kapat (E)",
+        files_h: "Dosya Kuyruğu", outline_h: "Bayraklı Fonksiyonlar",
+        sort_fix: "Çekirdek→UI", sort_fix_t: "Önerilen düzeltme sırası (Çekirdek -> Servis -> UI, fan-in tabanlı)",
+        sort_flags: "Bayrak", sort_flags_t: "Açık bayrak sayısına göre sırala",
+        role_hub: "🔴 HUB", role_service: "🟡 SERVİS", role_leaf: "🟢 YAPRAK",
+        hub_warn: "🔴 Yüksek Fan-In Hub: Bu dosyaya {fan} dosya bağımlı (maks. sembol fan-in: {sym}). İmza değiştirmeden önce çağırıcı sözleşmelerini doğrulayın.",
+        dep_warn: "⚡ Açık Çekirdek Bağımlılığı: Önce bağımlı olunan şu çekirdek dosyayı düzeltin:",
         code_pane: "◧ Kod Paneli", toggle_code_hide_t: "Kod panelini gizle (P)", toggle_code_show_t: "Kod panelini göster (P)",
         splitter_t: "Boyutlandırmak için sürükleyin · Sıfırlamak için çift tıklayın", risks_pill_t: "Bulguları ve kaynak kodu göster",
         v_bug: "AI: Hata", v_risk: "AI: Risk", v_ok: "AI: Bilinçli", v_info: "AI: Not", fix_prefix: "Öneri: ",
@@ -473,7 +697,20 @@
       const shown = (FLOW_DATA.functions || []).length;
       if (!FLOW_DATA.multi_file || total <= shown) return;
       const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k]));
-      let text = fill(L.scope || I18N.en.scope, { shown, total, flagged: Number(FLOW_DATA.flagged_functions) || 0 });
+      let text = "";
+      if (typeof FLOW_DATA.queued_files === "number" && typeof FLOW_DATA.total_files === "number" && FLOW_DATA.total_files > 1) {
+        text += fill(L.scope_files || I18N.en.scope_files, {
+          qfiles: Number(FLOW_DATA.queued_files),
+          tfiles: Number(FLOW_DATA.total_files),
+        });
+      }
+      text += fill(L.scope || I18N.en.scope, { shown, total, flagged: Number(FLOW_DATA.flagged_functions) || 0 });
+      if (typeof FLOW_DATA.bug_risk_findings === "number" && typeof FLOW_DATA.maintainability_findings === "number") {
+        text += fill(L.scope_split || I18N.en.scope_split, {
+          bugs: Number(FLOW_DATA.bug_risk_findings),
+          maint: Number(FLOW_DATA.maintainability_findings),
+        });
+      }
       if (FLOW_DATA.findings_file) text += fill(L.scope_file || I18N.en.scope_file, { file: String(FLOW_DATA.findings_file) });
       const pill = document.getElementById("metricScope");
       pill.textContent = text;
@@ -482,6 +719,14 @@
 
     const fnSelect = document.getElementById("fnSelect");
     const workspace = document.getElementById("workspace");
+    const explorerPane = document.getElementById("explorerPane");
+    const btnToggleExplorer = document.getElementById("btnToggleExplorer");
+    const btnSortFixOrder = document.getElementById("btnSortFixOrder");
+    const btnSortFlags = document.getElementById("btnSortFlags");
+    const fileListEl = document.getElementById("fileList");
+    const fnOutlineListEl = document.getElementById("fnOutlineList");
+    const outlineCountEl = document.getElementById("outlineCount");
+    const impactBannerEl = document.getElementById("impactBanner");
     const flowPane = document.getElementById("flowPane");
     const paneSplitter = document.getElementById("paneSplitter");
     const codePane = document.getElementById("codePane");
@@ -510,8 +755,32 @@
     }
 
     let zoom = 1, panX = 40, panY = 56, isDragging = false, startX = 0, startY = 0;
-    let codeHidden = false, codePanePct = 44, isResizingSplit = false, splitPrevFlowW = 0;
-    let activeFn = (FLOW_DATA.functions && FLOW_DATA.functions[0]) || null;
+    let codeHidden = false, explorerHidden = false, codePanePct = 42, isResizingSplit = false, splitPrevFlowW = 0;
+    let queueSortMode = "fix";
+    const allFunctions = Array.isArray(FLOW_DATA.functions) ? FLOW_DATA.functions : [];
+    const rawFileQueue = Array.isArray(FLOW_DATA.file_queue) && FLOW_DATA.file_queue.length
+      ? FLOW_DATA.file_queue
+      : (allFunctions.length ? [{
+          file: String(allFunctions[0].file || FLOW_DATA.file || "module.py"),
+          fn_count: allFunctions.length,
+          shown_fn_count: allFunctions.length,
+          flag_count: allFunctions.reduce((acc, f) => acc + ((f.findings && f.findings.length) || 0), 0),
+          bug_risk_count: 0,
+          open_review_count: 0,
+          role: "service",
+          file_fan_in: 0,
+          symbol_fan_in: 0,
+          fix_rank: 1,
+          flag_rank: 1,
+          core_deps: [],
+          dependents_sample: [],
+          function_indices: allFunctions.map((_, i) => i),
+        }] : []);
+    const fileMetaByPath = {};
+    rawFileQueue.forEach(item => { fileMetaByPath[item.file] = item; });
+    let activeFnIdx = 0;
+    let activeFn = allFunctions[0] || null;
+    let activeFile = (activeFn && activeFn.file) || (rawFileQueue[0] && rawFileQueue[0].file) || "";
     let nodePositions = {};
 
     function loadPref(k) {
@@ -576,6 +845,167 @@
       setCodePaneHidden(!codeHidden, { refit: true, persist: true });
     }
 
+    function setExplorerHidden(hidden, opts = {}) {
+      explorerHidden = Boolean(hidden);
+      workspace.classList.toggle("explorer-hidden", explorerHidden);
+      btnToggleExplorer.classList.toggle("is-active", !explorerHidden);
+      btnToggleExplorer.setAttribute("aria-pressed", String(!explorerHidden));
+      if (opts.persist !== false) savePref("mindmap_flow_explorer_hidden", explorerHidden ? "1" : "0");
+      if (opts.refit !== false) requestAnimationFrame(() => refitFlow());
+    }
+
+    function toggleExplorerPane() {
+      setExplorerHidden(!explorerHidden, { refit: true, persist: true });
+    }
+
+    function roleLabel(role) {
+      if (role === "hub") return L.role_hub || I18N.en.role_hub;
+      if (role === "leaf") return L.role_leaf || I18N.en.role_leaf;
+      return L.role_service || I18N.en.role_service;
+    }
+
+    function sortedFileQueue() {
+      const items = rawFileQueue.slice();
+      if (queueSortMode === "flags") {
+        items.sort((a, b) => (a.flag_rank || 999) - (b.flag_rank || 999));
+      } else {
+        items.sort((a, b) => (a.fix_rank || 999) - (b.fix_rank || 999));
+      }
+      return items;
+    }
+
+    function renderExplorer() {
+      fileListEl.textContent = "";
+      const ordered = sortedFileQueue();
+      ordered.forEach((entry, posIdx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "file-item" + (entry.file === activeFile ? " active" : "");
+        btn.dataset.file = entry.file;
+
+        const topRow = document.createElement("div");
+        topRow.className = "item-row";
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "item-name";
+        const parts = String(entry.file || "").split("/");
+        const baseName = parts.pop() || entry.file;
+        const rankNum = queueSortMode === "flags" ? (entry.flag_rank || (posIdx + 1)) : (entry.fix_rank || (posIdx + 1));
+        nameSpan.textContent = `${rankNum}. ${baseName}`;
+        nameSpan.title = entry.file;
+
+        const rPill = document.createElement("span");
+        const roleKey = entry.role === "hub" ? "hub" : (entry.role === "leaf" ? "leaf" : "service");
+        rPill.className = `role-pill role-${roleKey}`;
+        rPill.textContent = roleLabel(roleKey);
+        topRow.appendChild(nameSpan);
+        topRow.appendChild(rPill);
+
+        const subRow = document.createElement("div");
+        subRow.className = "item-sub";
+        const dirHint = parts.length ? parts.join("/") + " · " : "";
+        const revTag = entry.open_review_count ? ` · 🐞 ${entry.open_review_count}` : "";
+        subRow.textContent = `${dirHint}${entry.fn_count} fn · ⚠ ${entry.flag_count}${revTag}`;
+
+        btn.appendChild(topRow);
+        btn.appendChild(subRow);
+        btn.addEventListener("click", () => selectFile(entry.file));
+        fileListEl.appendChild(btn);
+      });
+      renderFunctionOutline();
+    }
+
+    function renderFunctionOutline() {
+      fnOutlineListEl.textContent = "";
+      const meta = fileMetaByPath[activeFile];
+      const indices = meta && Array.isArray(meta.function_indices)
+        ? meta.function_indices
+        : allFunctions.map((_, idx) => idx).filter(idx => !activeFile || allFunctions[idx].file === activeFile);
+      outlineCountEl.textContent = indices.length ? String(indices.length) : "";
+      indices.forEach(fnIdx => {
+        const fn = allFunctions[fnIdx];
+        if (!fn) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "fn-item" + (fn === activeFn ? " active" : "");
+
+        const row1 = document.createElement("div");
+        row1.className = "item-row";
+        const nSpan = document.createElement("span");
+        nSpan.className = "item-name";
+        nSpan.textContent = fn.name;
+        nSpan.title = `${fn.name} (L${fn.line})`;
+        row1.appendChild(nSpan);
+
+        const row2 = document.createElement("div");
+        row2.className = "item-sub";
+        const warnCnt = (fn.findings && fn.findings.length) || 0;
+        const warnTxt = warnCnt ? ` · ⚠ ${warnCnt}` : "";
+        const revTxt = fn.open_reviews ? ` · 🐞 ${fn.open_reviews}` : "";
+        row2.textContent = `L${fn.line} · CC:${fn.complexity}${warnTxt}${revTxt}`;
+
+        btn.appendChild(row1);
+        btn.appendChild(row2);
+        btn.addEventListener("click", () => {
+          fnSelect.value = String(fnIdx);
+          selectFunction(fn, fnIdx);
+        });
+        fnOutlineListEl.appendChild(btn);
+      });
+    }
+
+    function selectFile(relPath) {
+      activeFile = relPath;
+      const meta = fileMetaByPath[relPath];
+      if (meta && Array.isArray(meta.function_indices) && meta.function_indices.length) {
+        const firstIdx = meta.function_indices[0];
+        fnSelect.value = String(firstIdx);
+        selectFunction(allFunctions[firstIdx], firstIdx);
+      } else {
+        renderExplorer();
+      }
+    }
+
+    function renderImpactBanner(fn) {
+      impactBannerEl.textContent = "";
+      impactBannerEl.className = "impact-banner";
+      const rel = (fn && fn.file) || activeFile;
+      const meta = rel ? fileMetaByPath[rel] : null;
+      if (!meta) {
+        impactBannerEl.style.display = "none";
+        return;
+      }
+      const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k]));
+      if (meta.role === "hub") {
+        impactBannerEl.classList.add("is-hub");
+        const msg = document.createElement("span");
+        msg.textContent = fill(L.hub_warn || I18N.en.hub_warn, {
+          fan: Number(meta.file_fan_in) || 0,
+          sym: Number(meta.symbol_fan_in) || 0,
+        });
+        impactBannerEl.appendChild(msg);
+        impactBannerEl.style.display = "flex";
+        return;
+      }
+      if (Array.isArray(meta.core_deps) && meta.core_deps.length > 0) {
+        impactBannerEl.classList.add("is-dep");
+        const msg = document.createElement("span");
+        msg.textContent = L.dep_warn || I18N.en.dep_warn;
+        impactBannerEl.appendChild(msg);
+        meta.core_deps.forEach(depRel => {
+          const jump = document.createElement("button");
+          jump.type = "button";
+          jump.className = "dep-jump-btn";
+          jump.textContent = depRel.split("/").slice(-2).join("/");
+          jump.title = depRel;
+          jump.addEventListener("click", () => selectFile(depRel));
+          impactBannerEl.appendChild(jump);
+        });
+        impactBannerEl.style.display = "flex";
+        return;
+      }
+      impactBannerEl.style.display = "none";
+    }
+
     function updateTransform() {
       viewport.setAttribute("transform", `translate(${panX}, ${panY}) scale(${zoom})`);
     }
@@ -633,6 +1063,19 @@
     });
 
     btnToggleCode.addEventListener("click", () => toggleCodePane());
+    btnToggleExplorer.addEventListener("click", () => toggleExplorerPane());
+    btnSortFixOrder.addEventListener("click", () => {
+      queueSortMode = "fix";
+      btnSortFixOrder.classList.add("is-active");
+      btnSortFlags.classList.remove("is-active");
+      renderExplorer();
+    });
+    btnSortFlags.addEventListener("click", () => {
+      queueSortMode = "flags";
+      btnSortFlags.classList.add("is-active");
+      btnSortFixOrder.classList.remove("is-active");
+      renderExplorer();
+    });
 
     paneSplitter.addEventListener("mousedown", (e) => {
       e.preventDefault();
@@ -735,7 +1178,8 @@
       fnSelect.appendChild(opt);
     });
     fnSelect.addEventListener("change", () => {
-      selectFunction(FLOW_DATA.functions[Number(fnSelect.value)]);
+      const idx = Number(fnSelect.value);
+      selectFunction(FLOW_DATA.functions[idx], idx);
     });
 
     const measureCanvas = document.createElement("canvas");
@@ -1047,12 +1491,21 @@
       });
     }
 
-    function selectFunction(fn) {
+    function selectFunction(fn, explicitIdx) {
+      if (!fn) return;
       activeFn = fn;
+      const resolvedIdx = typeof explicitIdx === "number" ? explicitIdx : allFunctions.indexOf(fn);
+      if (resolvedIdx >= 0) {
+        activeFnIdx = resolvedIdx;
+        fnSelect.value = String(resolvedIdx);
+      }
+      if (fn.file) activeFile = fn.file;
       document.getElementById("metricCC").textContent = String(fn.complexity);
       document.getElementById("metricDepth").textContent = String(fn.max_depth);
       document.getElementById("metricRisks").textContent = String(fn.findings.length);
       pillRisks.classList.toggle("has-risks", Boolean(fn.findings && fn.findings.length));
+      renderExplorer();
+      renderImpactBanner(fn);
       renderFlow(fn);
       renderFindings(fn);
       renderCode(fn);
@@ -1125,7 +1578,7 @@
         }
         if (idx >= 0) {
           fnSelect.value = String(idx);
-          selectFunction(FLOW_DATA.functions[idx]);
+          selectFunction(FLOW_DATA.functions[idx], idx);
         }
       }
     });
@@ -1136,6 +1589,11 @@
       if (e.key === "p" || e.key === "P") {
         e.preventDefault();
         toggleCodePane();
+        return;
+      }
+      if (e.key === "e" || e.key === "E") {
+        e.preventDefault();
+        toggleExplorerPane();
         return;
       }
       if (window.parent !== window && (e.key === "1" || e.key === "2" || e.key === "3")) {
@@ -1151,9 +1609,16 @@
     if (savedHidden) {
       setCodePaneHidden(true, { refit: false, persist: false });
     }
+    const savedExp = loadPref("mindmap_flow_explorer_hidden");
+    const defaultExpHidden = savedExp !== null ? (savedExp === "1") : (!FLOW_DATA.multi_file && rawFileQueue.length <= 1);
+    if (defaultExpHidden) {
+      setExplorerHidden(true, { refit: false, persist: false });
+    } else {
+      renderExplorer();
+    }
     if (activeFn) {
-      selectFunction(activeFn);
-      if (savedHidden) refitFlow();
+      selectFunction(activeFn, activeFnIdx);
+      if (savedHidden || defaultExpHidden) refitFlow();
     }
   </script>
 </body>

@@ -150,9 +150,11 @@ class QueryV232Tests(unittest.TestCase):
             self.assertIn("Overview:", out.getvalue())
 
     def test_review_context_delegates_without_duplication(self):
+        # query_review_context lives in mindmap_design.query.review (A8-c); patch where it looks the helpers up
+        review_mod = __import__("mindmap_design.query.review", fromlist=["query_callers"])
         with (
-            mock.patch("mindmap_design.query.query_callers", wraps=__import__("mindmap_design.query", fromlist=["query_callers"]).query_callers) as m_callers,
-            mock.patch("mindmap_design.query.query_tests_for", wraps=__import__("mindmap_design.query", fromlist=["query_tests_for"]).query_tests_for) as m_tests,
+            mock.patch.object(review_mod, "query_callers", wraps=review_mod.query_callers) as m_callers,
+            mock.patch.object(review_mod, "query_tests_for", wraps=review_mod.query_tests_for) as m_tests,
         ):
             res = query_review_context(SAMPLE, ["OrderService.process_checkout"], context_lines=2)
             self.assertEqual(m_callers.call_count, 1)

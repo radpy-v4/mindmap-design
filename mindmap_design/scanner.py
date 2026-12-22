@@ -10,8 +10,10 @@ Nothing is ever executed or imported - files are only read as text.
 from __future__ import annotations
 
 import ast
+import builtins
 import contextlib
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -20,11 +22,24 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from .config import LANGUAGES, Config
+from .config import LANGUAGES, NOISE_EXCLUDE_DIRS, Config
 
 MAX_CALLS_PER_FILE = 4000
+_NOISE_DIRS = frozenset(NOISE_EXCLUDE_DIRS)
 MAX_CALLERS_PER_SYMBOL = 40
-CACHE_VERSION = 9
+CACHE_VERSION = 10
+
+# Names that shadow Python builtins: an unresolved bare ``len(...)`` / ``open(...)`` is the builtin.
+_BUILTIN_NAMES = frozenset(n for n in dir(builtins) if not n.startswith("_"))
+# Method names shared with built-in container / str / file types. When the receiver type is
+# unknown, ``x.get(...)`` is far more likely ``dict.get`` than a project method named ``get``,
+# so such calls are counted as *ambiguous* instead of being attributed as name-only callers.
+_AMBIGUOUS_METHOD_NAMES = frozenset(
+    n
+    for t in (dict, list, str, set, frozenset, bytes, bytearray, tuple, int, float)
+    for n in dir(t)
+    if not n.startswith("_")
+) | frozenset({"read", "readline", "readlines", "write", "writelines", "close", "flush", "seek", "tell"})
 
 _TEST_DIR_NAMES = {"tests", "test", "__tests__", "spec", "specs", "e2e"}
 _TEST_FILE_PATTERNS = (
@@ -119,8 +134,14 @@ def _is_gitignored(rel: str, is_dir: bool, rules: list[tuple[bool, bool, bool, s
 # --------------------------------------------------------------------------- file discovery
 
 
-def iter_source_file_stats(cfg: Config) -> Iterator[tuple[Path, str, os.stat_result]]:
-    """Single-pass ``os.scandir`` discovery yielding ``(path, rel_posix, stat_result)``."""
+def iter_source_file_stats(
+    cfg: Config, skipped_noise: set[str] | None = None,
+) -> Iterator[tuple[Path, str, os.stat_result]]:
+    """Single-pass ``os.scandir`` discovery yielding ``(path, rel_posix, stat_result)``.
+
+    When ``skipped_noise`` is given, relative paths of directories skipped because of the default
+    sample/fixture excludes (``NOISE_EXCLUDE_DIRS``) are added to it.
+    """
     root = cfg.root
     starts = [root / inc for inc in cfg.include] if cfg.include else [root]
     seen: set[Path] = set()
@@ -164,6 +185,9 @@ def iter_source_file_stats(cfg: Config) -> Iterator[tuple[Path, str, os.stat_res
                     epath = Path(entry.path)
                     if entry.is_dir(follow_symlinks=False):
                         if name in cfg.exclude_dirs or name.startswith("."):
+                            if skipped_noise is not None and name in _NOISE_DIRS and name in cfg.exclude_dirs:
+                                with contextlib.suppress(ValueError):
+                                    skipped_noise.add(epath.relative_to(root).as_posix())
                             continue
                         rel_dir = epath.relative_to(root).as_posix()
                         if gi_rules and _is_gitignored(rel_dir, True, gi_rules):
@@ -239,7 +263,8 @@ _JS_METHOD_STOP = {
     "with", "class", "interface", "type",
 }
 _CALL = re.compile(r"\b([A-Za-z_$][\w$]{2,})\s*\(")
-_CALL_STOP = {"if", "for", "while", "switch", "catch", "return", "function", "typeof", "require", "import", "super", "new", "await"}
+_CALL_STOP = {"if", "for", "while", "switch", "catch", "return", "function", "typeof", "require", "import", "super", "new", "await",
+              "async", "default"}  # `async (x) =>` / `export default (...)` are not calls
 
 # (kind, regex) per language; group 1 is the symbol name.
 GENERIC_RULES: dict[str, list[tuple[str, re.Pattern[str]]]] = {
@@ -297,10 +322,14 @@ class CodeGraph:
         self.table_schemas: dict[str, str] = {}
         self.truncated_callers: dict[str, int] = {}
         self.truncated_callers_by_id: dict[str, int] = {}
+        self.ambiguous_callers: dict[str, int] = {}
         self.truncated_files: set[str] = set()
         self.unparsed_files: list[str] = []
         self.stats: dict[str, Any] = {}
         self.cache_hits: int = 0
+        self.hash_hits: int = 0
+        self.skipped_noise_dirs: set[str] = set()
+        self._raw_blobs: dict[str, str] = {}
         self._raw_calls: dict[str, list[list[Any]]] = {}
         self._raw_idents: dict[str, list[str]] = {}
         self._raw_py_meta: dict[str, dict[str, Any]] = {}
@@ -314,74 +343,14 @@ class CodeGraph:
     def scan(self, cache_path: Path | None = None) -> CodeGraph:
         self.known_tables = self._load_schema_tables()
         self._table_lookup = {t.lower() for t in self.known_tables}
-        cached_files: dict[str, Any] = {}
-        cached_calls: dict[str, Any] = {}
-        cached_idents: dict[str, Any] = {}
-        cached_py_meta: dict[str, Any] = {}
-        cached_js_mounts: dict[str, Any] = {}
-        has_js_mounts_cache = False
-        cached_truncated: set[str] = set()
-        cached_unparsed: set[str] = set()
-        if cache_path is not None and cache_path.is_file():
-            scan_cache = cache_path.with_name("scan_cache.json")
-            if scan_cache.is_file():
-                try:
-                    payload = json.loads(cache_path.read_text(encoding="utf-8"))
-                    sc_payload = json.loads(scan_cache.read_text(encoding="utf-8"))
-                    if (isinstance(payload, dict) and isinstance(sc_payload, dict)
-                            and payload.get("version") == CACHE_VERSION
-                            and sc_payload.get("version") == CACHE_VERSION
-                            and set(payload.get("tables") or []) == self.known_tables
-                            and set(sc_payload.get("tables") or []) == self.known_tables):
-                        cached_files = payload.get("files") or {}
-                        cached_calls = sc_payload.get("file_calls") or {}
-                        cached_idents = sc_payload.get("file_idents") or {}
-                        cached_py_meta = sc_payload.get("file_py_meta") or {}
-                        has_js_mounts_cache = "file_js_mounts" in sc_payload
-                        cached_js_mounts = sc_payload.get("file_js_mounts") or {}
-                        cached_truncated = set(sc_payload.get("truncated_files") or [])
-                        cached_unparsed = set(sc_payload.get("unparsed_files") or [])
-                except (OSError, ValueError, TypeError):
-                    cached_files, cached_calls, cached_idents, cached_py_meta, cached_js_mounts = {}, {}, {}, {}, {}
-                    has_js_mounts_cache = False
-                    cached_truncated, cached_unparsed = set(), set()
-
-        for path, rel, st in iter_source_file_stats(self.cfg):
+        cache = self._load_cache(cache_path)
+        for path, rel, st in iter_source_file_stats(self.cfg, self.skipped_noise_dirs):
             lang = LANGUAGES.get(path.suffix.lower())
-            prev = cached_files.get(rel)
-            js_cache_ok = has_js_mounts_cache or lang not in ("javascript", "typescript")
-            if (isinstance(prev, dict)
-                    and prev.get("mtime_ns") == st.st_mtime_ns
-                    and prev.get("size") == st.st_size
-                    and prev.get("lang") == lang
-                    and rel in cached_calls
-                    and js_cache_ok):
-                info = {**prev, "calls": list(cached_calls[rel]), "idents": list(cached_idents.get(rel) or [])}
-                if rel in cached_py_meta:
-                    self._raw_py_meta[rel] = cached_py_meta[rel]
-                if rel in cached_js_mounts:
-                    self._raw_js_mounts[rel] = cached_js_mounts[rel]
-                if rel in cached_truncated:
-                    self.truncated_files.add(rel)
-                if rel in cached_unparsed:
-                    self.unparsed_files.append(rel)
-                self.cache_hits += 1
-            else:
-                try:
-                    text = path.read_text(encoding="utf-8", errors="ignore")
-                except OSError:
-                    self.unparsed_files.append(rel)
+            info, raw, blob = self._reuse_cached(path, rel, st, lang, cache)
+            if info is None:
+                info = self._parse_file(path, rel, st, lang, raw, blob)
+                if info is None:
                     continue
-                role = "test" if is_test_file(rel, self.cfg.test_patterns) else "code"
-                info = {"lang": lang, "role": role, "lines": text.count("\n") + 1, "doc": "", "symbols": [],
-                        "imports": [], "import_lines": {}, "calls": [], "tables": self._tables_in(text),
-                        "routes": [], "api_calls": [], "idents": [], "mtime_ns": st.st_mtime_ns, "size": st.st_size}
-                if lang == "python":
-                    self._parse_python(text, rel, info)
-                elif lang in ("javascript", "typescript"):
-                    self._parse_js(text, rel, info)
-                elif lang in GENERIC_RULES:
-                    self._parse_generic(text, lang, info, rel)
             self.files[rel] = info
             for sym in info["symbols"]:
                 self.definitions[sym["name"]].append({**sym, "file": rel})
@@ -390,6 +359,103 @@ class CodeGraph:
         self._collect_callers()
         self._resolve_edges()
         return self
+
+    def _load_cache(self, cache_path: Path | None) -> dict[str, Any]:
+        """Load ``code_graph.json`` + ``scan_cache.json`` if both match ``CACHE_VERSION`` and the schema tables."""
+        empty: dict[str, Any] = {"files": {}, "calls": {}, "idents": {}, "py_meta": {}, "js_mounts": {},
+                                 "blobs": {}, "has_js_mounts": False, "truncated": set(), "unparsed": set()}
+        if cache_path is None or not cache_path.is_file():
+            return empty
+        scan_cache = cache_path.with_name("scan_cache.json")
+        if not scan_cache.is_file():
+            return empty
+        try:
+            payload = json.loads(cache_path.read_text(encoding="utf-8"))
+            sc_payload = json.loads(scan_cache.read_text(encoding="utf-8"))
+            if not (isinstance(payload, dict) and isinstance(sc_payload, dict)
+                    and payload.get("version") == CACHE_VERSION
+                    and sc_payload.get("version") == CACHE_VERSION
+                    and set(payload.get("tables") or []) == self.known_tables
+                    and set(sc_payload.get("tables") or []) == self.known_tables):
+                return empty
+            blobs = sc_payload.get("file_blobs")
+            return {
+                "files": payload.get("files") or {},
+                "calls": sc_payload.get("file_calls") or {},
+                "idents": sc_payload.get("file_idents") or {},
+                "py_meta": sc_payload.get("file_py_meta") or {},
+                "js_mounts": sc_payload.get("file_js_mounts") or {},
+                "blobs": blobs if isinstance(blobs, dict) else {},
+                "has_js_mounts": "file_js_mounts" in sc_payload,
+                "truncated": set(sc_payload.get("truncated_files") or []),
+                "unparsed": set(sc_payload.get("unparsed_files") or []),
+            }
+        except (OSError, ValueError, TypeError):
+            return empty
+
+    def _reuse_cached(
+        self, path: Path, rel: str, st: os.stat_result, lang: str | None, cache: dict[str, Any],
+    ) -> tuple[dict[str, Any] | None, bytes | None, str]:
+        """Return ``(info, raw, blob)``; ``info`` is None when the file must be (re-)parsed.
+
+        Fast path: same ``mtime_ns`` + ``size``. If only the timestamp changed (git checkout, branch
+        switch, CI clone), the git-blob hash decides; ``raw`` / ``blob`` are handed on to avoid a re-read.
+        """
+        prev = cache["files"].get(rel)
+        js_cache_ok = cache["has_js_mounts"] or lang not in ("javascript", "typescript")
+        if not (isinstance(prev, dict) and prev.get("size") == st.st_size and prev.get("lang") == lang
+                and rel in cache["calls"] and js_cache_ok):
+            return None, None, ""
+        raw: bytes | None = None
+        blob = ""
+        if prev.get("mtime_ns") != st.st_mtime_ns:
+            if rel not in cache["blobs"]:
+                return None, None, ""
+            try:
+                raw = path.read_bytes()
+            except OSError:
+                return None, None, ""
+            blob = _git_blob_sha1(raw)
+            if blob != cache["blobs"][rel]:
+                return None, raw, blob
+            self.hash_hits += 1
+        info = {**prev, "mtime_ns": st.st_mtime_ns,
+                "calls": list(cache["calls"][rel]), "idents": list(cache["idents"].get(rel) or [])}
+        self._raw_blobs[rel] = blob or cache["blobs"].get(rel, "")
+        if rel in cache["py_meta"]:
+            self._raw_py_meta[rel] = cache["py_meta"][rel]
+        if rel in cache["js_mounts"]:
+            self._raw_js_mounts[rel] = cache["js_mounts"][rel]
+        if rel in cache["truncated"]:
+            self.truncated_files.add(rel)
+        if rel in cache["unparsed"]:
+            self.unparsed_files.append(rel)
+        self.cache_hits += 1
+        return info, None, ""
+
+    def _parse_file(
+        self, path: Path, rel: str, st: os.stat_result, lang: str | None, raw: bytes | None, blob: str,
+    ) -> dict[str, Any] | None:
+        try:
+            if raw is None:
+                raw = path.read_bytes()
+        except OSError:
+            self.unparsed_files.append(rel)
+            return None
+        self._raw_blobs[rel] = blob or _git_blob_sha1(raw)
+        # same result as read_text(encoding="utf-8", errors="ignore") incl. universal newlines
+        text = raw.decode("utf-8", errors="ignore").replace("\r\n", "\n").replace("\r", "\n")
+        role = "test" if is_test_file(rel, self.cfg.test_patterns) else "code"
+        info = {"lang": lang, "role": role, "lines": text.count("\n") + 1, "doc": "", "symbols": [],
+                "imports": [], "import_lines": {}, "calls": [], "tables": self._tables_in(text),
+                "routes": [], "api_calls": [], "idents": [], "mtime_ns": st.st_mtime_ns, "size": st.st_size}
+        if lang == "python":
+            self._parse_python(text, rel, info)
+        elif lang in ("javascript", "typescript"):
+            self._parse_js(text, rel, info)
+        elif lang in GENERIC_RULES:
+            self._parse_generic(text, lang, info, rel)
+        return info
 
     def _load_schema_tables(self) -> set[str]:
         tables: set[str] = set()
@@ -540,7 +606,7 @@ class CodeGraph:
                         route = _python_route(deco, route_prefixes)
                         if route:
                             routes.append({"route": route, "line": child.lineno, "handler": full})
-                    fn_locals: dict[str, str] = {}
+                    fn_locals: dict[str, str] = dict(locals_map)  # closures / module globals stay visible
                     for arg in (*child.args.posonlyargs, *child.args.args, *child.args.kwonlyargs):
                         if arg.annotation is not None:
                             tname = _extract_type_name(arg.annotation)
@@ -602,232 +668,7 @@ class CodeGraph:
     # ---- JavaScript / TypeScript (regex)
 
     def _parse_js(self, text: str, rel: str, info: dict[str, Any]) -> None:
-        lines = text.splitlines()
-        symbols, calls, routes = info["symbols"], info["calls"], info["routes"]
-        in_block = False
-        stripped_lines: list[str] = []
-        for line in lines:
-            code, in_block = _strip_js_comments(line, in_block)
-            stripped_lines.append(code)
-        joined_js = "\n".join(stripped_lines)
-        import_lines = info.setdefault("import_lines", {})
-        for m in _JS_IMPORT.finditer(joined_js):
-            imp_spec = next(g for g in m.groups() if g)
-            info["imports"].append(imp_spec)
-            import_lines.setdefault(imp_spec, joined_js.count("\n", 0, m.start()) + 1)
-        reexports: list[str] = []
-        for rm in _JS_REEXPORT.finditer(joined_js):
-            spec = rm.group(1)
-            reexports.append(spec)
-            if spec not in info["imports"]:
-                info["imports"].append(spec)
-            import_lines.setdefault(spec, joined_js.count("\n", 0, rm.start()) + 1)
-        if reexports:
-            info["reexports"] = list(dict.fromkeys(reexports))
-
-        brace_depth = 0
-        paren_depth = 0
-        class_stack: list[tuple[str, int, dict[str, Any]]] = []
-        func_stack: list[list[Any]] = []
-        scope = "<module>"
-
-        def advance_braces(no_str: str, lineno: int) -> None:
-            nonlocal brace_depth, paren_depth, scope
-            paren_delta = no_str.count("(") - no_str.count(")")
-            paren_depth = max(0, paren_depth + paren_delta)
-            delta = no_str.count("{") - no_str.count("}")
-            brace_depth = max(0, brace_depth + delta)
-            expr_arrow_done = False
-            if func_stack:
-                top = func_stack[-1]
-                _, entry_depth, top_sym, body_opened, is_arrow = top
-                if not body_opened:
-                    if is_arrow:
-                        if "=>" in no_str:
-                            after_arrow = no_str.split("=>", 1)[1]
-                            top[3] = True
-                            if "{" not in after_arrow:
-                                expr_arrow_done = True
-                    else:
-                        if paren_depth == 0 and "{" in no_str:
-                            if ")" in no_str:
-                                if no_str.rfind("{") > no_str.rfind(")"):
-                                    top[3] = True
-                            else:
-                                top[3] = True
-                        if (not top[3] and paren_depth == 0 and brace_depth <= entry_depth
-                                and (no_str.rstrip().endswith(";") or lineno - int(top_sym["line"]) >= 20)):
-                            func_stack.pop()
-                            top_sym["end_line"] = lineno
-            while func_stack:
-                top = func_stack[-1]
-                if top[3] and brace_depth <= top[1] and (delta != 0 or "}" in no_str or expr_arrow_done):
-                    func_stack.pop()
-                    top[2]["end_line"] = lineno
-                    expr_arrow_done = False
-                else:
-                    break
-            while class_stack and brace_depth <= class_stack[-1][1] and (delta != 0 or "}" in no_str):
-                _, _, popped_cls = class_stack.pop()
-                popped_cls["end_line"] = lineno
-            scope = func_stack[-1][0] if func_stack else (class_stack[-1][0] if class_stack else "<module>")
-
-        def scan_calls(snippet: str, lineno: int, current_scope: str) -> None:
-            if len(calls) >= MAX_CALLS_PER_FILE:
-                self.truncated_files.add(rel)
-                return
-            for cm in _CALL.finditer(snippet):
-                if cm.group(1) not in _CALL_STOP:
-                    if len(calls) < MAX_CALLS_PER_FILE:
-                        calls.append([cm.group(1), lineno, current_scope])
-                    else:
-                        self.truncated_files.add(rel)
-                        break
-
-        api_calls = info.setdefault("api_calls", [])
-        imp_binds: dict[str, str] = {}
-        for bm in _JS_IMPORT_BIND.finditer(joined_js):
-            imp_binds[bm.group(1)] = bm.group(2)
-        for rm in _JS_REQUIRE_BIND.finditer(joined_js):
-            imp_binds.setdefault(rm.group(1), rm.group(2))
-        mounts: list[list[str]] = []
-        for mm in _JS_MOUNT_ROUTER.finditer(joined_js):
-            mounts.append([normalize_route_path(mm.group(1)), mm.group(2)])
-        if imp_binds or mounts:
-            self._raw_js_mounts[rel] = {"imports": imp_binds, "mounts": mounts}
-        use_prefixes = [m.group(1) for m in _JS_ROUTER_USE.finditer(joined_js)]
-        file_prefix = use_prefixes[0] if len(use_prefixes) == 1 and not mounts else ""
-        for idx, code in enumerate(stripped_lines):
-            lineno = idx + 1
-            if not code.strip() or code.lstrip().startswith("import "):
-                continue
-            for fm in _JS_FETCH.finditer(code):
-                url = fm.group(1)
-                if "${" not in url:
-                    api_calls.append({
-                        "method": (fm.group(2) or "").upper(),
-                        "url": normalize_route_path(url),
-                        "line": lineno,
-                        "caller": scope,
-                    })
-            for am in _JS_AXIOS.finditer(code):
-                url = am.group(2)
-                if "${" not in url:
-                    api_calls.append({
-                        "method": am.group(1).upper(),
-                        "url": normalize_route_path(url),
-                        "line": lineno,
-                        "caller": scope,
-                    })
-            if self.cfg.api_prefixes and not _JS_FETCH.search(code) and not _JS_AXIOS.search(code):
-                for sm in _JS_STRING.finditer(code):
-                    lit = sm.group(0)[1:-1]
-                    if "${" not in lit and any(lit.startswith(p) for p in self.cfg.api_prefixes):
-                        api_calls.append({
-                            "method": "",
-                            "url": normalize_route_path(lit),
-                            "line": lineno,
-                            "caller": scope,
-                        })
-            no_str = _JS_STRING.sub('""', code)
-            m = _JS_CLASS.match(code)
-            if m:
-                cls = m.group(1)
-                sym = {"id": f"{rel}::{cls}", "name": cls, "kind": "class", "line": lineno,
-                       "end_line": lineno, "parent": "", "doc": leading_comment(lines, idx),
-                       "bases": [m.group(2)] if m.group(2) else []}
-                symbols.append(sym)
-                class_stack.append((cls, brace_depth, sym))
-                func_stack.clear()
-                advance_braces(no_str, lineno)
-                continue
-            is_arrow_decl = False
-            m = _JS_FUNC.match(code)
-            if not m:
-                m = _JS_ARROW.match(code)
-                if m:
-                    is_arrow_decl = True
-            if not m and idx + 1 < len(stripped_lines):
-                hm = _JS_HOOK_START.match(code)
-                if hm and ("=>" in stripped_lines[idx + 1] or "function" in stripped_lines[idx + 1]):
-                    m = hm
-                    is_arrow_decl = "=>" in stripped_lines[idx + 1]
-            if not m:
-                mm_arr = _JS_ARROW_MULTI_START.match(code)
-                if mm_arr:
-                    pdepth = 0
-                    end_look = min(len(stripped_lines), idx + 45)
-                    for j in range(idx, end_look):
-                        seg = mm_arr.group(2) if j == idx else stripped_lines[j]
-                        done = False
-                        for pos, ch in enumerate(seg):
-                            if ch == "(":
-                                pdepth += 1
-                            elif ch == ")":
-                                pdepth -= 1
-                                if pdepth <= 0:
-                                    tail = seg[pos + 1 :]
-                                    nxt = stripped_lines[j + 1] if j + 1 < len(stripped_lines) else ""
-                                    if "=>" in tail or "=>" in nxt:
-                                        m = mm_arr
-                                        is_arrow_decl = True
-                                    done = True
-                                    break
-                        if done:
-                            break
-            if m:
-                fn = m.group(1)
-                if not func_stack and not class_stack:
-                    sym = {"id": f"{rel}::{fn}", "name": fn, "kind": "function", "line": lineno,
-                           "end_line": lineno, "parent": "", "doc": leading_comment(lines, idx)}
-                    symbols.append(sym)
-                    func_stack.append([fn, brace_depth, sym, False, is_arrow_decl])
-                    if "=>" in no_str:
-                        scan_calls(no_str.split("=>", 1)[1], lineno, fn)
-                    elif "{" in no_str and paren_depth == 0:
-                        scan_calls(no_str.split("{", 1)[1], lineno, fn)
-                elif len(func_stack) == 1 and not class_stack:
-                    outer = func_stack[0][0]
-                    qual = f"{outer}.{fn}"
-                    sym = {"id": f"{rel}::{qual}", "name": fn, "kind": "method", "line": lineno,
-                           "end_line": lineno, "parent": outer, "doc": leading_comment(lines, idx)}
-                    symbols.append(sym)
-                    func_stack.append([qual, brace_depth, sym, False, is_arrow_decl])
-                    if "=>" in no_str:
-                        scan_calls(no_str.split("=>", 1)[1], lineno, qual)
-                    elif "{" in no_str and paren_depth == 0:
-                        scan_calls(no_str.split("{", 1)[1], lineno, qual)
-                else:
-                    scan_calls(no_str, lineno, scope)
-                advance_braces(no_str, lineno)
-                continue
-            if class_stack and brace_depth == class_stack[-1][1] + 1:
-                m = _JS_METHOD.match(code)
-                if m and m.group(1) not in _JS_METHOD_STOP:
-                    cls = class_stack[-1][0]
-                    meth = m.group(1)
-                    qual = f"{cls}.{meth}"
-                    sym = {"id": f"{rel}::{qual}", "name": meth, "kind": "method", "line": lineno,
-                           "end_line": lineno, "parent": cls, "doc": leading_comment(lines, idx)}
-                    symbols.append(sym)
-                    func_stack.append([qual, brace_depth, sym, False, False])
-                    if "{" in no_str:
-                        scan_calls(no_str.split("{", 1)[1], lineno, qual)
-                    advance_braces(no_str, lineno)
-                    continue
-            m = _JS_ROUTE.search(code)
-            if not m and idx + 1 < len(stripped_lines) and _JS_ROUTE_OPEN.search(code):
-                m = _JS_ROUTE.search(code + " " + stripped_lines[idx + 1])
-            if m:
-                raw_path = m.group(2)
-                norm_path = normalize_route_path(f"{file_prefix}/{raw_path}" if file_prefix and not raw_path.startswith(file_prefix) else raw_path)
-                routes.append({"route": f"{m.group(1).upper()} {norm_path}", "line": lineno, "handler": scope})
-            scan_calls(no_str, lineno, scope)
-            advance_braces(no_str, lineno)
-        for entry in func_stack:
-            entry[2]["end_line"] = max(entry[2]["line"], len(lines))
-        for _, _, unclosed_cls in class_stack:
-            unclosed_cls["end_line"] = max(unclosed_cls["line"], len(lines))
+        _JsFileParser(self, text, rel, info).run()
 
     # ---- Go / Java / Kotlin / C# / Rust / PHP / Ruby (best effort)
 
@@ -921,6 +762,42 @@ class CodeGraph:
                     return lookup_method(resolved_cls[0], resolved_cls[1], attr)
         return None
 
+    def _classify_unresolved_call(
+        self,
+        rel: str,
+        kind: str,
+        target: str,
+        attr: str,
+        local_type: str,
+        meta: dict[str, Any],
+        module_index: dict[str, set[str]],
+        resolve_class: Any,
+        classes_by_name: dict[str, list[str]],
+    ) -> str:
+        """Classify a Python call whose exact target could not be resolved.
+
+        Returns ``"external"`` when the call provably targets a builtin or a non-project module/type,
+        ``"ambiguous"`` when the receiver is unknown and the method name is shared with built-in types
+        (``x.get``, ``x.update`` ...), otherwise ``"name-only"``.
+        """
+        imp_mods = meta.get("import_modules") or {}
+        imp_syms = meta.get("import_symbols") or {}
+        if kind == "name":
+            if target in imp_syms:
+                if self._resolve_python(rel, imp_syms[target][0], module_index) is None:
+                    return "external"  # from os.path import join; join(...)
+            elif target in _BUILTIN_NAMES:
+                return "external"  # len(...), open(...), sorted(...)
+            return "name-only"
+        if kind == "attr":
+            if target in imp_mods:
+                if self._resolve_python(rel, imp_mods[target], module_index) is None:
+                    return "external"  # json.dumps(...), os.path.join(...)
+                return "name-only"
+            if local_type and not classes_by_name.get(local_type) and resolve_class(rel, local_type) is None:
+                return "external"  # p = Path(...); p.exists()
+        return "ambiguous" if attr in _AMBIGUOUS_METHOD_NAMES else "name-only"
+
     def _record_caller(
         self,
         name: str,
@@ -928,8 +805,15 @@ class CodeGraph:
         total_counts: dict[str, int],
     ) -> None:
         total_counts[name] += 1
-        if len(self.callers[name]) < MAX_CALLERS_PER_SYMBOL:
-            self.callers[name].append(entry)
+        bucket = self.callers[name]
+        if len(bucket) < MAX_CALLERS_PER_SYMBOL:
+            bucket.append(entry)
+        elif entry.get("confidence") == "exact":
+            # Full bucket: an exact caller evicts the most recent name-only one (exact > name-only).
+            for i in range(len(bucket) - 1, -1, -1):
+                if bucket[i].get("confidence") != "exact":
+                    bucket[i] = entry
+                    break
 
     def _collect_callers(self) -> None:
         module_index = self._python_module_index()
@@ -965,16 +849,21 @@ class CodeGraph:
 
         total_counts: dict[str, int] = defaultdict(int)
         total_id_counts: dict[str, int] = defaultdict(int)
-        exact_calls = name_only_calls = unresolved_calls = 0
+        ambiguous_counts: dict[str, int] = defaultdict(int)
+        exact_calls = name_only_calls = unresolved_calls = ambiguous_calls = external_calls = 0
 
         for rel, info in self.files.items():
             meta = self._raw_py_meta.get(rel) or {}
             called_names: set[str] = set()
 
             for rec in info["calls"]:
-                if len(rec) == 3:
-                    bare, line, scope = rec
-                    if bare in self.definitions:
+                if len(rec) in (3, 4):  # regex languages: [bare, line, scope(, is_attr)]
+                    bare, line, scope = rec[0], rec[1], rec[2]
+                    is_attr = len(rec) == 4
+                    if bare in self.definitions and is_attr and bare in _AMBIGUOUS_METHOD_NAMES:
+                        ambiguous_calls += 1
+                        ambiguous_counts[bare] += 1
+                    elif bare in self.definitions:
                         name_only_calls += 1
                         called_names.add(bare)
                         self._record_caller(
@@ -1017,13 +906,22 @@ class CodeGraph:
                         total_counts,
                     )
                 elif bare in self.definitions:
-                    name_only_calls += 1
-                    called_names.add(bare)
-                    self._record_caller(
-                        bare,
-                        {"file": rel, "line": line, "caller": scope, "confidence": "name-only"},
-                        total_counts,
+                    fallback = self._classify_unresolved_call(
+                        rel, kind, target, attr, local_type, meta, module_index, resolve_class, classes_by_name,
                     )
+                    if fallback == "external":
+                        external_calls += 1
+                    elif fallback == "ambiguous":
+                        ambiguous_calls += 1
+                        ambiguous_counts[bare] += 1
+                    else:
+                        name_only_calls += 1
+                        called_names.add(bare)
+                        self._record_caller(
+                            bare,
+                            {"file": rel, "line": line, "caller": scope, "confidence": "name-only"},
+                            total_counts,
+                        )
                 else:
                     unresolved_calls += 1
 
@@ -1035,9 +933,12 @@ class CodeGraph:
 
         self.truncated_callers = {n: tot for n, tot in total_counts.items() if tot > MAX_CALLERS_PER_SYMBOL}
         self.truncated_callers_by_id = {sid: tot for sid, tot in total_id_counts.items() if tot > MAX_CALLERS_PER_SYMBOL}
+        self.ambiguous_callers = dict(sorted(ambiguous_counts.items()))
         self.stats = {
             "exact_calls": exact_calls,
             "name_only_calls": name_only_calls,
+            "ambiguous_calls": ambiguous_calls,
+            "external_calls": external_calls,
             "unresolved_calls": unresolved_calls,
             "unparsed_files": sorted(set(self.unparsed_files)),
             "truncated_callers": len(self.truncated_callers),
@@ -1276,7 +1177,7 @@ class CodeGraph:
 
     # ---- cache
 
-    def save(self, path: Path) -> None:
+    def save(self, path: Path, *, scan_cache: bool = True) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         compact_files = {
             rel: {k: v for k, v in info.items() if k not in ("calls", "idents")}
@@ -1293,6 +1194,7 @@ class CodeGraph:
             "tables": sorted(self.known_tables),
             "table_schemas": self.table_schemas,
             "stats": self.stats,
+            "ambiguous_callers": self.ambiguous_callers,
             "truncated": {
                 "callers": self.truncated_callers,
                 "callers_by_id": self.truncated_callers_by_id,
@@ -1300,6 +1202,11 @@ class CodeGraph:
             },
         }
         path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        if not scan_cache:
+            # never leave an older scan_cache.json next to a newer code_graph.json (stale call reuse)
+            with contextlib.suppress(OSError):
+                path.with_name("scan_cache.json").unlink()
+            return
         scan_cache_payload = {
             "version": CACHE_VERSION,
             "tables": sorted(self.known_tables),
@@ -1307,6 +1214,7 @@ class CodeGraph:
             "file_idents": self._raw_idents,
             "file_py_meta": self._raw_py_meta,
             "file_js_mounts": self._raw_js_mounts,
+            "file_blobs": self._raw_blobs,
             "unparsed_files": sorted(set(self.unparsed_files)),
             "truncated_files": sorted(set(self.truncated_files)),
         }
@@ -1314,6 +1222,297 @@ class CodeGraph:
             json.dumps(scan_cache_payload, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8",
         )
+
+
+class _JsFileParser:
+    """Line-oriented regex parser for one JavaScript / TypeScript file.
+
+    A small state machine over brace / paren depth tracks the open class and function scopes so that
+    symbols get ``end_line`` values and calls / routes / API calls get an enclosing ``scope``.
+    ``func_stack`` entries are ``[qualname, entry_brace_depth, symbol, body_opened, is_arrow]``.
+    """
+
+    def __init__(self, graph: CodeGraph, text: str, rel: str, info: dict[str, Any]):
+        self.graph = graph
+        self.rel = rel
+        self.info = info
+        self.lines = text.splitlines()
+        self.symbols: list[dict[str, Any]] = info["symbols"]
+        self.calls: list[list[Any]] = info["calls"]
+        self.routes: list[dict[str, Any]] = info["routes"]
+        self.stripped = self._strip_comments(self.lines)
+        self.joined = "\n".join(self.stripped)
+        self.brace_depth = 0
+        self.paren_depth = 0
+        self.class_stack: list[tuple[str, int, dict[str, Any]]] = []
+        self.func_stack: list[list[Any]] = []
+        self.scope = "<module>"
+        self.file_prefix = ""
+
+    # ---- driver
+
+    def run(self) -> None:
+        self._extract_imports()
+        self.api_calls: list[dict[str, Any]] = self.info.setdefault("api_calls", [])
+        self.file_prefix = self._extract_router_mounts()
+        for idx, code in enumerate(self.stripped):
+            if code.strip() and not code.lstrip().startswith("import "):
+                self._parse_line(idx, code)
+        self._close_unclosed()
+
+    def _parse_line(self, idx: int, code: str) -> None:
+        lineno = idx + 1
+        self._scan_api_calls(code, lineno)
+        no_str = _JS_STRING.sub('""', code)
+        m = _JS_CLASS.match(code)
+        if m:
+            self._open_class(m, idx, lineno)
+            self._advance(no_str, lineno)
+            return
+        fm, is_arrow = self._match_function(idx, code)
+        if fm:
+            self._open_function(fm.group(1), idx, lineno, no_str, is_arrow)
+            self._advance(no_str, lineno)
+            return
+        if self._open_class_method(idx, code, lineno, no_str):
+            self._advance(no_str, lineno)
+            return
+        self._match_route(idx, code, lineno)
+        self._scan_calls(no_str, lineno, self.scope)
+        self._advance(no_str, lineno)
+
+    # ---- file-level extraction
+
+    @staticmethod
+    def _strip_comments(lines: list[str]) -> list[str]:
+        in_block = False
+        out: list[str] = []
+        for line in lines:
+            code, in_block = _strip_js_comments(line, in_block)
+            out.append(code)
+        return out
+
+    def _line_of(self, offset: int) -> int:
+        return self.joined.count("\n", 0, offset) + 1
+
+    def _extract_imports(self) -> None:
+        imports: list[str] = self.info["imports"]
+        import_lines = self.info.setdefault("import_lines", {})
+        for m in _JS_IMPORT.finditer(self.joined):
+            spec = next(g for g in m.groups() if g)
+            imports.append(spec)
+            import_lines.setdefault(spec, self._line_of(m.start()))
+        reexports: list[str] = []
+        for rm in _JS_REEXPORT.finditer(self.joined):
+            spec = rm.group(1)
+            reexports.append(spec)
+            if spec not in imports:
+                imports.append(spec)
+            import_lines.setdefault(spec, self._line_of(rm.start()))
+        if reexports:
+            self.info["reexports"] = list(dict.fromkeys(reexports))
+
+    def _extract_router_mounts(self) -> str:
+        """Record import bindings + ``app.use('/p', router)`` mounts; return a single file-wide route prefix."""
+        imp_binds: dict[str, str] = {}
+        for bm in _JS_IMPORT_BIND.finditer(self.joined):
+            imp_binds[bm.group(1)] = bm.group(2)
+        for rm in _JS_REQUIRE_BIND.finditer(self.joined):
+            imp_binds.setdefault(rm.group(1), rm.group(2))
+        mounts = [[normalize_route_path(mm.group(1)), mm.group(2)] for mm in _JS_MOUNT_ROUTER.finditer(self.joined)]
+        if imp_binds or mounts:
+            self.graph._raw_js_mounts[self.rel] = {"imports": imp_binds, "mounts": mounts}
+        use_prefixes = [m.group(1) for m in _JS_ROUTER_USE.finditer(self.joined)]
+        return use_prefixes[0] if len(use_prefixes) == 1 and not mounts else ""
+
+    # ---- per-line extraction
+
+    def _add_api_call(self, method: str, url: str, lineno: int) -> None:
+        self.api_calls.append({"method": method, "url": normalize_route_path(url), "line": lineno, "caller": self.scope})
+
+    def _scan_api_calls(self, code: str, lineno: int) -> None:
+        for fm in _JS_FETCH.finditer(code):
+            if "${" not in fm.group(1):
+                self._add_api_call((fm.group(2) or "").upper(), fm.group(1), lineno)
+        for am in _JS_AXIOS.finditer(code):
+            if "${" not in am.group(2):
+                self._add_api_call(am.group(1).upper(), am.group(2), lineno)
+        prefixes = self.graph.cfg.api_prefixes
+        if prefixes and not _JS_FETCH.search(code) and not _JS_AXIOS.search(code):
+            for sm in _JS_STRING.finditer(code):
+                lit = sm.group(0)[1:-1]
+                if "${" not in lit and any(lit.startswith(p) for p in prefixes):
+                    self._add_api_call("", lit, lineno)
+
+    def _scan_calls(self, snippet: str, lineno: int, current_scope: str) -> None:
+        if len(self.calls) >= MAX_CALLS_PER_FILE:
+            self.graph.truncated_files.add(self.rel)
+            return
+        for cm in _CALL.finditer(snippet):
+            if cm.group(1) in _CALL_STOP:
+                continue
+            if len(self.calls) >= MAX_CALLS_PER_FILE:
+                self.graph.truncated_files.add(self.rel)
+                break
+            # 4th element marks a qualified call (`obj.fn(` / `obj?.fn(`); bare `fn(` stays 3-long
+            is_attr = snippet[:cm.start()].rstrip().endswith(".")
+            self.calls.append([cm.group(1), lineno, current_scope, 1] if is_attr
+                              else [cm.group(1), lineno, current_scope])
+
+    def _scan_decl_body(self, no_str: str, lineno: int, qual: str) -> None:
+        """Scan calls on the declaration line itself (after ``=>`` or the opening ``{``)."""
+        if "=>" in no_str:
+            self._scan_calls(no_str.split("=>", 1)[1], lineno, qual)
+        elif "{" in no_str and self.paren_depth == 0:
+            self._scan_calls(no_str.split("{", 1)[1], lineno, qual)
+
+    def _match_route(self, idx: int, code: str, lineno: int) -> None:
+        m = _JS_ROUTE.search(code)
+        if not m and idx + 1 < len(self.stripped) and _JS_ROUTE_OPEN.search(code):
+            m = _JS_ROUTE.search(code + " " + self.stripped[idx + 1])
+        if not m:
+            return
+        raw_path = m.group(2)
+        pfx = self.file_prefix
+        norm_path = normalize_route_path(f"{pfx}/{raw_path}" if pfx and not raw_path.startswith(pfx) else raw_path)
+        self.routes.append({"route": f"{m.group(1).upper()} {norm_path}", "line": lineno, "handler": self.scope})
+
+    # ---- declarations
+
+    def _symbol(self, qual: str, name: str, kind: str, lineno: int, parent: str, idx: int) -> dict[str, Any]:
+        sym = {"id": f"{self.rel}::{qual}", "name": name, "kind": kind, "line": lineno,
+               "end_line": lineno, "parent": parent, "doc": leading_comment(self.lines, idx)}
+        self.symbols.append(sym)
+        return sym
+
+    def _open_class(self, m: re.Match[str], idx: int, lineno: int) -> None:
+        cls = m.group(1)
+        sym = self._symbol(cls, cls, "class", lineno, "", idx)
+        sym["bases"] = [m.group(2)] if m.group(2) else []
+        self.class_stack.append((cls, self.brace_depth, sym))
+        self.func_stack.clear()
+
+    def _match_function(self, idx: int, code: str) -> tuple[re.Match[str] | None, bool]:
+        """Match a function / arrow / hook-wrapped declaration; returns ``(match, is_arrow)``."""
+        m = _JS_FUNC.match(code)
+        if m:
+            return m, False
+        m = _JS_ARROW.match(code)
+        if m:
+            return m, True
+        if idx + 1 < len(self.stripped):
+            nxt = self.stripped[idx + 1]
+            hm = _JS_HOOK_START.match(code)
+            if hm and ("=>" in nxt or "function" in nxt):
+                return hm, "=>" in nxt
+        mm = _JS_ARROW_MULTI_START.match(code)
+        if mm and self._is_multiline_arrow(idx, mm):
+            return mm, True
+        return None, False
+
+    def _is_multiline_arrow(self, idx: int, mm: re.Match[str]) -> bool:
+        """``const f = (a,\\n b) =>``: find the closing paren of the parameter list (45-line window)."""
+        pdepth = 0
+        for j in range(idx, min(len(self.stripped), idx + 45)):
+            seg = mm.group(2) if j == idx else self.stripped[j]
+            for pos, ch in enumerate(seg):
+                if ch == "(":
+                    pdepth += 1
+                elif ch == ")":
+                    pdepth -= 1
+                    if pdepth <= 0:
+                        nxt = self.stripped[j + 1] if j + 1 < len(self.stripped) else ""
+                        return "=>" in seg[pos + 1:] or "=>" in nxt
+        return False
+
+    def _open_function(self, fn: str, idx: int, lineno: int, no_str: str, is_arrow: bool) -> None:
+        if not self.func_stack and not self.class_stack:
+            qual, kind, parent = fn, "function", ""
+        elif len(self.func_stack) == 1 and not self.class_stack:
+            parent = self.func_stack[0][0]
+            qual, kind = f"{parent}.{fn}", "method"
+        else:  # deeper nesting: not a symbol, but its calls belong to the current scope
+            self._scan_calls(no_str, lineno, self.scope)
+            return
+        sym = self._symbol(qual, fn, kind, lineno, parent, idx)
+        self.func_stack.append([qual, self.brace_depth, sym, False, is_arrow])
+        self._scan_decl_body(no_str, lineno, qual)
+
+    def _open_class_method(self, idx: int, code: str, lineno: int, no_str: str) -> bool:
+        if not (self.class_stack and self.brace_depth == self.class_stack[-1][1] + 1):
+            return False
+        m = _JS_METHOD.match(code)
+        if not m or m.group(1) in _JS_METHOD_STOP:
+            return False
+        cls, meth = self.class_stack[-1][0], m.group(1)
+        qual = f"{cls}.{meth}"
+        sym = self._symbol(qual, meth, "method", lineno, cls, idx)
+        self.func_stack.append([qual, self.brace_depth, sym, False, False])
+        if "{" in no_str:
+            self._scan_calls(no_str.split("{", 1)[1], lineno, qual)
+        return True
+
+    # ---- scope tracking
+
+    def _advance(self, no_str: str, lineno: int) -> None:
+        """Update brace/paren depth after a line and close the scopes that ended on it."""
+        self.paren_depth = max(0, self.paren_depth + no_str.count("(") - no_str.count(")"))
+        delta = no_str.count("{") - no_str.count("}")
+        self.brace_depth = max(0, self.brace_depth + delta)
+        expr_arrow_done = self._open_pending_body(no_str, lineno)
+        self._close_functions(no_str, lineno, delta, expr_arrow_done)
+        self._close_classes(no_str, lineno, delta)
+        if self.func_stack:
+            self.scope = self.func_stack[-1][0]
+        else:
+            self.scope = self.class_stack[-1][0] if self.class_stack else "<module>"
+
+    def _open_pending_body(self, no_str: str, lineno: int) -> bool:
+        """Mark the innermost function body as opened; True if an expression-bodied arrow ended here."""
+        if not self.func_stack:
+            return False
+        top = self.func_stack[-1]
+        _, entry_depth, top_sym, body_opened, is_arrow = top
+        if body_opened:
+            return False
+        if is_arrow:
+            if "=>" not in no_str:
+                return False
+            top[3] = True
+            return "{" not in no_str.split("=>", 1)[1]
+        if self.paren_depth == 0 and "{" in no_str and (")" not in no_str or no_str.rfind("{") > no_str.rfind(")")):
+            top[3] = True
+        if (not top[3] and self.paren_depth == 0 and self.brace_depth <= entry_depth
+                and (no_str.rstrip().endswith(";") or lineno - int(top_sym["line"]) >= 20)):
+            self.func_stack.pop()  # declaration without a body (overload / abstract / give up after 20 lines)
+            top_sym["end_line"] = lineno
+        return False
+
+    def _close_functions(self, no_str: str, lineno: int, delta: int, expr_arrow_done: bool) -> None:
+        while self.func_stack:
+            top = self.func_stack[-1]
+            if not (top[3] and self.brace_depth <= top[1] and (delta != 0 or "}" in no_str or expr_arrow_done)):
+                break
+            self.func_stack.pop()
+            top[2]["end_line"] = lineno
+            expr_arrow_done = False
+
+    def _close_classes(self, no_str: str, lineno: int, delta: int) -> None:
+        while self.class_stack and self.brace_depth <= self.class_stack[-1][1] and (delta != 0 or "}" in no_str):
+            _, _, popped_cls = self.class_stack.pop()
+            popped_cls["end_line"] = lineno
+
+    def _close_unclosed(self) -> None:
+        last = len(self.lines)
+        for entry in self.func_stack:
+            entry[2]["end_line"] = max(entry[2]["line"], last)
+        for _, _, unclosed_cls in self.class_stack:
+            unclosed_cls["end_line"] = max(unclosed_cls["line"], last)
+
+
+def _git_blob_sha1(data: bytes) -> str:
+    """Content hash identical to ``git hash-object`` (computed in pure Python, no git subprocess)."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
 
 
 def _extract_type_name(ann: ast.AST | None) -> str:
@@ -1373,6 +1572,10 @@ def _encode_python_call(node: ast.Call, scope: str, cur_cls: str, locals_map: di
                 and isinstance(fn.value.value, ast.Name)
                 and fn.value.value.id == "self"):
             return ["self_attr", fn.value.attr, fn.attr, node.lineno, scope, cur_cls, ""]
+        if isinstance(fn.value, ast.Call):
+            ctor = _infer_value_type(fn.value, locals_map)
+            if ctor:  # ClassName(...).method(...)
+                return ["attr", "", fn.attr, node.lineno, scope, cur_cls, ctor]
         return ["other", "", fn.attr, node.lineno, scope, cur_cls, ""]
     return None
 

@@ -27,9 +27,9 @@ Tarayıcıda `mindmap-out/index.html` dosyasını açın (`1` Zihin Haritası ·
 
 ## 3 Temel Kullanım Senaryosu
 
-1. **Kod tabanını çevrimdışı anlama:** `mindmap build . -o mindmap-out --docs --cache` tek dosyada 3 sekmeli Stüdyo (`index.html`), modül bazlı Markdown dokümanları ve `code_graph.json` üretir.
+1. **Kod tabanını çevrimdışı anlama:** `mindmap build . -o mindmap-out --docs --cache` tek dosyada 3 sekmeli Stüdyo (`index.html`), modül bazlı Markdown dokümanları ve `code_graph.json` üretir (`code_graph.json` her derlemede yazılır; `--cache` `scan_cache.json` + git-blob içerik hash'i ile artımlı taramayı açar, `--no-html` ise HTML üretmeden grafı/dokümanları saniyenin altında yeniler).
 2. **Düzenlemeden önce etki alanını kontrol etme:** `mindmap query callers <Sembol>` / `tests_for` / `trace` (veya MCP üzerinden `mindmap_query`) değişiklik öncesi etki yarıçapını çıkarır.
-3. **Mimari denetim ve AI ile hata avı:** `mindmap audit` SPOF, darboğaz ve kör noktaları bulur; `mindmap flow` fonksiyon akışını inceler; `mindmap build --reviews reviews.json --report ...` AI kararlarını gömer; `mindmap diff-arch` döngü/karmaşıklık regresyonlarını yakalar.
+3. **Mimari denetim ve AI ile hata avı:** `mindmap audit` SPOF, darboğaz ve kör noktaları bulur; `mindmap flow` / `static_findings.md` sıfır token ile **bakım sinyallerini** (`HIGH_COMPLEXITY`, `DEEP_NESTING`) ve **doğrulanmamış hata-riski adaylarını** (`SWALLOWED_EXCEPTION`, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`) çıkarır; gerçek mantık/iş kuralı hatası tespiti ve doğrulaması **AI inceleme katmanında** (`mindmap_review_context` → `reviews.json` → `mindmap build --reviews reviews.json --report ...`) yapılır; `mindmap diff-arch` döngü/karmaşıklık regresyonlarını yakalar.
 
 ## Ne yapar?
 
@@ -40,8 +40,8 @@ Herhangi bir kod tabanını gösterin; tek bir **3 sekmeli çevrimdışı HTML s
 | `index.html` | Birleşik 3 sekmeli stüdyo (`1` Zihin Haritası · `2` Mimari Harita · `3` Kod Akışı) — görünümler arası tıkla-derinleş ve ortak tema |
 | `mindmap.html` | `proje → modüller → dosyalar → sınıf / fonksiyonlar`; katlanabilir, aranabilir (Ctrl+K); docstring'ler kaynak alıntısı + **AI Bağlamı Kopyala** |
 | `architecture.html` | modüller katmanlara (sunum / uygulama / domain / veri / araçlar) yerleşir; bağımlılık okları, detay çekmecesi ve adım adım *bağımlılık turu* |
-| `mindmap flow <dosya.py>` | Visustin tarzı kontrol akışı diyagramı + senkron kaynak kod + statik hata bayrakları + **AI Hata Analizi Kopyala** |
-| `static_findings.md` | Projedeki **tüm** statik bayraklar kompakt bir tabloda (Kod Akışı haritası yalnızca ilk 20 fonksiyonu gösterir). *Doğrulanmamış adaylar*: önce hata riski, AI aynı fonksiyonu incelediyse ilgili `audit_report.md` kaydıyla eşleşir |
+| `mindmap flow <dosya.py>` | Visustin tarzı kontrol akışı diyagramı + senkron kaynak kod + statik sinyaller (hata-riski adayları bakım sinyallerinin önünde sıralanır) + **AI Hata Analizi Kopyala** |
+| `static_findings.md` | Projedeki **tüm** statik sinyaller **Hata riski adayları** ve **Bakım sinyalleri** olarak ayrılmış tabloda (Kod Akışı haritası hata adaylarına öncelik vererek ilk 20 fonksiyonu gösterir). *Doğrulanmamış adaylar*: gerçek hata doğrulaması AI inceleme katmanına (`reviews.json` / `audit_report.md`) aittir |
 
 Ayrıca **herhangi bir Markdown taslağını** (araştırma notu, makale, plan) zihin haritasına çevirir.
 
@@ -90,16 +90,16 @@ mindmap build /projenizin/yolu --lang tr
 }
 ```
 
-Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer. Test dosyaları (`tests/`, `test_*.py`, `*.test.ts`, …) grafikte indekslenir ancak varsayılan olarak harita ve statik bulgulardan gizlenir (`--include-tests` ile açılır). `mindmap.config.json` içinde `"respect_gitignore": true` veya `"unexclude_dirs": ["env"]` kullanılabilir (eski sürümlerde bilinmeyen anahtarlar `unknown key` hatası verir). Ayrıntılar: [`docs/reference.md`](docs/reference.md).
+Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer. Test dosyaları (`tests/`, `test_*.py`, `*.test.ts`, …) grafikte indekslenir ancak varsayılan olarak harita ve statik bulgulardan gizlenir (`--include-tests` ile açılır). Taranan kökün altındaki örnek/veri klasörleri (`examples`, `example`, `samples`, `fixtures`, `testdata`, `test_data`, `third_party`) varsayılan olarak atlanır ve çıktıda bildirilir (`Skipped sample/fixture dirs: …`; `vendor`, `node_modules`, `dist`, `venv` gibi derleme/bağımlılık klasörleri ise her zaman sessizce hariç tutulur). Varsayılan hariç tutulan klasörleri geri açmak için `mindmap.config.json` içinde `"unexclude_dirs": ["examples", "env"]` veya `.gitignore` kuralları için `"respect_gitignore": true` kullanılabilir (eski sürümlerde bilinmeyen anahtarlar `unknown key` hatası verir). Ayrıntılar: [`docs/reference.md`](docs/reference.md).
 
 ## Komutlar
 
 | Komut | Amaç |
 | :-- | :-- |
-| `mindmap build [dizin] -o çıktı [--docs] [--refresh-readmes] [--cache] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--hotspots N] [--lang tr]` | tara → taslak → `index.html` (birleşik) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4 dosyalı doküman, + JSON). `--scope` tam `code_graph.json` grafiğini koruyup dilimi `scopes/` altına yazar; `--reviews` tek dosya veya `reviews/` klasörünü salt-okunur birleştirir |
+| `mindmap build [dizin] -o çıktı [--docs] [--refresh-readmes] [--cache] [--no-html] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--plan] [--hotspots N] [--lang tr]` | tara → `code_graph.json` (her zaman yazılır) + `index.html` (birleşik) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4 dosyalı doküman). `--cache` değişmeyen dosyaları `scan_cache.json` + içerik hash'i ile yeniden kullanır; `--no-html` HTML/akış olmadan grafı (+ dokümanları) hızlı yeniler; `--scope` dilimi `scopes/` altına yazar; `--reviews` tek dosya veya `reviews/` klasörünü salt-okunur birleştirir (`--plan` ile `--report` çıktısına topolojik düzeltme planı ekler) |
 | `mindmap merge taslak.md spec.json [--flow dosya.py] -o studio.html` | Zihin Haritası + Mimari Harita (+ isteğe bağlı Kod Akışı) tek birleşik HTML'de |
 | `mindmap flow dosya.py [fn] -o flow.html [--json]` | Visustin tarzı akış diyagramı + statik hata bayrakları + AI hata analizi promptu |
-| `mindmap report reviews.json -o rapor.md` | yapılandırılmış Markdown denetim raporu (özet tablo + bulgular + çözüm kodları) |
+| `mindmap report reviews.json -o rapor.md [-p dizin] [--plan]` | yapılandırılmış Markdown denetim raporu (özet tablo + isteğe bağlı topolojik Mermaid/etki-matrisi düzeltme planı + bulgular + çözüm kodları) |
 | `mindmap audit [dizin] [--scope ...] [--preset quick_triage\|strict_audit] [--json]` | deterministik yapısal graf tanılaması (SPOF, darboğazlar, MST, kör noktalar) |
 | `mindmap diff <base..head> [-g code_graph.json]` | git-diff etki analizi: değişen semboller, çağıranlar ve etkilenen testler |
 | `mindmap diff-arch <önce> <sonra> [--json] [--fail-on-regression]` | iki anlık görüntü arasında Tarjan SCC döngülerini, kenar ve karmaşıklık farklarını kıyaslar |
@@ -157,6 +157,7 @@ Gerçek **1.021 dosyalı, 10.473 sembollü bir Python + TypeScript kod tabanınd
 * **Yerleşik token korumaları:** Hem `content.text` hem `structuredContent` çağrı başına `16.000` karakterle (`~4k` token) sınırlandırılmıştır; çoklu sembol `mindmap_review_context` çağrıları kaynak satır bütçesini sembollere böler (`max(40, 240 // N)`); 7 araçlı MCP şeması kompakttır (toplam `~2,8k` token; Antigravity gibi tembel yükleyen istemcilerde açılış maliyeti `~35` token).
 * **MCP gerektirmeyen kademeli dokümantasyon (`--docs`):** MCP kurulmasa bile `mindmap build --docs`, `docs/modules/<modül>/` altında her modül için `@` ile bağlanabilen 4 Markdown dosyası üretir: `README.md` (`~450` tok, giriş noktaları ve modül bağımlılıkları; elle eklenen notlar yeniden derlemede korunur), `files.md` (`~1,5k` tok, dosya boyutları + 1 satırlık özetler), `graph.md` (ana semboller, `dosya:satır` çağıranlar, SQL tabloları) ve `schema.md` (`CREATE TABLE` şemaları). Antigravity, Cursor, Copilot, Claude Code veya Codex gibi tüm IDE ajanlarında yalnızca gereken katmanı bağlamaya imkân verir.
 * **Dürüst notlar:** Dosyayı baştan sona okumak yerine satır aralığı dilimleri okuyan bir ajan karşısında ham token tasarrufu %95+ yerine genellikle **%70–85** bandındadır (yine de **3–4 tur**, gecikme, düşünme tokenı ve bağlam bozulması tasarrufu sağlar). Prompt caching tekrarlı turların giriş maliyetini düşürse de daha az tur toplam faturalanan çağrıyı azaltır. Düzenleyeceğiniz 50 satırlık tek bir dosyayı zaten biliyorsanız doğrudan okuyup düzenleyin; `mindmap-design` asıl farkını **100–5.000+ dosyalı repolarda** etki analizi, kod inceleme, bug triyajı ve keşifte gösterir.
+* **Kendi ortamınızda yeniden üretin:** [`benchmarks/token_bench.py`](benchmarks/token_bench.py) betiği hem **Tam Dosya** hem **Hedefli Satır Dilimi (Targeted-Slice)** tabanlarına karşı gerçek MCP çıktılarını ölçer (`python benchmarks/token_bench.py --repo . --markdown`, `python benchmarks/token_bench.py --markdown` veya `--repo /open-webui/yolu`); ham sonuçlar [`benchmarks/results_self.json`](benchmarks/results_self.json) ve [`benchmarks/results_synthetic_1020.json`](benchmarks/results_synthetic_1020.json) dosyalarındadır (bu reponun kendisinde hedefli satır dilimi tabanına karşı dahi **-%74 ile -%85** ham, **-%73 ile -%84** kümülatif tasarruf; tur sayıları görev başına modellenmiş sabit iş akışıdır, karakter/token hacimleri ise doğrudan repo ve canlı MCP çıktıları üzerinden ölçülmüştür).
 
 ## Güvenlik ve gizlilik
 

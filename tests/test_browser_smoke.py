@@ -164,6 +164,11 @@ class BrowserSmokeTests(unittest.TestCase):
             self.assertEqual(header_disp, "none")
 
             page.locator("#tabFlow").click()
+            flow_frame = page.frame_locator("#frameFlow")
+            flow_frame.locator("#explorerPane").wait_for(state="attached", timeout=10000)
+            self.assertGreater(flow_frame.locator("#fileList .file-item").count(), 0)
+            flow_frame.locator("#btnSortFlags").click()
+            flow_frame.locator("#btnSortFixOrder").click()
             page.locator("#tabMindmap").click()
             mind_frame = page.frame_locator("#frameMindmap")
             mind_frame.locator("body.in-studio").wait_for(state="attached", timeout=10000)

@@ -35,6 +35,23 @@ def _lang(lang: str) -> str:
     return lang if _LANG_RE.match(lang or "") else "en"
 
 
+def _normalize_depends_on(raw_deps: Any) -> tuple[list[str], bool]:
+    if raw_deps is None:
+        return [], False
+    if not isinstance(raw_deps, list):
+        return [], True
+    cleaned: list[str] = []
+    invalid = False
+    for entry in raw_deps:
+        if not isinstance(entry, str) or not entry.strip():
+            invalid = True
+            continue
+        val = entry.strip()
+        if val not in cleaned:
+            cleaned.append(val)
+    return cleaned, invalid
+
+
 def _normalize_review_items(raw: Any, source: str | Path) -> list[dict[str, Any]]:
     if not isinstance(raw, list):
         raise ValueError(f"Reviews payload must be a JSON array of objects ({source})")
@@ -51,7 +68,8 @@ def _normalize_review_items(raw: Any, source: str | Path) -> list[dict[str, Any]
         line_val = int(raw_line) if isinstance(raw_line, int) and not isinstance(raw_line, bool) else None
         raw_occ = item.get("occurrence")
         occ_val = int(raw_occ) if isinstance(raw_occ, int) and not isinstance(raw_occ, bool) and raw_occ >= 1 else None
-        normalized.append({
+        deps_list, bad_deps = _normalize_depends_on(item.get("depends_on"))
+        entry_dict: dict[str, Any] = {
             "code": str(item.get("code", "")),
             "target": str(item.get("target", "")),
             "file": str(item.get("file", "")),
@@ -66,7 +84,12 @@ def _normalize_review_items(raw: Any, source: str | Path) -> list[dict[str, Any]
             "before": str(item.get("before", "")),
             "after": str(item.get("after", "")),
             "resolved_target": str(item.get("resolved_target", "")),
-        })
+            "depends_on": deps_list,
+            "phase": str(item.get("phase") or "").strip(),
+        }
+        if bad_deps:
+            entry_dict["_invalid_depends_on"] = True
+        normalized.append(entry_dict)
     return normalized
 
 
@@ -96,9 +119,15 @@ def load_reviews(reviews: list[dict[str, Any]] | str | Path | None) -> list[dict
             colliding = {code for code, stems in code_sources.items() if len(stems) > 1}
             merged: list[dict[str, Any]] = []
             for stem, items in per_file:
+                local_codes = {e["code"] for e in items if e["code"]}
                 for entry in items:
                     if entry["code"] in colliding:
                         entry["code"] = f"{stem}:{entry['code']}"
+                    if entry.get("depends_on"):
+                        entry["depends_on"] = [
+                            f"{stem}:{dep}" if (dep in colliding and dep in local_codes) else dep
+                            for dep in entry["depends_on"]
+                        ]
                     merged.append(entry)
             return merged
         if not path.is_file():
@@ -166,6 +195,305 @@ def _qual_sym_name(sym: dict[str, Any]) -> str:
     return f"{sym['parent']}.{sym['name']}" if sym.get("parent") else str(sym["name"])
 
 
+def _int_line(val: Any) -> int | None:
+    return val if isinstance(val, int) and not isinstance(val, bool) else None
+
+
+def _resolve_review_file(
+    rel: str,
+    graph_files: dict[str, Any] | None,
+    graph_keys: list[str],
+    root_path: Path | None,
+    file_cache: dict[str, list[str] | None],
+) -> tuple[str | None, str, list[str] | None, bool]:
+    matched_rel: str | None = None
+    if graph_files is not None:
+        if rel in graph_files:
+            matched_rel = rel
+        else:
+            suffix_hits = [k for k in graph_keys if k.endswith("/" + rel) or rel.endswith("/" + k)]
+            if len(suffix_hits) == 1:
+                matched_rel = suffix_hits[0]
+
+    eff_rel = matched_rel or rel
+    disk_lines: list[str] | None = None
+    if root_path is not None:
+        if eff_rel not in file_cache:
+            file_cache[eff_rel] = _safe_read_source_lines(root_path, eff_rel)
+        disk_lines = file_cache[eff_rel]
+
+    missing = (graph_files is not None or root_path is not None) and matched_rel is None and disk_lines is None
+    return matched_rel, eff_rel, disk_lines, missing
+
+
+def _validate_before_snippet(
+    review: dict[str, Any],
+    label: str,
+    eff_rel: str,
+    disk_lines: list[str] | None,
+    *,
+    strict: bool,
+    require_before: bool,
+    snap_lines: bool,
+    snap_window: int,
+    errors: list[dict[str, Any]],
+    warnings: list[dict[str, Any]],
+    adjustments: list[dict[str, Any]],
+) -> None:
+    before_raw = (review.get("before") or "").strip()
+    if before_raw and disk_lines is not None:
+        snips = _find_snippet_lines(disk_lines, before_raw)
+        if not snips:
+            errors.append({
+                "code": "BEFORE_NOT_FOUND",
+                "review": label,
+                "file": eff_rel,
+                "message": f"{label}: 'before' snippet not found in {eff_rel}",
+            })
+            return
+        cited = _int_line(review.get("line"))
+        best_line = min(snips, key=lambda ln: abs(ln - cited)) if cited is not None else snips[0]
+        if cited is None:
+            review["line"] = best_line
+            adjustments.append({
+                "code": "LINE_FILLED",
+                "review": label,
+                "file": eff_rel,
+                "line": best_line,
+                "message": f"{label}: filled {eff_rel} line L{best_line} from 'before' snippet",
+            })
+        elif cited != best_line:
+            if snap_lines and abs(best_line - cited) <= snap_window:
+                review["line"] = best_line
+                warnings.append({
+                    "code": "LINE_SNAPPED",
+                    "review": label,
+                    "file": eff_rel,
+                    "line": best_line,
+                    "message": f"{label}: snapped {eff_rel} line L{cited} -> L{best_line} via 'before' snippet",
+                })
+            else:
+                errors.append({
+                    "code": "BEFORE_LINE_MISMATCH",
+                    "review": label,
+                    "file": eff_rel,
+                    "line": best_line,
+                    "message": f"{label}: 'before' snippet found at {eff_rel}:{best_line}, too far from cited L{cited}",
+                })
+        return
+
+    if not before_raw and (require_before or strict) and review.get("verdict") in ("bug", "risk") and review.get("line") is not None:
+        errors.append({
+            "code": "MISSING_BEFORE_SNIPPET",
+            "review": label,
+            "file": eff_rel,
+            "line": review.get("line"),
+            "message": f"{label}: bug/risk review at {eff_rel}:{review['line']} requires a verbatim 'before' source snippet under --strict-reviews",
+        })
+
+
+def _enclosing_symbols(syms: list[dict[str, Any]], rline: int | None) -> list[dict[str, Any]]:
+    if rline is None:
+        return []
+    return sorted(
+        (s for s in syms if int(s["line"]) <= rline <= int(s.get("end_line") or s["line"])),
+        key=lambda s: (int(s.get("end_line") or s["line"]) - int(s["line"]), -int(s["line"])),
+    )
+
+
+def _match_target_symbols(syms: list[dict[str, Any]], target: str, stem: str) -> list[dict[str, Any]]:
+    matches: list[dict[str, Any]] = []
+    for s in syms:
+        qual = _qual_sym_name(s)
+        cands = {qual, str(s["name"]), str(s.get("id") or ""), f"{stem}.{qual}"}
+        if "." not in qual:
+            cands.add(f"{stem}.{s['name']}")
+        if target in cands:
+            matches.append(s)
+    return matches
+
+
+def _select_best_symbol(sym_matches: list[dict[str, Any]], rline: int | None) -> dict[str, Any]:
+    msym = sym_matches[0]
+    if rline is not None and len(sym_matches) > 1:
+        for cand_s in sym_matches:
+            cs = int(cand_s["line"])
+            ce = int(cand_s.get("end_line") or cs)
+            if cs - 2 <= rline <= ce:
+                return cand_s
+    return msym
+
+
+def _try_enclosing_fallback(
+    finfo: dict[str, Any],
+    enclosing: list[dict[str, Any]],
+    target: str,
+    disk_lines: list[str] | None,
+) -> str:
+    if finfo.get("lang") == "python" or not enclosing:
+        return ""
+    enc0 = enclosing[0]
+    enc_qual = _qual_sym_name(enc0)
+    leaf = target.rsplit(".", 1)[-1]
+    if not (target.startswith(enc_qual + ".") or "." not in target):
+        return ""
+    if disk_lines is not None:
+        lo = max(0, int(enc0["line"]) - 1)
+        hi = min(len(disk_lines), int(enc0.get("end_line") or enc0["line"]))
+        if not any(leaf in ln for ln in disk_lines[lo:hi]):
+            return ""
+    return enc_qual
+
+
+def _validate_review_target(
+    review: dict[str, Any],
+    label: str,
+    target: str,
+    matched_rel: str,
+    eff_rel: str,
+    rline: int | None,
+    finfo: dict[str, Any],
+    disk_lines: list[str] | None,
+    *,
+    strict: bool,
+    errors: list[dict[str, Any]],
+    warnings: list[dict[str, Any]],
+    adjustments: list[dict[str, Any]],
+) -> None:
+    syms = finfo.get("symbols") or []
+    routes = finfo.get("routes") or []
+    enclosing = _enclosing_symbols(syms, rline)
+    sym_matches = _match_target_symbols(syms, target, Path(matched_rel).stem)
+
+    if sym_matches:
+        msym = _select_best_symbol(sym_matches, rline)
+        s_start = int(msym["line"])
+        s_end = int(msym.get("end_line") or s_start)
+        if rline is not None and s_end > s_start and not (s_start - 2 <= rline <= s_end):
+            hint = ""
+            if enclosing:
+                enc0 = enclosing[0]
+                hint = f"; L{rline} is inside '{_qual_sym_name(enc0)}' (L{enc0['line']}-{enc0.get('end_line', enc0['line'])})"
+            issue = {
+                "code": "LINE_OUTSIDE_TARGET",
+                "review": label,
+                "file": eff_rel,
+                "line": rline,
+                "message": f"{label}: line L{rline} is outside target '{_qual_sym_name(msym)}' (L{s_start}-{s_end}) in {eff_rel}{hint}",
+            }
+            (errors if strict else warnings).append(issue)
+        return
+
+    if any(target.lower() == str(rt.get("route") or "").lower() for rt in routes):
+        return
+
+    resolved_fb = _try_enclosing_fallback(finfo, enclosing, target, disk_lines)
+    if resolved_fb:
+        review["resolved_target"] = resolved_fb
+        adjustments.append({
+            "code": "TARGET_FALLBACK_ENCLOSING",
+            "review": label,
+            "file": eff_rel,
+            "line": rline,
+            "message": f"{label}: mapped '{target}' -> enclosing '{resolved_fb}' in {eff_rel}",
+        })
+        return
+
+    if enclosing:
+        enc0 = enclosing[0]
+        hint = f" (L{rline} is inside '{_qual_sym_name(enc0)}' L{enc0['line']}-{enc0.get('end_line', enc0['line'])})"
+    else:
+        avail = [_qual_sym_name(s) for s in syms[:5]]
+        hint = f" (available: {', '.join(avail)})" if avail else ""
+    errors.append({
+        "code": "TARGET_NOT_FOUND",
+        "review": label,
+        "file": eff_rel,
+        "line": rline,
+        "message": f"{label}: target '{target}' not found in {eff_rel}{hint}",
+    })
+
+
+def _find_dependency_cycle(dep_graph: dict[str, list[str]]) -> list[str]:
+    state: dict[str, int] = {}
+    stack: list[str] = []
+
+    def dfs(node: str) -> list[str]:
+        state[node] = 1
+        stack.append(node)
+        for nxt in dep_graph.get(node, ()):
+            st = state.get(nxt, 0)
+            if st == 1:
+                idx = stack.index(nxt)
+                return [*stack[idx:], nxt]
+            if st == 0:
+                cyc = dfs(nxt)
+                if cyc:
+                    return cyc
+        stack.pop()
+        state[node] = 2
+        return []
+
+    for code in sorted(dep_graph):
+        if state.get(code, 0) == 0:
+            found = dfs(code)
+            if found:
+                return found
+    return []
+
+
+def _validate_review_dependencies(reviews: list[dict[str, Any]], errors: list[dict[str, Any]]) -> None:
+    known_codes = {str(r.get("code") or "").strip() for r in reviews if str(r.get("code") or "").strip()}
+    dep_graph: dict[str, list[str]] = {}
+
+    for idx, r in enumerate(reviews, 1):
+        code = str(r.get("code") or "").strip()
+        label = code or str(r.get("target") or f"#{idx}")
+        rel = _norm_review_rel(r.get("file"))
+        if r.get("_invalid_depends_on"):
+            errors.append({
+                "code": "INVALID_DEPENDS_ON",
+                "review": label,
+                "file": rel,
+                "message": f"{label}: 'depends_on' must be a list of non-empty finding code strings",
+            })
+        raw_deps = r.get("depends_on")
+        if not isinstance(raw_deps, list) or not raw_deps:
+            continue
+        valid_edges: list[str] = []
+        for dep in raw_deps:
+            dep_code = str(dep).strip()
+            if not dep_code:
+                continue
+            if code and dep_code == code:
+                errors.append({
+                    "code": "SELF_DEPENDENCY",
+                    "review": label,
+                    "file": rel,
+                    "message": f"{label}: finding cannot list itself in 'depends_on'",
+                })
+            elif dep_code not in known_codes:
+                errors.append({
+                    "code": "UNKNOWN_DEPENDS_ON",
+                    "review": label,
+                    "file": rel,
+                    "message": f"{label}: 'depends_on' references unknown finding code '{dep_code}'",
+                })
+            else:
+                valid_edges.append(dep_code)
+        if code and valid_edges:
+            dep_graph.setdefault(code, []).extend(valid_edges)
+
+    cycle = _find_dependency_cycle(dep_graph)
+    if cycle:
+        errors.append({
+            "code": "DEPENDENCY_CYCLE",
+            "review": cycle[0],
+            "file": "",
+            "message": f"depends_on cycle detected: {' -> '.join(cycle)}",
+        })
+
+
 def validate_reviews(
     reviews: list[dict[str, Any]],
     graph_files: dict[str, Any] | None = None,
@@ -192,25 +520,10 @@ def validate_reviews(
         if not rel:
             continue
 
-        matched_rel: str | None = None
-        if graph_files is not None:
-            if rel in graph_files:
-                matched_rel = rel
-            else:
-                suffix_hits = [k for k in graph_keys if k.endswith("/" + rel) or rel.endswith("/" + k)]
-                if len(suffix_hits) == 1:
-                    matched_rel = suffix_hits[0]
-
-        eff_rel = matched_rel or rel
-        disk_lines: list[str] | None = None
-        if root_path is not None:
-            if eff_rel not in file_cache:
-                file_cache[eff_rel] = _safe_read_source_lines(root_path, eff_rel)
-            disk_lines = file_cache[eff_rel]
-
-        if (graph_files is not None and matched_rel is None and disk_lines is None) or (
-            root_path is not None and disk_lines is None and matched_rel is None
-        ):
+        matched_rel, eff_rel, disk_lines, missing = _resolve_review_file(
+            rel, graph_files, graph_keys, root_path, file_cache
+        )
+        if missing:
             errors.append({
                 "code": "FILE_NOT_FOUND",
                 "review": label,
@@ -219,56 +532,14 @@ def validate_reviews(
             })
             continue
 
-        before_raw = (r.get("before") or "").strip()
-        if before_raw and disk_lines is not None:
-            snips = _find_snippet_lines(disk_lines, before_raw)
-            if not snips:
-                errors.append({
-                    "code": "BEFORE_NOT_FOUND",
-                    "review": label,
-                    "file": eff_rel,
-                    "message": f"{label}: 'before' snippet not found in {eff_rel}",
-                })
-            else:
-                cited = r.get("line") if isinstance(r.get("line"), int) and not isinstance(r.get("line"), bool) else None
-                best_line = min(snips, key=lambda ln: abs(ln - cited)) if cited is not None else snips[0]
-                if cited is None:
-                    r["line"] = best_line
-                    adjustments.append({
-                        "code": "LINE_FILLED",
-                        "review": label,
-                        "file": eff_rel,
-                        "line": best_line,
-                        "message": f"{label}: filled {eff_rel} line L{best_line} from 'before' snippet",
-                    })
-                elif cited != best_line:
-                    if snap_lines and abs(best_line - cited) <= snap_window:
-                        r["line"] = best_line
-                        warnings.append({
-                            "code": "LINE_SNAPPED",
-                            "review": label,
-                            "file": eff_rel,
-                            "line": best_line,
-                            "message": f"{label}: snapped {eff_rel} line L{cited} -> L{best_line} via 'before' snippet",
-                        })
-                    else:
-                        errors.append({
-                            "code": "BEFORE_LINE_MISMATCH",
-                            "review": label,
-                            "file": eff_rel,
-                            "line": best_line,
-                            "message": f"{label}: 'before' snippet found at {eff_rel}:{best_line}, too far from cited L{cited}",
-                        })
-        elif not before_raw and (require_before or strict) and r.get("verdict") in ("bug", "risk") and r.get("line") is not None:
-            errors.append({
-                "code": "MISSING_BEFORE_SNIPPET",
-                "review": label,
-                "file": eff_rel,
-                "line": r.get("line"),
-                "message": f"{label}: bug/risk review at {eff_rel}:{r['line']} requires a verbatim 'before' source snippet under --strict-reviews",
-            })
+        _validate_before_snippet(
+            r, label, eff_rel, disk_lines,
+            strict=strict, require_before=require_before,
+            snap_lines=snap_lines, snap_window=snap_window,
+            errors=errors, warnings=warnings, adjustments=adjustments,
+        )
 
-        rline = r.get("line") if isinstance(r.get("line"), int) and not isinstance(r.get("line"), bool) else None
+        rline = _int_line(r.get("line"))
         max_lines = len(disk_lines) if disk_lines is not None else int((graph_files or {}).get(eff_rel, {}).get("lines") or 0)
         if rline is not None and max_lines > 0 and not (1 <= rline <= max_lines):
             errors.append({
@@ -282,89 +553,12 @@ def validate_reviews(
 
         target = str(r.get("target") or "").strip()
         if graph_files is not None and matched_rel is not None and target:
-            finfo = graph_files[matched_rel]
-            syms = finfo.get("symbols") or []
-            routes = finfo.get("routes") or []
-            stem = Path(matched_rel).stem
+            _validate_review_target(
+                r, label, target, matched_rel, eff_rel, rline, graph_files[matched_rel], disk_lines,
+                strict=strict, errors=errors, warnings=warnings, adjustments=adjustments,
+            )
 
-            enclosing: list[dict[str, Any]] = []
-            if rline is not None:
-                enclosing = sorted(
-                    (s for s in syms if int(s["line"]) <= rline <= int(s.get("end_line") or s["line"])),
-                    key=lambda s: (int(s.get("end_line") or s["line"]) - int(s["line"]), -int(s["line"])),
-                )
-
-            sym_matches: list[dict[str, Any]] = []
-            for s in syms:
-                qual = _qual_sym_name(s)
-                cands = {qual, str(s["name"]), str(s.get("id") or ""), f"{stem}.{qual}"}
-                if "." not in qual:
-                    cands.add(f"{stem}.{s['name']}")
-                if target in cands:
-                    sym_matches.append(s)
-
-            route_match = any(target.lower() == str(rt.get("route") or "").lower() for rt in routes)
-
-            if sym_matches:
-                msym = sym_matches[0]
-                if rline is not None and len(sym_matches) > 1:
-                    for cand_s in sym_matches:
-                        cs = int(cand_s["line"])
-                        ce = int(cand_s.get("end_line") or cs)
-                        if cs - 2 <= rline <= ce:
-                            msym = cand_s
-                            break
-                s_start = int(msym["line"])
-                s_end = int(msym.get("end_line") or s_start)
-                if rline is not None and s_end > s_start and not (s_start - 2 <= rline <= s_end):
-                    hint = ""
-                    if enclosing:
-                        enc0 = enclosing[0]
-                        hint = f"; L{rline} is inside '{_qual_sym_name(enc0)}' (L{enc0['line']}-{enc0.get('end_line', enc0['line'])})"
-                    issue = {
-                        "code": "LINE_OUTSIDE_TARGET",
-                        "review": label,
-                        "file": eff_rel,
-                        "line": rline,
-                        "message": f"{label}: line L{rline} is outside target '{_qual_sym_name(msym)}' (L{s_start}-{s_end}) in {eff_rel}{hint}",
-                    }
-                    (errors if strict else warnings).append(issue)
-            elif not route_match:
-                resolved_fb = ""
-                if finfo.get("lang") != "python" and enclosing:
-                    enc0 = enclosing[0]
-                    enc_qual = _qual_sym_name(enc0)
-                    leaf = target.rsplit(".", 1)[-1]
-                    if target.startswith(enc_qual + ".") or "." not in target:
-                        in_body = True
-                        if disk_lines is not None:
-                            lo = max(0, int(enc0["line"]) - 1)
-                            hi = min(len(disk_lines), int(enc0.get("end_line") or enc0["line"]))
-                            in_body = any(leaf in ln for ln in disk_lines[lo:hi])
-                        if in_body:
-                            resolved_fb = enc_qual
-                            r["resolved_target"] = resolved_fb
-                            adjustments.append({
-                                "code": "TARGET_FALLBACK_ENCLOSING",
-                                "review": label,
-                                "file": eff_rel,
-                                "line": rline,
-                                "message": f"{label}: mapped '{target}' -> enclosing '{resolved_fb}' in {eff_rel}",
-                            })
-                if not resolved_fb:
-                    if enclosing:
-                        enc0 = enclosing[0]
-                        hint = f" (L{rline} is inside '{_qual_sym_name(enc0)}' L{enc0['line']}-{enc0.get('end_line', enc0['line'])})"
-                    else:
-                        avail = [_qual_sym_name(s) for s in syms[:5]]
-                        hint = f" (available: {', '.join(avail)})" if avail else ""
-                    errors.append({
-                        "code": "TARGET_NOT_FOUND",
-                        "review": label,
-                        "file": eff_rel,
-                        "line": rline,
-                        "message": f"{label}: target '{target}' not found in {eff_rel}{hint}",
-                    })
+    _validate_review_dependencies(reviews, errors)
 
     return {
         "errors": errors,
