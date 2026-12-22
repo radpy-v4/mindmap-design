@@ -3,23 +3,27 @@
     "code": "SHOP-01",
     "target": "OrderService.process_checkout",
     "file": "src/shop/services/orders.py",
-    "line": 53,
+    "line": 52,
     "verdict": "bug",
+    "phase": 2,
+    "depends_on": ["SHOP-05"],
     "title": "Payment TimeoutError is swallowed before persisting order",
     "explanation": "Catching TimeoutError with pass lets repo.save(order) run even when payment failed or timed out, creating an unpaid confirmed order.",
     "suggestion": "Abort checkout and release reserved stock if payments.charge raises TimeoutError.",
-    "before": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError:\n    pass",
-    "after": "try:\n    self.payments.charge(customer_id, order.total)\nexcept TimeoutError as exc:\n    raise RuntimeError(\"Payment timed out; order not saved\") from exc"
+    "before": "        try:\n            self.payments.charge(customer_id, order.total)\n        except TimeoutError:\n            pass",
+    "after": "        try:\n            self.payments.charge(customer_id, order.total)\n        except TimeoutError as exc:\n            raise RuntimeError(\"Payment timed out; order not saved\") from exc"
   },
   {
     "code": "SHOP-02",
     "target": "OrderService.process_checkout",
     "file": "src/shop/services/orders.py",
-    "line": 59,
+    "line": 58,
     "verdict": "risk",
+    "phase": 2,
     "title": "Silent exception swallow when sending receipt email",
     "explanation": "Receipt delivery failures are ignored via except Exception: pass without logging or queuing a retry.",
-    "suggestion": "Log a warning with order context so failed notifications can be retried."
+    "suggestion": "Log a warning with order context so failed notifications can be retried.",
+    "before": "        try:\n            self.notifier.send_receipt(customer_id, order.total)\n        except Exception:\n            pass"
   },
   {
     "code": "SHOP-03",
@@ -41,5 +45,18 @@
     "title": "Missing idempotency key on POST /checkout",
     "explanation": "Retrying POST /checkout after a network timeout can charge the customer twice because no idempotency key is checked or persisted.",
     "suggestion": "Accept an Idempotency-Key header and deduplicate checkout requests before calling OrderService.process_checkout."
+  },
+  {
+    "code": "SHOP-05",
+    "target": "OrderRepository.save",
+    "file": "src/shop/db/repository.py",
+    "line": 16,
+    "verdict": "bug",
+    "phase": 1,
+    "title": "Non-atomic multi-table insert in OrderRepository.save without transaction rollback",
+    "explanation": "Inserting into orders and looping over order_items without a transaction context leaves partial orphan orders if any line insert fails before commit.",
+    "suggestion": "Wrap the orders + order_items inserts inside `with self.conn:` so SQLite commits atomically or rolls back on failure.",
+    "before": "        cur = self.conn.execute(\"INSERT INTO orders (customer_id, total) VALUES (?, ?)\", (order.customer_id, order.total))\n        for item in order.items:\n            self.conn.execute(\"INSERT INTO order_items (order_id, sku, quantity, unit_price) VALUES (?, ?, ?, ?)\",\n                              (cur.lastrowid, item.sku, item.quantity, item.unit_price))\n        self.conn.commit()",
+    "after": "        with self.conn:\n            cur = self.conn.execute(\"INSERT INTO orders (customer_id, total) VALUES (?, ?)\", (order.customer_id, order.total))\n            for item in order.items:\n                self.conn.execute(\"INSERT INTO order_items (order_id, sku, quantity, unit_price) VALUES (?, ?, ?, ?)\",\n                                  (cur.lastrowid, item.sku, item.quantity, item.unit_price))"
   }
 ]

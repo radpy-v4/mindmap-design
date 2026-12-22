@@ -380,10 +380,22 @@ def cmd_flow(args: argparse.Namespace) -> int:
                 "routes": [],
             }
         }
+        def _matches_src(r: dict[str, Any]) -> bool:
+            rf = (r.get("file") or "").replace("\\", "/")
+            return not rf or rf == src.name or rf.endswith("/" + src.name)
+
+        all_codes = {str(r.get("code") or "").strip() for r in reviews if str(r.get("code") or "").strip()}
+        local_codes = {str(r.get("code") or "").strip() for r in reviews if _matches_src(r) and str(r.get("code") or "").strip()}
         rel_reviews = [
-            {**r, "file": src.name} if (r.get("file") or "").replace("\\", "/").endswith("/" + src.name) or (r.get("file") or "") == src.name else r
+            {
+                **r,
+                "file": src.name if (r.get("file") or "") else "",
+                "depends_on": [
+                    d for d in (r.get("depends_on") or []) if d in local_codes or d not in all_codes
+                ],
+            }
             for r in reviews
-            if not r.get("file") or (r.get("file") or "").replace("\\", "/").endswith("/" + src.name) or (r.get("file") or "") == src.name
+            if _matches_src(r)
         ]
         flow_graph_files[src.name] = flow_graph_files[src_posix]
         if not _run_review_validation(rel_reviews, flow_graph_files, src_resolved.parent, strict=strict_rev):

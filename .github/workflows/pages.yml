@@ -39,7 +39,7 @@ jobs:
           cp -r examples/sample-shop-out/. _site/
           cp -r examples/open-webui-demo/. _site/open-webui/
           python -c "from pathlib import Path; from tests.synthetic_fixture import generate_synthetic_project, write_synthetic_reviews; generate_synthetic_project(Path('/tmp/synthetic-demo')); write_synthetic_reviews(Path('/tmp/synthetic-reviews.json'))"
-          python mindmap.py build /tmp/synthetic-demo -o _site/synthetic --name "Enterprise Demo (1,000+ Files)" --docs --reviews /tmp/synthetic-reviews.json --report _site/synthetic/audit_report.md
+          python mindmap.py build /tmp/synthetic-demo -o _site/synthetic --name "Enterprise Demo (1,000+ Files)" --docs --reviews /tmp/synthetic-reviews.json --report _site/synthetic/audit_report.md --plan --strict-reviews
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
