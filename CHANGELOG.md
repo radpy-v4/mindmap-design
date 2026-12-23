@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.5.2] - 2026-12-23
+
+### Fixed
+
+- **Python 3.9 compatibility:** the `_AddMatchFn` runtime type alias in `mindmap_design/query/search.py` used PEP 604 `X | None`, which is evaluated at import time (not covered by `from __future__ import annotations`) and made `import mindmap_design` fail on Python 3.9 with `TypeError: unsupported operand type(s) for |`. Replaced with `Optional[...]`. 2.5.1 was tagged but not published to PyPI; 2.5.2 is the first published release containing the 2.5.1 changes below.
+
 ## [2.5.1] - 2026-12-22
 
 ### Fixed
