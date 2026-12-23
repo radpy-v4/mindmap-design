@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Optional
 
 from ..scanner import match_route_url
 from ._base import _SEARCH_PREFIXES, _symbol_id
@@ -12,7 +12,9 @@ from .overview import _module_bucket
 
 # --------------------------------------------------------------------------- search
 
-_AddMatchFn = Callable[[int, str, str, int, str, dict[str, Any] | None], None]
+# Runtime type alias: evaluated at import time, so PEP 604 ``X | None`` would
+# break Python 3.9 even with ``from __future__ import annotations``.
+_AddMatchFn = Callable[[int, str, str, int, str, Optional[dict[str, Any]]], None]
 
 
 def _parse_search_target(target: str) -> tuple[str | None, str]:
