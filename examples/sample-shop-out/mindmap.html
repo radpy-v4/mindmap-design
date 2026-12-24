@@ -186,7 +186,9 @@
       border-top-left-radius: 12px;
       box-shadow: -10px 0 30px rgba(0,0,0,0.25);
       z-index: 90;
-      transition: right 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      visibility: hidden;
+      pointer-events: none;
+      transition: right 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.25s;
       display: flex;
       flex-direction: column;
       padding: 20px;
@@ -195,6 +197,9 @@
     }
     .side-panel.open {
       right: 0;
+      visibility: visible;
+      pointer-events: auto;
+      transition: right 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s;
     }
     .side-close {
       position: absolute;
@@ -1933,6 +1938,10 @@
 
     // INITIAL RENDER
     render(true);
+    if (searchInput && searchInput.value.trim()) {
+      const matched = jumpToNodeByQuery(searchInput.value);
+      updateSearchFeedback(searchInput.value, matched);
+    }
   </script>
 </body>
 </html>
