@@ -28,3 +28,4 @@ docs/gelecek.pdf
 # Chromium/Playwright runtime log on Windows
 debug.log
 docs/talk.md
+docs/roadmap_target_declaration.md
