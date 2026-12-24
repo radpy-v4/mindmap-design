@@ -242,6 +242,79 @@ class RemediationFlowB1Tests(unittest.TestCase):
         }
         self.assertEqual(queue_helpers, {}, f"flow.py queue helpers with CC >= 20: {queue_helpers}")
 
+    def test_single_file_flow_strict_reviews_accepts_cross_file_depends_on_and_rejects_unknown(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            proj = Path(tmp)
+            _seed_three_layer_repo(proj)
+            rev_path = proj / "reviews.json"
+            rev_path.write_text(
+                json.dumps(
+                    [
+                        {
+                            "code": "DB-01",
+                            "file": "db/repo.py",
+                            "target": "Repo.save",
+                            "line": 2,
+                            "verdict": "bug",
+                            "title": "Swallowed flush error",
+                            "before": "        try:\n            self._flush(payload)\n        except Exception:\n            pass",
+                        },
+                        {
+                            "code": "ORD-01",
+                            "file": "services/orders.py",
+                            "target": "place_order",
+                            "line": 4,
+                            "verdict": "bug",
+                            "depends_on": ["DB-01"],
+                            "title": "Swallowed save error",
+                            "before": "    try:\n        Repo().save(data)\n    except Exception:\n        pass",
+                        },
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            out_flow = proj / "orders_flow.html"
+            code, out = _run_cli(
+                "flow",
+                str(proj / "services" / "orders.py"),
+                "--reviews",
+                str(rev_path),
+                "-o",
+                str(out_flow),
+                "--strict-reviews",
+            )
+            self.assertEqual(code, 0, out)
+
+            bad_rev = proj / "bad_reviews.json"
+            bad_rev.write_text(
+                json.dumps(
+                    [
+                        {
+                            "code": "ORD-01",
+                            "file": "services/orders.py",
+                            "target": "place_order",
+                            "line": 4,
+                            "verdict": "bug",
+                            "depends_on": ["NONEXISTENT-99"],
+                            "title": "Swallowed save error",
+                            "before": "    try:\n        Repo().save(data)\n    except Exception:\n        pass",
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            code2, out2 = _run_cli(
+                "flow",
+                str(proj / "services" / "orders.py"),
+                "--reviews",
+                str(bad_rev),
+                "-o",
+                str(out_flow),
+                "--strict-reviews",
+            )
+            self.assertNotEqual(code2, 0, out2)
+            self.assertIn("NONEXISTENT-99", out2)
+
 
 if __name__ == "__main__":
     unittest.main()

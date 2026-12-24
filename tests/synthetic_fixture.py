@@ -230,6 +230,19 @@ def write_synthetic_reviews(path: Path) -> Path:
             "explanation": "Retrying POST /api/orders after a timeout can double-charge the customer.",
             "suggestion": "Require an Idempotency-Key header and deduplicate requests before CheckoutPipeline.",
         },
+        {
+            "code": "SYN-05",
+            "target": "post_order",
+            "file": "src/app/api/orders_api.py",
+            "line": 9,
+            "verdict": "risk",
+            "phase": 3,
+            "depends_on": ["SYN-01"],
+            "title": "Unmapped RuntimeError on POST /api/orders leaks 500 instead of 504 Gateway Timeout",
+            "explanation": "Once CheckoutPipeline raises on payment timeout (SYN-01), post_order lets unhandled exceptions bubble as generic 500 errors without translating payment timeouts.",
+            "suggestion": "Catch payment timeout errors in post_order (after SYN-01 is fixed) and return HTTP 504.",
+            "before": "def post_order(customer_id: str, items: list):\n    return CheckoutPipeline(BaseRepo()).execute_checkout(customer_id, items)",
+        },
     ]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(reviews, indent=2), encoding="utf-8")

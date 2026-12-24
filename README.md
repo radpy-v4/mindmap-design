@@ -55,11 +55,11 @@ Supported code: **Python-first** (deep AST symbols/imports/routes, Visustin-styl
 
 ![MindMap Design Walkthrough — 1,000+ File Project](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/demo.gif)
 
-*15-second walkthrough of the offline 3-tab studio (`1` Mind Map → `2` Architecture Map + Diagnostics Mode & Node Focus → `3` Flow Map → Theme Sync) on a 1,019-file, 3,751-symbol synthetic project.*
+*15-second walkthrough of the offline 3-tab studio (`1` Mind Map → `2` Architecture Map + Remediation Tour & Diagnostics Mode → `3` 3-Pane Flow Map → Theme Sync) on a 1,019-file, 3,751-symbol synthetic project.*
 
 </div>
 
-| Mind Map (`Ctrl+K` Search & Grounded Panel) | Architecture Map (Diagnostics Mode, Bridges & Focus) | Control-Flow Map (Top 20 of 2,740 Functions) |
+| Mind Map (`Ctrl+K` Search & Grounded Panel) | Architecture Map (Remediation Tour, Diagnostics & Focus) | 3-Pane Control-Flow Map (`Core→UI` Explorer & CFG) |
 | :---: | :---: | :---: |
 | ![Mind Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-mindmap.png) | ![Architecture Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-architecture.png) | ![Flow Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-flow.png) |
 
