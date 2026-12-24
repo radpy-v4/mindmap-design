@@ -39,16 +39,145 @@ ENTRY_NAMES = {"main.py", "main.pyw", "__main__.py", "app.py", "manage.py", "cli
 
 TEXT = {
     "en": {"module": "Module", "file": "file", "files": "files", "classes": "classes", "functions": "functions",
-           "depends": "Depends on", "used_by": "Used by", "tables": "Tables", "tour": "Dependency tour",
+           "sym_unit": "sym", "depends": "Depends on", "used_by": "Used by", "tables": "Tables",
+           "tour": "Dependency tour",
            "tour_desc": "Follow the dependencies outward from the entry point, layer by layer.",
            "start": "Entry point", "step_start": "{a} is where execution starts.",
-           "step_next": "{a} relies on {b}."},
+           "step_next": "{a} relies on {b}.",
+           "badge_bug": "🔴 Bug", "badge_risk": "🟡 Risk", "callers_lbl": "callers"},
     "tr": {"module": "Modül", "file": "dosya", "files": "dosya", "classes": "sınıf", "functions": "fonksiyon",
-           "depends": "Bağımlı olduğu", "used_by": "Kullanan", "tables": "Tablolar", "tour": "Bağımlılık turu",
+           "sym_unit": "sem", "depends": "Bağımlı olduğu", "used_by": "Kullanan", "tables": "Tablolar",
+           "tour": "Bağımlılık turu",
            "tour_desc": "Giriş noktasından başlayarak bağımlılıkları katman katman izleyin.",
            "start": "Giriş noktası", "step_start": "{a} yürütmenin başladığı yerdir.",
-           "step_next": "{a}, {b} modüllerine dayanır."},
+           "step_next": "{a}, {b} modüllerine dayanır.",
+           "badge_bug": "🔴 Hata", "badge_risk": "🟡 Risk", "callers_lbl": "çağıran"},
 }
+
+_VERDICT_PRIORITY = {"bug": 0, "risk": 1, "info": 2, "ok": 2}
+_NOISY_METHOD_NAMES = frozenset({
+    "__init__", "__repr__", "__str__", "__len__", "__iter__", "__next__", "__enter__", "__exit__",
+    "get", "set", "run", "init", "save", "load", "read", "write", "update", "delete", "create", "render",
+})
+
+
+def _norm_rel(path: Any) -> str:
+    s = str(path or "").replace("\\", "/").strip()
+    while s.startswith("./"):
+        s = s[2:]
+    return s
+
+
+def _qual_sym_name(sym: dict[str, Any]) -> str:
+    parent = sym.get("parent") or ""
+    return f"{parent}.{sym['name']}" if parent else str(sym["name"])
+
+
+def _index_reviews_by_file(reviews: list[dict[str, Any]] | None) -> dict[str, list[dict[str, Any]]]:
+    by_file: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in reviews or []:
+        f = _norm_rel(r.get("file"))
+        if f:
+            by_file[f].append(r)
+    return by_file
+
+
+def _matching_reviews_for_file(rel: str, reviews_by_file: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    norm = _norm_rel(rel)
+    if norm in reviews_by_file:
+        return reviews_by_file[norm]
+    hits: list[dict[str, Any]] = []
+    for rfile, items in reviews_by_file.items():
+        if norm.endswith("/" + rfile) or rfile.endswith("/" + norm):
+            hits.extend(items)
+    return hits
+
+
+def _best_review_verdict(rel: str, sym: dict[str, Any], file_reviews: list[dict[str, Any]]) -> str | None:
+    if not file_reviews:
+        return None
+    qual = _qual_sym_name(sym)
+    sid = str(sym.get("id") or f"{rel}::{qual}")
+    stem = PurePosixPath(rel).stem
+    cands = {str(sym["name"]), qual, sid, f"{stem}.{qual}"}
+    s_start = int(sym.get("line") or 0)
+    s_end = int(sym.get("end_line") or s_start)
+    best: str | None = None
+    best_rank = 99
+    for r in file_reviews:
+        tgt = str(r.get("resolved_target") or r.get("target") or "").strip()
+        rline = r.get("line")
+        line_hit = (
+            isinstance(rline, int) and not isinstance(rline, bool)
+            and s_start > 0 and s_start <= rline <= s_end
+        )
+        if (tgt and tgt in cands) or line_hit:
+            v = str(r.get("verdict") or "info").lower()
+            rank = _VERDICT_PRIORITY.get(v, 2)
+            if rank < best_rank:
+                best_rank = rank
+                best = v
+    return best
+
+
+def _sym_caller_count(graph: CodeGraph, rel: str, sym: dict[str, Any]) -> int:
+    qual = _qual_sym_name(sym)
+    sid = str(sym.get("id") or f"{rel}::{qual}")
+    by_id = len(graph.callers_by_id.get(sid) or [])
+    if sym.get("kind") != "method":
+        return max(by_id, len(graph.callers.get(sym["name"]) or []))
+    if by_id > 0:
+        return by_id
+    if sym["name"] in _NOISY_METHOD_NAMES or str(sym["name"]).startswith("_"):
+        return 0
+    return len(graph.callers.get(qual) or [])
+
+
+def _rank_key_symbols(
+    graph: CodeGraph,
+    files: list[str],
+    dependents: dict[str, int],
+    reviews_by_file: dict[str, list[dict[str, Any]]],
+    t: dict[str, str],
+    *,
+    limit: int = 10,
+) -> list[str]:
+    candidates: list[tuple[tuple[int, int, int, int, int, str], str]] = []
+    for f in files:
+        file_revs = _matching_reviews_for_file(f, reviews_by_file)
+        f_dep = dependents.get(f, 0)
+        for s in graph.files[f]["symbols"]:
+            kind = s.get("kind")
+            verdict = _best_review_verdict(f, s, file_revs)
+            callers = _sym_caller_count(graph, f, s)
+            if kind == "method" and verdict is None and callers == 0:
+                continue
+            v_rank = _VERDICT_PRIORITY.get(verdict or "", 3)
+            span = max(0, int(s.get("end_line") or s.get("line") or 0) - int(s.get("line") or 0))
+            display = _qual_sym_name(s)
+            if kind != "class":
+                display = f"{display}()"
+            tags: list[str] = []
+            if verdict == "bug":
+                tags.append(f"[{t['badge_bug']}]")
+            elif verdict == "risk":
+                tags.append(f"[{t['badge_risk']}]")
+            if callers > 0:
+                tags.append(f"[{t['callers_lbl']}: {callers}]")
+            tag_str = (" " + " ".join(tags)) if tags else ""
+            entry = f"{display}{tag_str} — {f}:{s['line']}"
+            if s.get("doc"):
+                entry += f" — {s['doc']}"
+            rank = (v_rank, -callers, -f_dep, -span, int(s.get("line") or 0), entry)
+            candidates.append((rank, entry))
+    candidates.sort(key=lambda item: item[0])
+    picked: list[str] = []
+    for idx, (rank, entry) in enumerate(candidates):
+        if idx < limit or rank[0] <= 1:
+            picked.append(entry)
+        else:
+            break
+    return picked
 
 
 def _entry_module(graph: CodeGraph, modules: list[dict[str, Any]], edges: dict[tuple[str, str], int]) -> str | None:
@@ -101,9 +230,11 @@ def _build_file_level_spec(
     mod: dict[str, Any],
     cfg: Config,
     t: dict[str, str],
+    reviews: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Zoom into a single module's files and intra-module import edges when a scope has one module."""
     dependents = graph.dependents()
+    reviews_by_file = _index_reviews_by_file(reviews)
     mod_files = set(mod["files"])
     internal_out: dict[str, list[str]] = defaultdict(list)
     internal_in: dict[str, list[str]] = defaultdict(list)
@@ -180,12 +311,7 @@ def _build_file_level_spec(
         syms = [s for s in info["symbols"] if s["kind"] != "method"]
         classes = sum(1 for s in syms if s["kind"] == "class")
         funcs = len(syms) - classes
-        top = sorted((s for s in syms if s["kind"] == "class"), key=lambda s: s["line"])
-        top += [s for s in syms if s["kind"] == "function"]
-        methods = []
-        for s in top[:8]:
-            line = f"{s['name']}{'' if s['kind'] == 'class' else '()'} — {rel}:{s['line']}"
-            methods.append(f"{line} — {s['doc']}" if s["doc"] else line)
+        methods = _rank_key_symbols(graph, [rel], dependents, reviews_by_file, t, limit=10)
 
         summary_parts = [info["doc"]] if info.get("doc") else [f"{info['lines']} L, {classes} {t['classes']}, {funcs} {t['functions']}."]
         out_names = [PurePosixPath(d).name for d in sorted(internal_out.get(rel, ())) if d in shown_set]
@@ -201,7 +327,7 @@ def _build_file_level_spec(
             "id": node_ids[rel],
             "zone_id": zid,
             "title": PurePosixPath(rel).name,
-            "type": f"{info['lines']} L · {len(info['symbols'])} sym",
+            "type": f"{info['lines']} L · {len(info['symbols'])} {t['sym_unit']}",
             "file": rel,
             "loc": f"L{first_sym['line']}" if first_sym else "",
             "summary": " ".join(summary_parts),
@@ -285,7 +411,8 @@ def build_arch_spec(
 ) -> dict[str, Any]:
     t = TEXT.get(cfg.lang, TEXT["en"])
     if len(modules) == 1 and len(modules[0]["files"]) > 1:
-        return _build_file_level_spec(graph, modules[0], cfg, t)
+        return _build_file_level_spec(graph, modules[0], cfg, t, reviews=reviews)
+    reviews_by_file = _index_reviews_by_file(reviews)
     dependents = graph.dependents()
     edges = module_edges(graph, modules)
     full_modules = all_modules or modules
@@ -303,17 +430,12 @@ def build_arch_spec(
         zid, zname, zsub, zcolor = detect_layer(mod, cfg)
         zones.setdefault(zid, {"id": zid, "name": zname, "subtitle": zsub, "color": zcolor})
         files = sorted(mod["files"], key=lambda f: (-dependents.get(f, 0), -graph.files[f]["lines"], f))
-        syms = [(f, s) for f in files for s in graph.files[f]["symbols"] if s["kind"] != "method"]
-        classes = sum(1 for _, s in syms if s["kind"] == "class")
-        funcs = len(syms) - classes
+        top_syms = [(f, s) for f in files for s in graph.files[f]["symbols"] if s["kind"] != "method"]
+        classes = sum(1 for _, s in top_syms if s["kind"] == "class")
+        funcs = len(top_syms) - classes
         tables = sorted({tb for f in mod["files"] for tb in graph.files[f]["tables"]})
 
-        top = sorted(((f, s) for f, s in syms if s["kind"] == "class"), key=lambda fs: -dependents.get(fs[0], 0))
-        top += [(f, s) for f, s in syms if s["kind"] == "function"]
-        methods = []
-        for f, s in top[:8]:
-            line = f"{s['name']}{'' if s['kind'] == 'class' else '()'} — {f}:{s['line']}"
-            methods.append(f"{line} — {s['doc']}" if s["doc"] else line)
+        methods = _rank_key_symbols(graph, files, dependents, reviews_by_file, t, limit=10)
 
         summary = mod.get("desc") or f"{plural(len(mod['files']), t['file'], t['files'])}, {classes} {t['classes']}, {funcs} {t['functions']}."
         extra = []
@@ -375,6 +497,15 @@ def build_arch_spec(
     balance = compute_tree_balance(modules)
     blind = compute_blind_spots(graph_data, modules)
     owner = module_of_file(modules)
+    mod_title_by_id = {m["id"]: m["title"] for m in modules}
+    enriched_hubs: list[dict[str, Any]] = []
+    for h in blind["untested_hubs"][:8]:
+        entry = dict(h)
+        mid = owner.get(h["file"])
+        if mid:
+            entry["module_id"] = f"mod_{mid}"
+            entry["module_title"] = mod_title_by_id.get(mid, mid)
+        enriched_hubs.append(entry)
     untested_hub_nodes = sorted({
         f"mod_{owner[h['file']]}" for h in blind["untested_hubs"] if h["file"] in owner
     })
@@ -383,7 +514,7 @@ def build_arch_spec(
         "bridges": bridge_edges,
         "bottleneck_nodes": bottleneck_nodes,
         "mst_edges": mst["edges"],
-        "untested_hubs": blind["untested_hubs"][:8],
+        "untested_hubs": enriched_hubs,
         "untested_hub_nodes": untested_hub_nodes,
         "tree_balance": balance,
         "summary": {

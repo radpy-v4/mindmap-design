@@ -32,17 +32,17 @@ flowchart TD
 
 | Code | Node Role | Module | Fan-In (File / Sym) | Impacted Modules | Downstream Findings |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| `OW-RISK-03` | 🔴 HUB | Open Webui | `74 / 1` | `backend_2`, `backend_open_webui_2`, `backend_open_webui_3`, `backend_open_webui_4`, `backend_open_webui_5`, `backend_open_webui_models` (+22) | `OW-RISK-01`, `OW-RISK-02` |
-| `OW-RISK-01` | 🔴 HUB | Open Webui | `2 / 2` | `backend_open_webui_2`, `backend_open_webui_3`, `backend_open_webui_4`, `backend_open_webui_5`, `backend_open_webui_models`, `backend_open_webui_retrieval_vector` (+20) | `OW-RISK-02` |
-| `OW-RISK-02` | 🔴 HUB | Open Webui | `2 / 2` | `backend_open_webui_2`, `backend_open_webui_3`, `backend_open_webui_4`, `backend_open_webui_5`, `backend_open_webui_models`, `backend_open_webui_retrieval_vector` (+20) | — |
+| `OW-RISK-03` | 🔴 HUB | Backend / Open Webui | `74 / 1` | `backend_2`, `backend_open_webui_2`, `backend_open_webui_3`, `backend_open_webui_4`, `backend_open_webui_5`, `backend_open_webui_models` (+22) | `OW-RISK-01`, `OW-RISK-02` |
+| `OW-RISK-01` | 🔴 HUB | Backend / Open Webui | `2 / 2` | `backend_open_webui_2`, `backend_open_webui_3`, `backend_open_webui_4`, `backend_open_webui_5`, `backend_open_webui_models`, `backend_open_webui_retrieval_vector` (+20) | `OW-RISK-02` |
+| `OW-RISK-02` | 🔴 HUB | Backend / Open Webui | `2 / 2` | `backend_open_webui_2`, `backend_open_webui_3`, `backend_open_webui_4`, `backend_open_webui_5`, `backend_open_webui_models`, `backend_open_webui_retrieval_vector` (+20) | — |
 
 ### Phase & Topological Fix Order
 
 | # | Phase / Wave | Code | Severity | Node Role | Module | Location / Target | Prerequisites |
 | --: | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | 1 | `OW-RISK-03` | 🟡 Medium | 🔴 HUB | Open Webui | `backend/open_webui/config.py:2937 (load_oauth_providers)` | — |
-| 2 | 2 | `OW-RISK-01` | 🟡 Medium | 🔴 HUB | Open Webui | `backend/open_webui/main.py:1098 (chat_completion)` | `OW-RISK-03` |
-| 3 | 2 | `OW-RISK-02` | 🟡 Medium | 🔴 HUB | Open Webui | `backend/open_webui/main.py:1692 (chat_completion)` | `OW-RISK-01`, `OW-RISK-03 (graph)` |
+| 1 | 1 | `OW-RISK-03` | 🟡 Medium | 🔴 HUB | Backend / Open Webui | `backend/open_webui/config.py:2937 (load_oauth_providers)` | — |
+| 2 | 2 | `OW-RISK-01` | 🟡 Medium | 🔴 HUB | Backend / Open Webui | `backend/open_webui/main.py:1098 (chat_completion)` | `OW-RISK-03` |
+| 3 | 2 | `OW-RISK-02` | 🟡 Medium | 🔴 HUB | Backend / Open Webui | `backend/open_webui/main.py:1692 (chat_completion)` | `OW-RISK-01`, `OW-RISK-03 (graph)` |
 
 ---
 

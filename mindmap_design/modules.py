@@ -15,6 +15,23 @@ from .scanner import CodeGraph, glob_match, is_test_file, match_route_url
 
 SHARED_TITLE = "Shared & Unassigned"
 
+MODULE_TEXT = {
+    "en": {
+        "root": "Project Root",
+        "shared": "Shared & Unassigned",
+        "shared_desc": "Files not claimed by any module",
+        "misc": "Miscellaneous",
+        "misc_desc": "Small modules merged for readability",
+    },
+    "tr": {
+        "root": "Proje Kökü",
+        "shared": "Paylaşılan & Atanmamış",
+        "shared_desc": "Hiçbir modüle atanmamış dosyalar",
+        "misc": "Çeşitli",
+        "misc_desc": "Okunabilirlik için birleştirilen küçük modüller",
+    },
+}
+
 # (id, name, subtitle, color, directory-name hints)
 LAYER_HINTS: list[tuple[str, str, str, str, set[str]]] = [
     ("presentation", "Layer 1: Presentation & Entry Points", "UI, views, routes, controllers, CLI", "#3B82F6",
@@ -33,6 +50,14 @@ LAYER_HINTS: list[tuple[str, str, str, str, set[str]]] = [
     ("tooling", "Layer 5: Tests & Tooling", "Tests, scripts and developer tooling", "#64748B",
      {"tests", "test", "spec", "specs", "__tests__", "e2e", "scripts", "tools", "docs", "examples"}),
 ]
+LAYER_TEXT_TR: dict[str, tuple[str, str]] = {
+    "presentation": ("Katman 1: Sunum & Giriş Noktaları", "UI, görünümler, rotalar, denetleyiciler, CLI"),
+    "application": ("Katman 2: Uygulama & Servisler", "Kullanım senaryoları, servisler, çalışanlar, orkestrasyon"),
+    "domain": ("Katman 3: Alan & Çekirdek Mantık", "İş kuralları, modeller, saf motorlar, ortak yardımcılar"),
+    "persistence": ("Katman 4: Veri & Altyapı", "Veritabanları, depolar, depolama, entegrasyonlar"),
+    "tooling": ("Katman 5: Testler & Araçlar", "Testler, betikler ve geliştirici araçları"),
+    "other": ("Modüller", "Proje modülleri"),
+}
 OTHER_LAYER = ("other", "Modules", "Project modules", "#38BDF8")
 
 
@@ -47,18 +72,70 @@ def prettify(name: str) -> str:
                     for w in words) or name
 
 
-def title_for(key: tuple[str, ...]) -> str:
+def title_for(key: tuple[str, ...], lang: str = "en") -> str:
     """Module title from a directory path, skipping generic wrapper names like ``src``."""
+    mt = MODULE_TEXT.get(lang, MODULE_TEXT["en"])
     if not key:
-        return "Project Root"
+        return mt["root"]
     for part in reversed(key):
         if part.lower() not in WRAPPER_DIRS:
             return prettify(part)
     return prettify(key[-1])
 
 
+def _disambiguate_module_titles(modules: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Prepend parent path segments when multiple auto-modules share the same title."""
+    counts = Counter(m["title"] for m in modules)
+    dups = {t for t, c in counts.items() if c > 1}
+    if not dups:
+        return modules
+
+    # Track how many parent prefixes each duplicate module uses
+    prefixes: dict[int, list[str]] = {}
+    candidates: dict[int, list[str]] = {}
+    for idx, m in enumerate(modules):
+        if m["title"] not in dups:
+            continue
+        dir_parts = [p for p in Path(m.get("dir") or "").parts if p]
+        if len(dir_parts) <= 1:
+            prefixes[idx] = []
+            candidates[idx] = []
+            continue
+        # Walk parents from closest to root, skipping wrapper dirs first, then including them if needed
+        parents_non_wrap = [p for p in reversed(dir_parts[:-1]) if p.lower() not in WRAPPER_DIRS]
+        parents_wrap = [p for p in reversed(dir_parts[:-1]) if p.lower() in WRAPPER_DIRS]
+        candidates[idx] = parents_non_wrap + parents_wrap
+        prefixes[idx] = []
+
+    # First pass: add one non-wrapper parent for every duplicate that has one
+    for idx in list(prefixes):
+        if candidates[idx]:
+            prefixes[idx].append(prettify(candidates[idx].pop(0)))
+
+    def current_title(idx: int) -> str:
+        base = modules[idx]["title"]
+        pref = prefixes.get(idx)
+        return " / ".join([*reversed(pref), base]) if pref else base
+
+    # Keep prepending while any title still collides and parents remain
+    while True:
+        cur_titles = Counter(
+            current_title(i) if i in prefixes else m["title"]
+            for i, m in enumerate(modules)
+        )
+        still_dup = [i for i in prefixes if cur_titles[current_title(i)] > 1 and candidates[i]]
+        if not still_dup:
+            break
+        for idx in still_dup:
+            prefixes[idx].append(prettify(candidates[idx].pop(0)))
+
+    for idx in prefixes:
+        modules[idx]["title"] = current_title(idx)
+    return modules
+
+
 def auto_modules(graph: CodeGraph, target: int = 8, max_modules: int = 36,
-                 max_files: int = 40, include_tests: bool = False) -> list[dict[str, Any]]:
+                 max_files: int = 40, include_tests: bool = False, lang: str = "en") -> list[dict[str, Any]]:
     """Group files by directory.
 
     Wrapper directories (``src/``, ``app/`` or any directory that holds a single sub-directory) are
@@ -115,14 +192,16 @@ def auto_modules(graph: CodeGraph, target: int = 8, max_modules: int = 36,
 
     modules = []
     for key, files in sorted(groups.items(), key=lambda kv: "/".join(kv[0])):
-        modules.append({"id": slugify("/".join(key) or "root"), "title": title_for(key), "desc": "",
+        modules.append({"id": slugify("/".join(key) or "root"), "title": title_for(key, lang=lang), "desc": "",
                         "dir": "/".join(key), "files": sorted(files)})
-    return _merge_small(modules, max_modules=max_modules, max_files=max_files)
+    merged = _merge_small(modules, max_modules=max_modules, max_files=max_files, lang=lang)
+    return _disambiguate_module_titles(merged)
 
 
-def _merge_small(modules: list[dict[str, Any]], max_modules: int = 36, max_files: int = 40) -> list[dict[str, Any]]:
+def _merge_small(modules: list[dict[str, Any]], max_modules: int = 36, max_files: int = 40, lang: str = "en") -> list[dict[str, Any]]:
     if len(modules) <= max_modules:
         return modules
+    mt = MODULE_TEXT.get(lang, MODULE_TEXT["en"])
     mods = list(modules)
     while len(mods) > max_modules:
         # 1. Prefer merging two sibling modules under the deepest common non-empty parent directory
@@ -152,7 +231,7 @@ def _merge_small(modules: list[dict[str, Any]], max_modules: int = 36, max_files
             key = tuple(parent.split("/"))
             mods.append({
                 "id": slugify(parent),
-                "title": title_for(key),
+                "title": title_for(key, lang=lang),
                 "desc": "",
                 "dir": parent,
                 "files": sorted(m_lo["files"] + m_hi["files"]),
@@ -167,8 +246,8 @@ def _merge_small(modules: list[dict[str, Any]], max_modules: int = 36, max_files
         b = mods.pop(0)
         mods.append({
             "id": "misc",
-            "title": "Miscellaneous",
-            "desc": "Small modules merged for readability",
+            "title": mt["misc"],
+            "desc": mt["misc_desc"],
             "dir": "",
             "files": sorted(a["files"] + b["files"]),
         })
@@ -177,6 +256,7 @@ def _merge_small(modules: list[dict[str, Any]], max_modules: int = 36, max_files
 
 def configured_modules(graph: CodeGraph, cfg: Config) -> list[dict[str, Any]]:
     """Modules declared in mindmap.config.json (a file may belong to several modules)."""
+    mt = MODULE_TEXT.get(getattr(cfg, "lang", "en"), MODULE_TEXT["en"])
     eligible = sorted(rel for rel, info in graph.files.items() if cfg.include_tests or info.get("role") != "test")
     if not eligible:
         eligible = sorted(graph.files)
@@ -192,7 +272,7 @@ def configured_modules(graph: CodeGraph, cfg: Config) -> list[dict[str, Any]]:
         modules.append({**spec, "desc": spec.get("desc", ""), "files": files})
     rest = [rel for rel in eligible if rel not in claimed]
     if rest:
-        modules.append({"id": "shared", "title": SHARED_TITLE, "desc": "Files not claimed by any module",
+        modules.append({"id": "shared", "title": mt["shared"], "desc": mt["shared_desc"],
                         "files": rest})
     return [m for m in modules if m["files"]]
 
@@ -218,8 +298,9 @@ def unmatched_patterns(graph: CodeGraph, cfg: Config) -> list[str]:
 
 
 def build_modules(graph: CodeGraph, cfg: Config) -> list[dict[str, Any]]:
+    lang = getattr(cfg, "lang", "en")
     modules = configured_modules(graph, cfg) if cfg.modules else auto_modules(
-        graph, max_files=cfg.max_auto_module_files, include_tests=cfg.include_tests
+        graph, max_files=cfg.max_auto_module_files, include_tests=cfg.include_tests, lang=lang
     )
     used: Counter[str] = Counter()
     for i, mod in enumerate(modules, 1):  # unique ids + stable numbering
@@ -241,6 +322,15 @@ def module_of_file(modules: list[dict[str, Any]]) -> dict[str, str]:
 
 def detect_layer(module: dict[str, Any], cfg: Config) -> tuple[str, str, str, str]:
     """Return ``(id, name, subtitle, color)`` for the layer a module belongs to."""
+    lang = getattr(cfg, "lang", "en")
+    tr_layers = LAYER_TEXT_TR if lang == "tr" else {}
+
+    def _loc(lid: str, name: str, sub: str, color: str) -> tuple[str, str, str, str]:
+        if lid in tr_layers:
+            tr_name, tr_sub = tr_layers[lid]
+            return (lid, tr_name, tr_sub, color)
+        return (lid, name, sub, color)
+
     files = module["files"]
     if cfg.layers:
         best, best_score = None, 0.0
@@ -250,7 +340,7 @@ def detect_layer(module: dict[str, Any], cfg: Config) -> tuple[str, str, str, st
                 best, best_score = layer, score
         if best:
             return (best["id"], best["name"], best.get("subtitle", ""), best.get("color", "#38BDF8"))
-        return OTHER_LAYER
+        return _loc(*OTHER_LAYER)
     tokens: Counter[str] = Counter()
     for rel in files:
         tokens.update(p.lower() for p in Path(rel).parts[:-1])
@@ -260,7 +350,7 @@ def detect_layer(module: dict[str, Any], cfg: Config) -> tuple[str, str, str, st
         score = sum(tokens[h] for h in layer[4])
         if score > best_score:
             best, best_score = layer, score
-    return best[:4] if best else OTHER_LAYER
+    return _loc(*best[:4]) if best else _loc(*OTHER_LAYER)
 
 
 def module_edges(graph: CodeGraph, modules: list[dict[str, Any]]) -> dict[tuple[str, str], int]:

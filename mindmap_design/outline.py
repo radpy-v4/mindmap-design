@@ -13,11 +13,17 @@ from .scanner import CodeGraph
 TEXT = {
     "en": {"file": "file", "files": "files", "module": "module", "modules": "modules", "symbols": "symbols",
            "more": "… and {n} more files", "tables": "Tables used", "related": "Related", "routes": "Routes",
-           "lines": "lines", "overview": "Overview", "rules": "Rules"},
+           "lines": "lines", "overview": "Overview", "rules": "Rules",
+           "kind_class": "class", "kind_function": "function", "kind_method": "method",
+           "line_word": "line", "more_syms": "… (+{n} more)"},
     "tr": {"file": "dosya", "files": "dosya", "module": "modül", "modules": "modül", "symbols": "sembol",
            "more": "… ve {n} dosya daha", "tables": "Kullanılan tablolar", "related": "İlişki", "routes": "Rotalar",
-           "lines": "satır", "overview": "Genel Bakış", "rules": "Kurallar"},
+           "lines": "satır", "overview": "Genel Bakış", "rules": "Kurallar",
+           "kind_class": "sınıf", "kind_function": "fonksiyon", "kind_method": "metot",
+           "line_word": "satır", "more_syms": "… (+{n} daha)"},
 }
+
+_VERDICT_PRIORITY = {"bug": 0, "risk": 1, "info": 2, "ok": 3}
 
 
 def clean(text: str, limit: int = 140) -> str:
@@ -28,20 +34,106 @@ def clean(text: str, limit: int = 140) -> str:
     return text[: limit - 1] + "…" if len(text) > limit else text
 
 
-def _file_symbols(info: dict[str, Any], limit: int) -> list[dict[str, Any]]:
-    """Classes (with a few public methods) first, then public functions; capped at ``limit`` entries."""
+def _norm_review_file(raw: Any) -> str:
+    rel = str(raw or "").replace("\\", "/")
+    while rel.startswith("./"):
+        rel = rel[2:]
+    return rel
+
+
+def _reviews_by_file(reviews: list[dict[str, Any]] | None, known_files: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    if not reviews:
+        return {}
+    by_file: dict[str, list[dict[str, Any]]] = {}
+    keys = list(known_files.keys())
+    for rev in reviews:
+        rf = _norm_review_file(rev.get("file"))
+        if not rf:
+            continue
+        if rf in known_files:
+            by_file.setdefault(rf, []).append(rev)
+        else:
+            for k in keys:
+                if k.endswith("/" + rf) or rf.endswith("/" + k):
+                    by_file.setdefault(k, []).append(rev)
+    return by_file
+
+
+def _sym_review_rank(sym: dict[str, Any], stem: str, file_reviews: list[dict[str, Any]] | None) -> int:
+    if not file_reviews:
+        return 99
+    sname = str(sym.get("name") or "").lower()
+    parent = str(sym.get("parent") or "").lower()
+    qual = f"{parent}.{sname}" if parent else sname
+    sid = str(sym.get("id") or "").lower()
+    stem_qual = f"{stem.lower()}.{qual}" if stem else qual
+    candidates = {sname, qual, sid, stem_qual}
+    sline = int(sym.get("line") or 0)
+    eline = int(sym.get("end_line") or sline)
+    best = 99
+    for rev in file_reviews:
+        rt = str(rev.get("resolved_target") or rev.get("target") or "").strip().lower()
+        rline = rev.get("line")
+        line_hit = isinstance(rline, int) and not isinstance(rline, bool) and sline <= rline <= eline
+        target_hit = bool(rt) and (
+            rt in candidates
+            or qual.endswith("." + rt)
+            or (rt.startswith(qual + ".") and line_hit)
+        )
+        if target_hit or line_hit:
+            rank = _VERDICT_PRIORITY.get(str(rev.get("verdict") or "info").lower(), 2)
+            if rank < best:
+                best = rank
+    return best
+
+
+def _select_file_symbols(
+    info: dict[str, Any],
+    limit: int,
+    file_reviews: list[dict[str, Any]] | None = None,
+    stem: str = "",
+) -> tuple[list[dict[str, Any]], int]:
+    """Select file symbols prioritizing review targets, returning ``(picked, hidden_top)``."""
     syms = info["symbols"]
-    classes = [s for s in syms if s["kind"] == "class"]
-    funcs = sorted((s for s in syms if s["kind"] == "function"), key=lambda s: s["name"].startswith("_"))
-    picked: list[dict[str, Any]] = []
-    for cls in classes[:limit]:
-        methods = sorted((s for s in syms if s["kind"] == "method" and s["parent"] == cls["name"] and not s["name"].startswith("__")),
-                         key=lambda s: (s["name"].startswith("_"), s["line"]))
-        picked.append({**cls, "members": methods[:8]})
-    for fn in funcs[: max(0, limit - len(picked))]:
-        members = sorted((s for s in syms if s["kind"] == "method" and s["parent"] == fn["name"] and not s["name"].startswith("__")),
-                         key=lambda s: (s["name"].startswith("_"), s["line"]))
-        picked.append({**fn, "members": members[:8]})
+    classes = [(idx, s) for idx, s in enumerate(syms) if s["kind"] == "class"]
+    funcs = [(idx, s) for idx, s in enumerate(syms) if s["kind"] == "function"]
+    all_top = classes + funcs
+
+    ranked_top: list[tuple[int, int, int, bool, int, dict[str, Any]]] = []
+    for idx, sym in all_top:
+        all_members = sorted(
+            (s for s in syms if s["kind"] == "method" and s["parent"] == sym["name"] and not s["name"].startswith("__")),
+            key=lambda s: (_sym_review_rank(s, stem, file_reviews), s["name"].startswith("_"), s["line"]),
+        )
+        targeted_m = [m for m in all_members if _sym_review_rank(m, stem, file_reviews) < 99]
+        other_m = [m for m in all_members if _sym_review_rank(m, stem, file_reviews) >= 99]
+        picked_m = targeted_m + other_m[: max(0, 8 - len(targeted_m))]
+        hidden_m = len(all_members) - len(picked_m)
+
+        member_best = min((_sym_review_rank(m, stem, file_reviews) for m in all_members), default=99)
+        eff_rank = min(_sym_review_rank(sym, stem, file_reviews), member_best)
+        is_private = sym["name"].startswith("_") if sym["kind"] == "function" else False
+        ranked_top.append((
+            0 if eff_rank < 99 else 1,
+            eff_rank,
+            0 if sym["kind"] == "class" else 1,
+            is_private,
+            idx,
+            {**sym, "members": picked_m, "hidden_members": hidden_m},
+        ))
+
+    ranked_top.sort(key=lambda item: item[:5])
+    targeted_top = [item[5] for item in ranked_top if item[0] == 0]
+    other_top = [item[5] for item in ranked_top if item[0] == 1]
+    picked = targeted_top + other_top[: max(0, limit - len(targeted_top))]
+    hidden_top = max(0, len(all_top) - len(picked))
+    return picked, hidden_top
+
+
+def _file_symbols(info: dict[str, Any], limit: int, file_reviews: list[dict[str, Any]] | None = None,
+                  stem: str = "") -> list[dict[str, Any]]:
+    """Classes (with a few public methods) first, then public functions; capped at ``limit`` entries."""
+    picked, _ = _select_file_symbols(info, limit, file_reviews=file_reviews, stem=stem)
     return picked
 
 
@@ -51,10 +143,12 @@ def _trim(text: str, limit: int = 160) -> str:
     return text[: limit - 1] + "…" if len(text) > limit else text
 
 
-def build_mindmap_tree(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config) -> MindMapNode:
+def build_mindmap_tree(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config,
+                       reviews: list[dict[str, Any]] | None = None) -> MindMapNode:
     """Build a lossless ``MindMapNode`` tree directly from ``CodeGraph`` + ``modules`` (code mode IR)."""
     t = TEXT.get(cfg.lang, TEXT["en"])
     dependents = graph.dependents()
+    reviews_map = _reviews_by_file(reviews, graph.files)
     titles = {m["id"]: m["title"] for m in modules}
     deps_by_module: dict[str, list[tuple[int, str]]] = {}
     for (a, b), n in module_edges(graph, modules).items():
@@ -141,11 +235,16 @@ def build_mindmap_tree(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Con
                     module_id=mod["id"],
                 ))
 
-            for sym in _file_symbols(info, cfg.max_symbols_per_file):
+            stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+            picked_syms, hidden_top = _select_file_symbols(
+                info, cfg.max_symbols_per_file, file_reviews=reviews_map.get(rel), stem=stem
+            )
+            for sym in picked_syms:
                 sline = int(sym["line"])
                 eline = int(sym.get("end_line", sline))
                 sid = str(sym.get("id") or f"{rel}::{sym['name']}")
-                loc = f"{sym['kind']} · {rel}:{sline}"
+                kind_lbl = t.get(f"kind_{sym['kind']}", sym["kind"])
+                loc = f"{kind_lbl} · {rel}:{sline}"
                 sym_node = MindMapNode(
                     id=next_id(),
                     label=f"{_trim(sym['name'], 60)}{'' if sym['kind'] == 'class' else '()'}",
@@ -162,7 +261,7 @@ def build_mindmap_tree(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Con
                     mline = int(member["line"])
                     m_eline = int(member.get("end_line", mline))
                     msid = str(member.get("id") or f"{rel}::{sym['name']}.{member['name']}")
-                    mloc = f"method · {rel}:{mline}"
+                    mloc = f"{t['kind_method']} · {rel}:{mline}"
                     sym_node.children.append(MindMapNode(
                         id=next_id(),
                         label=f"{_trim(member['name'], 60)}()",
@@ -175,7 +274,25 @@ def build_mindmap_tree(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Con
                         symbol_id=msid,
                         module_id=mod["id"],
                     ))
+                if sym.get("hidden_members", 0) > 0:
+                    sym_node.children.append(MindMapNode(
+                        id=next_id(),
+                        label=t["more_syms"].format(n=sym["hidden_members"]),
+                        depth=4,
+                        tags=["more"],
+                        file=rel,
+                        module_id=mod["id"],
+                    ))
                 file_node.children.append(sym_node)
+            if hidden_top > 0:
+                file_node.children.append(MindMapNode(
+                    id=next_id(),
+                    label=t["more_syms"].format(n=hidden_top),
+                    depth=3,
+                    tags=["more"],
+                    file=rel,
+                    module_id=mod["id"],
+                ))
             mod_node.children.append(file_node)
 
         hidden = len(ranked) - cfg.max_files_per_module
@@ -184,15 +301,18 @@ def build_mindmap_tree(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Con
                 id=next_id(),
                 label=t["more"].format(n=hidden),
                 depth=2,
+                tags=["more"],
                 module_id=mod["id"],
             ))
         root.children.append(mod_node)
     return root
 
 
-def build_outline(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config) -> str:
+def build_outline(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config,
+                  reviews: list[dict[str, Any]] | None = None) -> str:
     t = TEXT.get(cfg.lang, TEXT["en"])
     dependents = graph.dependents()
+    reviews_map = _reviews_by_file(reviews, graph.files)
     titles = {m["id"]: m["title"] for m in modules}
     deps_by_module: dict[str, list[tuple[int, str]]] = {}
     for (a, b), n in module_edges(graph, modules).items():
@@ -235,14 +355,23 @@ def build_outline(graph: CodeGraph, modules: list[dict[str, Any]], cfg: Config) 
                 out.append(f"  > {clean(info['doc'])}")
             for route in info["routes"][:6]:
                 out.append(f"  - {clean(route['route'], 80)}")
-            for sym in _file_symbols(info, cfg.max_symbols_per_file):
+            stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+            picked_syms, hidden_top = _select_file_symbols(
+                info, cfg.max_symbols_per_file, file_reviews=reviews_map.get(rel), stem=stem
+            )
+            for sym in picked_syms:
                 out.append(f"  - {clean(sym['name'], 60)}{'' if sym['kind'] == 'class' else '()'}")
-                fallback = "{} · line {}".format(sym["kind"], sym["line"])
+                kind_lbl = t.get(f"kind_{sym['kind']}", sym["kind"])
+                fallback = f"{kind_lbl} · {t['line_word']} {sym['line']}"
                 out.append("    > " + clean(sym["doc"] or fallback))
                 for member in sym["members"]:
                     out.append(f"    - {clean(member['name'], 60)}()")
                     if member["doc"]:
                         out.append(f"      > {clean(member['doc'])}")
+                if sym.get("hidden_members", 0) > 0:
+                    out.append(f"    - {t['more_syms'].format(n=sym['hidden_members'])}")
+            if hidden_top > 0:
+                out.append(f"  - {t['more_syms'].format(n=hidden_top)}")
         hidden = len(ranked) - cfg.max_files_per_module
         if hidden > 0:
             out.append(f"- {t['more'].format(n=hidden)}")

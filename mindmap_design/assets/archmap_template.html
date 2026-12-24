@@ -12,11 +12,14 @@
        Density: 4/10 | Zero Muddy Shadows | 1px Crisp Borders | Editorial Layout
        ========================================================================== */
     :root {
+      color-scheme: dark;
       --bg: #090D16;
       --bg-surface: #0F172A;
       --bg-surface-elevated: #1E293B;
       --border: #334155;
       --border-subtle: #1E293B;
+      --edge-stroke: #475569;
+      --edge-arrow: #64748B;
       --text: #F8FAFC;
       --text-muted: #94A3B8;
       --text-dim: #64748B;
@@ -36,11 +39,14 @@
     }
     
     [data-theme="light"] {
+      color-scheme: light;
       --bg: #F8FAFC;
       --bg-surface: #FFFFFF;
       --bg-surface-elevated: #F1F5F9;
       --border: #CBD5E1;
       --border-subtle: #E2E8F0;
+      --edge-stroke: #64748B;
+      --edge-arrow: #475569;
       --text: #0F172A;
       --text-muted: #475569;
       --text-dim: #94A3B8;
@@ -50,6 +56,30 @@
       --accent-green: #059669;
       --accent-amber: #D97706;
       --accent-pink: #DB2777;
+    }
+
+    .diag-panel,
+    .drawer-content,
+    .scenario-floating-card {
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    .diag-panel::-webkit-scrollbar,
+    .drawer-content::-webkit-scrollbar,
+    .scenario-floating-card::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    .diag-panel::-webkit-scrollbar-thumb,
+    .drawer-content::-webkit-scrollbar-thumb,
+    .scenario-floating-card::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+    .diag-panel::-webkit-scrollbar-track,
+    .drawer-content::-webkit-scrollbar-track,
+    .scenario-floating-card::-webkit-scrollbar-track {
+      background: transparent;
     }
 
     * {
@@ -86,6 +116,7 @@
       display: flex;
       align-items: center;
       gap: 14px;
+      min-width: 0;
     }
 
     .brand-badge {
@@ -96,12 +127,11 @@
       border-radius: 6px;
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       background: rgba(56, 189, 248, 0.12);
       color: var(--accent-blue);
       border: 1px solid rgba(56, 189, 248, 0.3);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
     }
 
     .app-title {
@@ -126,7 +156,8 @@
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      flex-shrink: 0;
     }
 
     .search-box {
@@ -197,21 +228,19 @@
     }
     body.in-studio .app-header { display: none; }
     body.in-studio .scenario-bar {
-      padding: 0 16px;
-      gap: 8px;
-      overflow-x: auto;
-      scrollbar-width: none;
+      padding: 0 12px;
+      gap: 6px;
+      overflow: visible;
     }
-    body.in-studio .scenario-bar::-webkit-scrollbar { display: none; }
     body.in-studio .search-input {
-      width: 195px;
-      padding: 5px 10px 5px 30px;
+      width: 165px;
+      padding: 5px 10px 5px 28px;
       border-radius: 7px;
       font-size: 12px;
     }
-    body.in-studio .search-input:focus { width: 230px; }
+    body.in-studio .search-input:focus { width: 195px; }
     body.in-studio .btn {
-      padding: 5px 10px;
+      padding: 5px 9px;
       border-radius: 7px;
       white-space: nowrap;
       flex-shrink: 0;
@@ -219,6 +248,7 @@
     body.in-studio .overlay-controls {
       flex-wrap: nowrap;
       margin-left: auto;
+      flex-shrink: 0;
     }
 
     /* --- SCENARIO BAR (Guided Story Walkthroughs) --- */
@@ -229,19 +259,26 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 24px;
+      gap: 8px;
+      padding: 0 16px;
       z-index: 30;
       position: relative;
+      flex-wrap: nowrap;
     }
 
     .scenario-selector {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      min-width: 0;
+      flex-shrink: 1;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
+    .scenario-selector::-webkit-scrollbar { display: none; }
 
     .scenario-tab {
-      padding: 6px 12px;
+      padding: 5px 10px;
       border-radius: 6px;
       font-size: 12px;
       font-weight: 500;
@@ -249,9 +286,11 @@
       background: transparent;
       border: 1px solid transparent;
       color: var(--text-muted);
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: all 0.15s ease;
     }
     .scenario-tab:hover {
@@ -326,8 +365,7 @@
       font-family: var(--font-sans);
       font-size: 13px;
       font-weight: 700;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
+      letter-spacing: 0.4px;
       fill: var(--zone-color);
     }
 
@@ -391,15 +429,14 @@
     .node-tag {
       font-family: var(--font-sans);
       font-size: 9.5px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
     }
 
     /* --- CONNECTORS (Edges & Sockets) --- */
     .edge-line {
       fill: none;
-      stroke: var(--border);
+      stroke: var(--edge-stroke);
       stroke-width: 1.5;
       stroke-linecap: round;
       stroke-linejoin: round;
@@ -412,11 +449,14 @@
       animation: dashFlow 1s linear infinite;
     }
     .edge-line.dimmed {
-      opacity: 0.15;
+      opacity: 0.18;
     }
     body.dense-edges .edge-line {
-      opacity: 0.22;
-      stroke-width: 1.1;
+      opacity: 0.38;
+      stroke-width: 1.15;
+    }
+    body[data-theme="light"].dense-edges .edge-line {
+      opacity: 0.48;
     }
     .edge-line.focus-dimmed {
       opacity: 0.08;
@@ -466,35 +506,84 @@
       stroke-width: 3;
       opacity: 1;
     }
+    .bridge-group { cursor: pointer; }
+    .bridge-group:hover .bridge-edge-table,
+    .bridge-group:hover .bridge-edge-api {
+      stroke-width: 3;
+      opacity: 1;
+    }
+    .bridge-pill-rect {
+      fill: var(--bg-surface);
+      stroke-width: 1;
+      opacity: 0.94;
+      rx: 4;
+    }
+    .bridge-pill-text {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      fill: var(--text);
+      pointer-events: none;
+    }
     .overlay-controls {
       display: flex;
-      gap: 6px;
+      gap: 5px;
       align-items: center;
       margin-left: auto;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
     .overlay-toggle {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 4px 9px;
+      padding: 4px 8px;
       border-radius: 6px;
       font-size: 11px;
       font-weight: 600;
       border: 1px solid var(--border);
-      background: var(--bg-card);
-      color: var(--text-secondary);
+      background: var(--bg-surface-elevated);
+      color: var(--text-muted);
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: all 0.15s ease;
     }
     .overlay-toggle:hover {
       border-color: var(--accent-blue);
-      color: var(--text-primary);
+      color: var(--text);
     }
     .overlay-toggle.active {
       background: rgba(56, 189, 248, 0.15);
       border-color: var(--accent-blue);
-      color: var(--text-primary);
+      color: var(--text);
+    }
+    .overlays-menu-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .overlays-menu-popover {
+      position: fixed;
+      min-width: 215px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 65;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+    .overlays-menu-popover.open {
+      display: flex;
+    }
+    .overlays-menu-popover .overlay-toggle {
+      width: 100%;
+      justify-content: space-between;
+      text-align: left;
     }
     .node-group.diag-spof .node-card {
       stroke: #EF4444 !important;
@@ -567,8 +656,7 @@
     .diag-panel-title {
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+      letter-spacing: 0.04em;
       color: var(--text-dim);
       padding-bottom: 6px;
       border-bottom: 1px solid var(--border);
@@ -641,7 +729,6 @@
     .diag-finding-tag {
       font-size: 10px;
       font-weight: 700;
-      text-transform: uppercase;
       letter-spacing: 0.04em;
       margin-bottom: 2px;
       display: block;
@@ -656,7 +743,7 @@
       width: var(--sidebar-width);
       background: var(--bg-surface);
       border-left: 1px solid var(--border);
-      z-index: 50;
+      z-index: 60;
       display: flex;
       flex-direction: column;
       transform: translateX(100%);
@@ -764,8 +851,7 @@
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.45px;
+      letter-spacing: 0.4px;
       color: var(--text-muted);
     }
     .acc-item.open .acc-title {
@@ -865,10 +951,50 @@
     .section-label {
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text-dim);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.35px;
+    }
+    .drawer-files-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 4px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+    .drawer-file-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 3px 7px;
+      border-radius: 5px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .drawer-file-chip:hover {
+      border-color: var(--accent-blue);
+      color: var(--text);
+    }
+    .drawer-file-chip.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+      font-weight: 600;
+    }
+    .connected-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: 100%;
+    }
+    .connected-group-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-dim);
     }
 
     .file-citation-card {
@@ -920,8 +1046,8 @@
     .arch-review-card.v-risk { border-left-color: #fbbf24; }
     .arch-review-card.v-ok { border-left-color: #34d399; }
     .arch-review-badge {
-      font-size: 10px; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.05em; margin-bottom: 4px;
+      font-size: 10px; font-weight: 700;
+      letter-spacing: 0.04em; margin-bottom: 4px;
     }
 
     .code-method-list {
@@ -990,14 +1116,16 @@
     /* --- SCENARIO STEP INFO OVERLAY (Bottom Floating) --- */
     .scenario-floating-card {
       position: absolute;
-      bottom: 24px;
-      left: 24px;
-      max-width: 480px;
+      bottom: 20px;
+      left: 20px;
+      max-width: 470px;
+      max-height: calc(100vh - var(--header-height) - var(--scenario-bar-height) - 44px);
+      overflow-y: auto;
       background: var(--bg-surface);
       border: 1px solid var(--border);
       border-left: 4px solid var(--scenario-color, var(--accent-blue));
       border-radius: 8px;
-      padding: 16px 20px;
+      padding: 14px 16px;
       z-index: 45;
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
       display: none;
@@ -1005,6 +1133,9 @@
     .scenario-floating-card.active {
       display: block;
       animation: fadeInUp 0.2s ease;
+    }
+    body.diag-mode .scenario-floating-card {
+      left: 282px;
     }
 
     @keyframes fadeInUp {
@@ -1033,20 +1164,109 @@
       color: var(--text-muted);
       line-height: 1.5;
     }
+    .floating-step-findings {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .floating-finding-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      color: var(--text);
+      font-size: 11.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s ease;
+    }
+    .floating-finding-btn:hover {
+      border-color: var(--accent-blue);
+    }
+    .floating-step-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .floating-step-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .floating-step-controls .btn {
+      padding: 4px 8px;
+      font-size: 11.5px;
+    }
 
-    /* --- CANVAS CONTROLS (Bottom Right) --- */
+    /* --- CANVAS CONTROLS & COLOR LEGEND (Bottom Right) --- */
     .canvas-hud-controls {
       position: absolute;
       bottom: 24px;
       right: 24px;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       background: var(--bg-surface);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 4px;
       z-index: 40;
+    }
+    .arch-legend-popover {
+      position: absolute;
+      bottom: 72px;
+      right: 24px;
+      width: 280px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      z-index: 42;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .arch-legend-popover.open {
+      display: flex;
+    }
+    body.diag-mode .arch-legend-popover {
+      right: 306px;
+    }
+    .arch-legend-title {
+      font-weight: 700;
+      font-size: 11.5px;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+    .arch-legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      line-height: 1.35;
+    }
+    .arch-legend-swatch {
+      width: 18px;
+      height: 3px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    .arch-legend-swatch.dashed {
+      height: 0;
+      border-top: 2px dashed;
+      background: transparent !important;
     }
 
     .hud-btn {
@@ -1123,14 +1343,6 @@
     <div class="scenario-selector" id="scenarioList">
       <!-- Injected dynamically via JS -->
     </div>
-
-    <div class="stepper-controls" id="stepperControls" style="display: none;">
-      <span class="step-badge" id="stepCounter">1 / 1</span>
-      <button id="btnPrevStep" class="btn" data-i18n="prev">Previous</button>
-      <button id="btnNextStep" class="btn btn-primary" data-i18n="next">Next step</button>
-      <button id="btnPlayScenario" class="btn">▶ Play</button>
-      <button id="btnCloseScenario" class="btn" data-i18n="close">✕ Close</button>
-    </div>
     <div class="overlay-controls" id="overlayControls"></div>
   </div>
 
@@ -1139,7 +1351,7 @@
     <svg id="mapSvg">
       <defs>
         <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-          <polygon points="0 0, 8 3, 0 6" fill="var(--border)" />
+          <polygon points="0 0, 8 3, 0 6" fill="var(--edge-arrow)" />
         </marker>
         <marker id="arrowhead-active" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
           <polygon points="0 0, 8 3, 0 6" fill="var(--scenario-color, #38BDF8)" />
@@ -1173,10 +1385,17 @@
     <div class="diag-findings-list" id="diagFindingsList"></div>
   </aside>
 
-  <!-- FLOATING SCENARIO CARD -->
+  <!-- FLOATING SCENARIO CARD (with Guided Tour Controls on card) -->
   <div class="scenario-floating-card" id="scenarioFloatingCard">
     <div class="floating-step-title" id="floatingStepTitle"></div>
     <div class="floating-step-desc" id="floatingStepDesc"></div>
+    <div class="stepper-controls floating-step-controls" id="stepperControls" style="display: none;">
+      <span class="step-badge" id="stepCounter">1 / 1</span>
+      <button id="btnPrevStep" class="btn" data-i18n="prev">Previous</button>
+      <button id="btnNextStep" class="btn btn-primary" data-i18n="next">Next step</button>
+      <button id="btnPlayScenario" class="btn">▶ Play</button>
+      <button id="btnCloseScenario" class="btn" data-i18n="close">✕ Close</button>
+    </div>
   </div>
 
   <!-- SLIDE-OVER CODE DRAWER (NotebookLM Style) -->
@@ -1313,6 +1532,7 @@
       let isDragging = false;
       let startX, startY;
       let selectedNodeId = null;
+      let selectedFocusFile = null;
       let activeScenario = null;
       let currentStepIndex = 0;
       let playInterval = null;
@@ -1326,16 +1546,49 @@
               lbl_reviews: "AI Review Verdicts", lbl_overview: "Source & Responsibility",
               tab_all: "All", tab_bug: "Bug", tab_risk: "Risk", tab_ok: "Intentional", tab_info: "Note",
               v_bug: "🔴 Bug", v_risk: "🟡 Risk", v_ok: "🟢 Intentional", v_info: "🔵 Note", fix_prefix: "Suggestion: ",
-              lbl_source: "Source location (ground truth)", lbl_summary: "Responsibility", lbl_methods: "Key functions & signals",
+              lbl_source: "Source location (ground truth)", lbl_module_files: "Module Files ({n})",
+              lbl_primary: "primary", lbl_all_mod_files: "All module files ({n})",
+              lbl_summary: "Responsibility", lbl_methods: "Key functions & signals",
               lbl_rules: "Rules & conventions", lbl_links: "Connected components",
+              depends_on: "Depends on", used_by: "Used by",
               bridge_table: "Shared Data", bridge_api: "API",
+              bridge_table_t: "Show/hide cross-module SQL table links",
+              bridge_api_t: "Show/hide frontend-to-backend HTTP API call links",
               bridge_detail_tables: "Shared SQL tables", bridge_detail_api: "Matched HTTP endpoints",
-              diag_spof: "SPOF", diag_bottleneck: "Bottlenecks", diag_mst: "MST Backbone",
-              diag_ghosts: "AI Ghosts", diag_acyclic: "Acyclic", diag_cycles: "Cycles",
-              diag_mode_btn: "🩺 Diagnostics", diag_left_h: "Analysis Modules", diag_right_h: "Audit Report & Metrics",
+              overlays_btn: "Overlays ▾", overlays_t: "Diagnostic graph overlays (SPOF, Bottlenecks, MST, AI Ghosts)",
+              diag_spof: "SPOF", diag_spof_t: "Single Point of Failure: modules whose failure disconnects parts of the architecture",
+              diag_bottleneck: "Bottlenecks", diag_bottleneck_t: "High-centrality modules (high betweenness) carrying most cross-module traffic",
+              diag_mst: "MST Backbone", diag_mst_t: "Minimum/Maximum Spanning Tree backbone showing core strongest dependencies",
+              diag_ghosts: "AI Ghosts", diag_ghosts_t: "Hypothetical missing components/guards suggested by AI review",
+              diag_acyclic: "Acyclic", diag_acyclic_t: "Share of modules free of circular import cycles (higher is cleaner)",
+              diag_cycles: "Cycles",
+              diag_mode_btn: "🩺 Diagnostics", diag_mode_t: "Open structural diagnostics panels (SPOF, Bottlenecks, MST, Blind Spots)",
+              diag_metrics_t: "Acyclic ratio = modules without circular dependencies; SPOF = single points of failure",
+              diag_left_h: "Analysis Modules", diag_right_h: "Audit Report & Metrics",
               diag_findings_h: "Structural Findings", diag_mod_acyclic: "Acyclic Modules", diag_mod_tested: "Tested Hub Files",
               diag_mod_balance: "Structural Counts", diag_sw_spof: "SPOF & Bridges", diag_sw_bn: "Centrality & Bottlenecks",
-              diag_sw_mst: "Core Backbone (MST)", diag_sw_blind: "Blind Spots & AI Ghosts", diag_sw_cross: "Cross-Stack Bridges" },
+              diag_sw_mst: "Core Backbone (MST)", diag_sw_blind: "Blind Spots & AI Ghosts", diag_sw_cross: "Cross-Stack Bridges",
+              diag_sw_spof_t: "Articulation modules and single bridge links that split the graph if broken",
+              diag_sw_bn_t: "Modules with high betweenness centrality routing traffic between layers",
+              diag_sw_mst_t: "Strongest dependency backbone connecting the architecture",
+              diag_sw_blind_t: "Heavily imported files lacking test coverage + AI-flagged missing gaps",
+              diag_sw_cross_t: "Cross-layer shared SQL tables and HTTP API calls",
+              diag_bridges_noun: "Bridges",
+              diag_untested_hubs_sub: "{u} untested / {h} hubs",
+              diag_balance_sub: "Bridges: {b} · Files: {min}-{max}",
+              diag_tag_spof: "SPOF [verified]",
+              diag_tag_untested: "Untested Hub [verified]",
+              diag_tag_ghost: "AI Hypothesis",
+              diag_used_by_notests: "used by {n} files · no tests",
+              open_mod_findings: "Open Module Findings",
+              legend_btn: "🎨 Legend", legend_t: "Show edge & badge color legend",
+              legend_title: "Map Color & Badge Legend",
+              legend_dep_out: "Depends on (outgoing dependency)",
+              legend_dep_in: "Used by (incoming dependency)",
+              legend_table: "Shared Data (SQL tables)",
+              legend_api: "API (HTTP calls)",
+              legend_mst: "MST Backbone",
+              legend_badges: "Red ! = SPOF · Amber ⚡ = Bottleneck · Orange dashed = Untested Hub / AI Ghost" },
         tr: { brand: "MİMARİ HARİTA", search: "Düğüm, dosya veya kural ara (Ctrl+K)...", theme: "Koyu/Açık tema değiştir",
               reset: "Merkeze hizala", prev: "Önceki", next: "Sonraki adım", play: "▶ Oynat", pause: "⏸ Duraklat", close: "✕ Kapat",
               step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_mindmap: "🧠 Zihin Haritasında Göster", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
@@ -1343,16 +1596,49 @@
               lbl_reviews: "AI İnceleme Kararları", lbl_overview: "Kaynak & Sorumluluk",
               tab_all: "Tümü", tab_bug: "Hata", tab_risk: "Risk", tab_ok: "Bilinçli", tab_info: "Not",
               v_bug: "🔴 Hata", v_risk: "🟡 Risk", v_ok: "🟢 Bilinçli Tasarım", v_info: "🔵 Not", fix_prefix: "Öneri: ",
-              lbl_source: "Kaynak kod konumu (gerçek kaynak)", lbl_summary: "Mimari sorumluluk", lbl_methods: "Kritik fonksiyon ve sinyaller",
+              lbl_source: "Kaynak kod konumu (gerçek kaynak)", lbl_module_files: "Modül Dosyaları ({n})",
+              lbl_primary: "birincil", lbl_all_mod_files: "Tüm modül dosyaları ({n})",
+              lbl_summary: "Mimari sorumluluk", lbl_methods: "Kritik fonksiyon ve sinyaller",
               lbl_rules: "İş kuralları ve standartlar", lbl_links: "Bağlantılı bileşenler",
+              depends_on: "Bağımlı olduğu", used_by: "Kullanan",
               bridge_table: "Paylaşılan Veri", bridge_api: "API",
+              bridge_table_t: "Modüller arası paylaşılan SQL tablo bağlarını göster/gizle",
+              bridge_api_t: "Ön yüz ile arka yüz arasındaki HTTP API çağrı bağlarını göster/gizle",
               bridge_detail_tables: "Paylaşılan SQL tabloları", bridge_detail_api: "Eşleşen HTTP uç noktaları",
-              diag_spof: "SPOF", diag_bottleneck: "Darboğazlar", diag_mst: "MST Omurga",
-              diag_ghosts: "AI Hayaletler", diag_acyclic: "Döngüsüz", diag_cycles: "Döngü",
-              diag_mode_btn: "🩺 Tanı Modu", diag_left_h: "Analiz Modülleri", diag_right_h: "Denetim Raporu & Metrikler",
+              overlays_btn: "Katmanlar ▾", overlays_t: "Yapısal tanı katmanları (SPOF, Darboğazlar, MST, AI Hayaletler)",
+              diag_spof: "SPOF", diag_spof_t: "Tek Hata Noktası (SPOF): Bozulduğunda mimariyi parçalara bölen kritik modüller",
+              diag_bottleneck: "Darboğazlar", diag_bottleneck_t: "Yüksek merkezilik (betweenness): Modüller arası trafiğin çoğunu taşıyan düğümler",
+              diag_mst: "MST Omurga", diag_mst_t: "En güçlü temel bağımlılıkları gösteren omurga (Kapsayan Ağaç)",
+              diag_ghosts: "AI Hayaletler", diag_ghosts_t: "AI incelemesinde eksik olduğu öngörülen hayalet bileşen veya korumalar",
+              diag_acyclic: "Döngüsüz", diag_acyclic_t: "Döngüsel bağımlılık içermeyen modül oranı (yüksek olması daha iyidir)",
+              diag_cycles: "Döngü",
+              diag_mode_btn: "🩺 Tanı Modu", diag_mode_t: "Yapısal tanı panellerini aç (SPOF, Darboğaz, MST, Kör Noktalar)",
+              diag_metrics_t: "Döngüsüz oranı = döngüsüz modüller; SPOF = tek hata noktaları",
+              diag_left_h: "Analiz Modülleri", diag_right_h: "Denetim Raporu & Metrikler",
               diag_findings_h: "Yapısal Tespitler", diag_mod_acyclic: "Döngüsüz Modüller", diag_mod_tested: "Testli Hub Dosyalar",
               diag_mod_balance: "Yapısal Sayımlar", diag_sw_spof: "SPOF & Köprüler", diag_sw_bn: "Merkezilik & Darboğazlar",
-              diag_sw_mst: "Çekirdek Omurga (MST)", diag_sw_blind: "Kör Noktalar & Hayaletler", diag_sw_cross: "Çapraz-Yığın Köprüleri" }
+              diag_sw_mst: "Çekirdek Omurga (MST)", diag_sw_blind: "Kör Noktalar & Hayaletler", diag_sw_cross: "Çapraz-Yığın Köprüleri",
+              diag_sw_spof_t: "Koptuğunda bağımlılık grafını bölen tekil modüller ve köprü bağlantılar",
+              diag_sw_bn_t: "Katmanlar arası trafiği taşıyan yüksek betweenness merkezilikli modüller",
+              diag_sw_mst_t: "Mimariyi birbirine bağlayan en güçlü çekirdek bağımlılık omurgası",
+              diag_sw_blind_t: "Testi olmayan yoğun kullanılan dosyalar + AI tarafından tespit edilen eksikler",
+              diag_sw_cross_t: "Katmanlar arası paylaşılan SQL tabloları ve HTTP API çağrıları",
+              diag_bridges_noun: "Köprü",
+              diag_untested_hubs_sub: "{u} testsiz / {h} merkez",
+              diag_balance_sub: "Köprü: {b} · Dosya: {min}-{max}",
+              diag_tag_spof: "SPOF [kanıtlanmış]",
+              diag_tag_untested: "Testsiz Merkez [kanıtlanmış]",
+              diag_tag_ghost: "AI Varsayımı",
+              diag_used_by_notests: "{n} dosya kullanıyor · test yok",
+              open_mod_findings: "Modül Bulgularını Aç",
+              legend_btn: "🎨 Açıklama", legend_t: "Kenar ve rozet renk açıklamasını göster",
+              legend_title: "Harita Renk ve Rozet Açıklaması",
+              legend_dep_out: "Bağımlı olduğu (giden bağımlılık)",
+              legend_dep_in: "Kullanan (gelen bağımlılık)",
+              legend_table: "Paylaşılan Veri (SQL tabloları)",
+              legend_api: "API (HTTP çağrıları)",
+              legend_mst: "MST Omurga",
+              legend_badges: "Kırmızı ! = SPOF · Sarı ⚡ = Darboğaz · Turuncu kesikli = Testsiz Merkez / AI Hayalet" }
       };
       const L = Object.assign({}, I18N[ARCH_DATA.lang] || I18N.en, ARCH_DATA.labels || {});
       document.querySelectorAll("[data-i18n]").forEach(el => { if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n]; });
@@ -1531,33 +1817,44 @@
         return `M ${x1} ${fromPos.y} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${toPos.y + toPos.height}`;
       }
 
-      function setDrawerAccordionOpen(sectionEl) {
+      function setDrawerAccordionOpen(sectionEl, exclusive = false) {
         const items = Array.from(document.querySelectorAll("#drawerAccordion .acc-item"));
         items.forEach(item => {
-          const open = item === sectionEl;
-          item.classList.toggle("open", open);
-          const hdr = item.querySelector(".acc-header");
-          if (hdr) hdr.setAttribute("aria-expanded", open ? "true" : "false");
+          if (item === sectionEl) {
+            item.classList.add("open");
+            const hdr = item.querySelector(".acc-header");
+            if (hdr) hdr.setAttribute("aria-expanded", "true");
+          } else if (exclusive || sectionEl === null) {
+            item.classList.remove("open");
+            const hdr = item.querySelector(".acc-header");
+            if (hdr) hdr.setAttribute("aria-expanded", "false");
+          }
         });
       }
 
-      function openDrawerAccordion(sectionEl) {
+      function toggleDrawerAccordionItem(item) {
+        if (!item) return;
+        const willOpen = !item.classList.contains("open");
+        item.classList.toggle("open", willOpen);
+        const hdr = item.querySelector(".acc-header");
+        if (hdr) hdr.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      }
+
+      function openDrawerAccordion(sectionEl, extraEl = null) {
         const items = Array.from(document.querySelectorAll("#drawerAccordion .acc-item"));
         const target = (sectionEl && sectionEl.style.display !== "none")
           ? sectionEl
           : items.find(el => el.style.display !== "none");
-        setDrawerAccordionOpen(target || null);
+        setDrawerAccordionOpen(target || null, true);
+        if (extraEl && extraEl !== target && extraEl.style.display !== "none") {
+          setDrawerAccordionOpen(extraEl, false);
+        }
       }
 
       document.querySelectorAll("#drawerAccordion .acc-header").forEach(hdr => {
         hdr.addEventListener("click", () => {
           const item = hdr.closest(".acc-item");
-          if (!item) return;
-          if (item.classList.contains("open")) {
-            setDrawerAccordionOpen(null);
-          } else {
-            setDrawerAccordionOpen(item);
-          }
+          toggleDrawerAccordionItem(item);
         });
       });
 
@@ -1644,13 +1941,24 @@
         renderCards();
       }
 
+      const drawerFileWrap = document.getElementById("drawerFileWrap");
+      const drawerFileLbl = drawerFileWrap ? drawerFileWrap.querySelector(".section-label") : null;
+      const drawerFilesContainer = document.createElement("div");
+      drawerFilesContainer.className = "drawer-files-list";
+      drawerFilesContainer.style.display = "none";
+      if (drawerFileWrap) drawerFileWrap.appendChild(drawerFilesContainer);
+
       function showBridgeDrawer(title, subtitle, items, summaryText = "") {
+        selectedFocusFile = null;
+        drawerFilesContainer.textContent = "";
+        drawerFilesContainer.style.display = "none";
+        if (drawerFileLbl) drawerFileLbl.textContent = L.lbl_source;
         document.getElementById("drawerType").textContent = subtitle;
         document.getElementById("drawerTitle").textContent = title;
         document.getElementById("drawerFilePath").textContent = subtitle;
         document.getElementById("drawerLoc").textContent = "";
         document.getElementById("drawerSummary").textContent = summaryText || subtitle;
-        document.getElementById("drawerFileWrap").style.display = subtitle ? "" : "none";
+        drawerFileWrap.style.display = subtitle ? "" : "none";
         document.getElementById("drawerSummaryWrap").style.display = "";
         document.getElementById("drawerOverviewSection").style.display = "";
         renderDrawerReviews([]);
@@ -1677,55 +1985,146 @@
         drawer.classList.add("open");
       }
 
-      function addOverlayToggle(id, label, count, onToggle) {
+      const overlaysWrap = document.createElement("div");
+      overlaysWrap.className = "overlays-menu-wrap";
+      const overlaysBtn = document.createElement("button");
+      overlaysBtn.type = "button";
+      overlaysBtn.className = "overlay-toggle";
+      overlaysBtn.textContent = L.overlays_btn;
+      overlaysBtn.title = L.overlays_t;
+      const overlaysMenu = document.createElement("div");
+      overlaysMenu.className = "overlays-menu-popover";
+      overlaysWrap.appendChild(overlaysBtn);
+      overlaysWrap.appendChild(overlaysMenu);
+      let overlaysMenuCount = 0;
+
+      overlaysBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = !overlaysMenu.classList.contains("open");
+        if (willOpen) {
+          const r = overlaysBtn.getBoundingClientRect();
+          overlaysMenu.style.top = `${Math.round(r.bottom + 4)}px`;
+          overlaysMenu.style.right = `${Math.max(8, Math.round(window.innerWidth - r.right))}px`;
+        }
+        overlaysMenu.classList.toggle("open", willOpen);
+      });
+      document.addEventListener("click", (e) => {
+        if (!overlaysWrap.contains(e.target)) overlaysMenu.classList.remove("open");
+      });
+
+      function addOverlayToggle(id, label, count, onToggle, opts = {}) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.id = id;
         btn.className = "overlay-toggle";
         btn.textContent = `${label} (${count})`;
+        if (opts.title) btn.title = opts.title;
         btn.addEventListener("click", () => {
           const active = btn.classList.toggle("active");
           onToggle(active);
+          if (opts.inMenu) {
+            const anyActive = Boolean(overlaysMenu.querySelector(".overlay-toggle.active"));
+            overlaysBtn.classList.toggle("active", anyActive);
+          }
         });
-        overlayControls.appendChild(btn);
+        if (opts.inMenu) {
+          overlaysMenu.appendChild(btn);
+          overlaysMenuCount += 1;
+        } else {
+          overlayControls.appendChild(btn);
+        }
+        return btn;
+      }
+
+      function curveMidpoint(fromPos, toPos) {
+        const x1 = fromPos.x + fromPos.width / 2;
+        const y1 = fromPos.y + fromPos.height;
+        const x2 = toPos.x + toPos.width / 2;
+        const y2 = toPos.y;
+        if (Math.abs(fromPos.y - toPos.y) < 40) {
+          const sx = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
+          const ex = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
+          const sy = fromPos.y + fromPos.height / 2;
+          return { x: (sx + ex) / 2, y: sy - 27 };
+        }
+        if (y1 < y2) {
+          return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+        }
+        return { x: (x1 + x2) / 2, y: (fromPos.y + toPos.y + toPos.height) / 2 };
+      }
+
+      function appendBridgeGroup(layer, pathClass, color, fp, tp, labelItems, tooltipText, markerEnd, onClick) {
+        const grp = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        grp.setAttribute("class", "bridge-group");
+        const titleEl = document.createElementNS("http://www.w3.org/2000/svg", "title");
+        titleEl.textContent = tooltipText;
+        grp.appendChild(titleEl);
+
+        const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        p.setAttribute("class", pathClass);
+        p.setAttribute("d", buildCurvePath(fp, tp));
+        if (markerEnd) p.setAttribute("marker-end", markerEnd);
+        grp.appendChild(p);
+
+        const shortList = (labelItems || []).slice(0, 2).join(", ");
+        if (shortList) {
+          const extra = (labelItems || []).length > 2 ? ` +${labelItems.length - 2}` : "";
+          const pillText = fitArchText(shortList + extra, 165, "600 9.5px ui-monospace, Consolas, monospace");
+          archMeasureCtx.font = "600 9.5px ui-monospace, Consolas, monospace";
+          const tw = Math.min(176, Math.ceil(archMeasureCtx.measureText(pillText).width) + 12);
+          const mid = curveMidpoint(fp, tp);
+          const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          rect.setAttribute("class", "bridge-pill-rect");
+          rect.setAttribute("x", String(Math.round(mid.x - tw / 2)));
+          rect.setAttribute("y", String(Math.round(mid.y - 9)));
+          rect.setAttribute("width", String(tw));
+          rect.setAttribute("height", "18");
+          rect.setAttribute("stroke", color);
+          const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          txt.setAttribute("class", "bridge-pill-text");
+          txt.setAttribute("x", String(Math.round(mid.x)));
+          txt.setAttribute("y", String(Math.round(mid.y + 3)));
+          txt.setAttribute("text-anchor", "middle");
+          txt.textContent = pillText;
+          grp.appendChild(rect);
+          grp.appendChild(txt);
+        }
+
+        grp.addEventListener("click", onClick);
+        layer.appendChild(grp);
       }
 
       if (tableBridges.length) {
         tableBridges.forEach(b => {
           const fp = nodePositions[b.from], tp = nodePositions[b.to];
           if (!fp || !tp) return;
-          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-          p.setAttribute("class", "bridge-edge-table");
-          p.setAttribute("d", buildCurvePath(fp, tp));
-          p.addEventListener("click", e => {
+          const tables = b.tables || [];
+          const tip = `${L.bridge_detail_tables}: ${tables.join(", ")}`;
+          appendBridgeGroup(bridgeTableLayer, "bridge-edge-table", "#06B6D4", fp, tp, tables, tip, null, e => {
             e.stopPropagation();
-            showBridgeDrawer(`${b.from.replace(/^mod_/, "")} ↔ ${b.to.replace(/^mod_/, "")}`, L.bridge_detail_tables, b.tables || []);
+            showBridgeDrawer(`${b.from.replace(/^mod_/, "")} ↔ ${b.to.replace(/^mod_/, "")}`, L.bridge_detail_tables, tables);
           });
-          bridgeTableLayer.appendChild(p);
         });
         addOverlayToggle("toggleBridgeTable", L.bridge_table, tableBridges.length, on => {
           bridgeTableLayer.style.display = on ? "" : "none";
-        });
+        }, { title: L.bridge_table_t });
       }
 
       if (apiBridges.length) {
         apiBridges.forEach(b => {
           const fp = nodePositions[b.from], tp = nodePositions[b.to];
           if (!fp || !tp) return;
-          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-          p.setAttribute("class", "bridge-edge-api");
-          p.setAttribute("d", buildCurvePath(fp, tp));
-          p.setAttribute("marker-end", "url(#arrowhead-api)");
-          p.addEventListener("click", e => {
+          const eps = b.endpoints || [];
+          const tip = `${L.bridge_detail_api}: ${eps.join(", ")}`;
+          appendBridgeGroup(bridgeApiLayer, "bridge-edge-api", "#A855F7", fp, tp, eps, tip, "url(#arrowhead-api)", e => {
             e.stopPropagation();
-            const items = (b.endpoints || []).map(ep => `${ep} [${b.confidence || "exact"}]`);
+            const items = eps.map(ep => `${ep} [${b.confidence || "exact"}]`);
             showBridgeDrawer(`${b.from.replace(/^mod_/, "")} → ${b.to.replace(/^mod_/, "")}`, L.bridge_detail_api, items);
           });
-          bridgeApiLayer.appendChild(p);
         });
         addOverlayToggle("toggleBridgeApi", L.bridge_api, apiBridges.length, on => {
           bridgeApiLayer.style.display = on ? "" : "none";
-        });
+        }, { title: L.bridge_api_t });
       }
 
       // --- DIAGNOSTIC OVERLAYS (OFF BY DEFAULT) ---
@@ -1747,6 +2146,7 @@
         bridgeDiagLayer.style.display = on ? "" : "none";
         const tb = document.getElementById("toggleDiagSpof");
         if (tb) tb.classList.toggle("active", on);
+        overlaysBtn.classList.toggle("active", Boolean(overlaysMenu.querySelector(".overlay-toggle.active")));
       }
       function setBottleneckActive(on) {
         bottleneckNodes.forEach(nid => {
@@ -1755,11 +2155,13 @@
         });
         const tb = document.getElementById("toggleDiagBottleneck");
         if (tb) tb.classList.toggle("active", on);
+        overlaysBtn.classList.toggle("active", Boolean(overlaysMenu.querySelector(".overlay-toggle.active")));
       }
       function setMstActive(on) {
         mstLayer.style.display = on ? "" : "none";
         const tb = document.getElementById("toggleDiagMst");
         if (tb) tb.classList.toggle("active", on);
+        overlaysBtn.classList.toggle("active", Boolean(overlaysMenu.querySelector(".overlay-toggle.active")));
       }
       function setBlindAndGhostsActive(on) {
         untestedHubNodes.forEach(nid => {
@@ -1769,6 +2171,7 @@
         ghostLayer.style.display = on ? "" : "none";
         const tb = document.getElementById("toggleDiagGhosts");
         if (tb) tb.classList.toggle("active", on);
+        overlaysBtn.classList.toggle("active", Boolean(overlaysMenu.querySelector(".overlay-toggle.active")));
       }
       function setCrossStackActive(on) {
         bridgeTableLayer.style.display = on ? "" : "none";
@@ -1791,10 +2194,10 @@
       }
 
       if (spofNodes.length) {
-        addOverlayToggle("toggleDiagSpof", L.diag_spof, spofNodes.length, on => setSpofActive(on));
+        addOverlayToggle("toggleDiagSpof", L.diag_spof, spofNodes.length, on => setSpofActive(on), { inMenu: true, title: L.diag_spof_t });
       }
       if (bottleneckNodes.length) {
-        addOverlayToggle("toggleDiagBottleneck", L.diag_bottleneck, bottleneckNodes.length, on => setBottleneckActive(on));
+        addOverlayToggle("toggleDiagBottleneck", L.diag_bottleneck, bottleneckNodes.length, on => setBottleneckActive(on), { inMenu: true, title: L.diag_bottleneck_t });
       }
       if (mstEdges.length) {
         mstEdges.forEach(e => {
@@ -1805,17 +2208,27 @@
           p.setAttribute("d", buildCurvePath(fp, tp));
           mstLayer.appendChild(p);
         });
-        addOverlayToggle("toggleDiagMst", L.diag_mst, mstEdges.length, on => setMstActive(on));
+        addOverlayToggle("toggleDiagMst", L.diag_mst, mstEdges.length, on => setMstActive(on), { inMenu: true, title: L.diag_mst_t });
       }
       const aiGhosts = (Array.isArray(REVIEWS_DATA) ? REVIEWS_DATA : []).filter(r =>
         ["gap", "missing"].includes(String(r.verdict || "").toLowerCase()) ||
         ["gap", "missing", "ghost"].includes(String(r.category || r.kind || "").toLowerCase())
       );
+      const ghostBounds = [];
       const ghostBaseY = zoneBounds.length ? (zoneBounds[zoneBounds.length - 1].y + zoneBounds[zoneBounds.length - 1].height + 24) : 40;
+      const ghostAreaW = zoneBounds.length ? zoneBounds[0].width : 960;
+      const ghostCols = Math.max(1, Math.floor((ghostAreaW - 40) / 240));
+      function openGhostDrawer(g) {
+        const details = [g.file ? `${g.file}${g.line ? ":" + g.line : ""}` : "", g.suggestion ? `${L.fix_prefix}${g.suggestion}` : ""].filter(Boolean);
+        showBridgeDrawer(g.title || g.code || L.diag_tag_ghost, L.diag_ghosts, details, g.explanation || "");
+      }
       if (aiGhosts.length) {
         aiGhosts.forEach((g, idx) => {
-          const gx = 40 + idx * 240;
-          const gy = ghostBaseY;
+          const col = idx % ghostCols;
+          const row = Math.floor(idx / ghostCols);
+          const gx = 40 + col * 240;
+          const gy = ghostBaseY + row * 72;
+          ghostBounds.push({ x: gx, y: gy, width: 220, height: 58 });
           const grp = document.createElementNS("http://www.w3.org/2000/svg", "g");
           grp.style.cursor = "pointer";
           const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
@@ -1830,26 +2243,28 @@
           lbl.setAttribute("fill", "#F97316");
           lbl.setAttribute("font-size", "11");
           lbl.setAttribute("font-weight", "600");
-          lbl.textContent = fitArchText(g.title || g.code || "AI Hypothesis", 200, "600 11px sans-serif");
+          lbl.textContent = fitArchText(g.title || g.code || L.diag_tag_ghost, 200, "600 11px sans-serif");
           const sub = document.createElementNS("http://www.w3.org/2000/svg", "text");
           sub.setAttribute("x", gx + 10);
           sub.setAttribute("y", gy + 44);
-          sub.setAttribute("fill", "var(--text-secondary)");
+          sub.setAttribute("fill", "var(--text-muted)");
           sub.setAttribute("font-size", "10");
-          sub.textContent = fitArchText(g.file || "AI Hypothesis", 200, "10px sans-serif");
+          sub.textContent = fitArchText(g.file || L.diag_tag_ghost, 200, "10px sans-serif");
           grp.appendChild(rect);
           grp.appendChild(lbl);
           grp.appendChild(sub);
           grp.addEventListener("click", e => {
             e.stopPropagation();
-            const details = [g.file ? `${g.file}${g.line ? ":" + g.line : ""}` : "", g.suggestion ? `${L.fix_prefix}${g.suggestion}` : ""].filter(Boolean);
-            showBridgeDrawer(g.title || g.code || "AI Hypothesis", L.diag_ghosts, details, g.explanation || "");
+            openGhostDrawer(g);
           });
           ghostLayer.appendChild(grp);
         });
         addOverlayToggle("toggleDiagGhosts", L.diag_ghosts, aiGhosts.length, on => {
           setBlindAndGhostsActive(on);
-        });
+        }, { inMenu: true, title: L.diag_ghosts_t });
+      }
+      if (overlaysMenuCount > 0) {
+        overlayControls.appendChild(overlaysWrap);
       }
       if (diag.summary) {
         const pill = document.createElement("span");
@@ -1857,6 +2272,7 @@
         pill.className = "diag-metrics-pill";
         const pct = Math.round((diag.summary.acyclic_module_ratio || 0) * 100);
         pill.textContent = `${L.diag_acyclic}: ${pct}% · ${L.diag_spof}: ${diag.summary.spof_count || 0} · ${L.diag_cycles}: ${diag.summary.cycle_count || 0}`;
+        pill.title = L.diag_metrics_t;
         overlayControls.appendChild(pill);
 
         // Diagnostics Studio Mode button & side panels
@@ -1865,6 +2281,7 @@
         diagBtn.id = "btnDiagnosticsMode";
         diagBtn.className = "overlay-toggle";
         diagBtn.textContent = L.diag_mode_btn;
+        diagBtn.title = L.diag_mode_t;
         overlayControls.appendChild(diagBtn);
 
         document.getElementById("diagLeftTitle").textContent = L.diag_left_h;
@@ -1873,17 +2290,18 @@
 
         const swList = document.getElementById("diagSwitchList");
         const switchDefs = [
-          { id: "swDiagSpof", color: "#EF4444", label: L.diag_sw_spof, sub: `${spofNodes.length} SPOF · ${diagBridges.length}`, fn: setSpofActive, enabled: true },
-          { id: "swDiagBn", color: "#F59E0B", label: L.diag_sw_bn, sub: `${bottleneckNodes.length}`, fn: setBottleneckActive, enabled: true },
-          { id: "swDiagMst", color: "#14B8A6", label: L.diag_sw_mst, sub: `${mstEdges.length}`, fn: setMstActive, enabled: true },
-          { id: "swDiagBlind", color: "#F97316", label: L.diag_sw_blind, sub: `${(diag.untested_hubs || []).length + aiGhosts.length}`, fn: setBlindAndGhostsActive, enabled: true },
-          { id: "swDiagCross", color: "#A855F7", label: L.diag_sw_cross, sub: `${tableBridges.length + apiBridges.length}`, fn: setCrossStackActive, enabled: false },
+          { id: "swDiagSpof", color: "#EF4444", label: L.diag_sw_spof, title: L.diag_sw_spof_t, sub: `${spofNodes.length} SPOF · ${diagBridges.length} ${L.diag_bridges_noun}`, fn: setSpofActive, defaultOn: true },
+          { id: "swDiagBn", color: "#F59E0B", label: L.diag_sw_bn, title: L.diag_sw_bn_t, sub: `${bottleneckNodes.length}`, fn: setBottleneckActive, defaultOn: false },
+          { id: "swDiagMst", color: "#14B8A6", label: L.diag_sw_mst, title: L.diag_sw_mst_t, sub: `${mstEdges.length}`, fn: setMstActive, defaultOn: false },
+          { id: "swDiagBlind", color: "#F97316", label: L.diag_sw_blind, title: L.diag_sw_blind_t, sub: `${(diag.untested_hubs || []).length + aiGhosts.length}`, fn: setBlindAndGhostsActive, defaultOn: false },
+          { id: "swDiagCross", color: "#A855F7", label: L.diag_sw_cross, title: L.diag_sw_cross_t, sub: `${tableBridges.length + apiBridges.length}`, fn: setCrossStackActive, defaultOn: false },
         ];
         const swButtons = [];
         switchDefs.forEach(sw => {
           const card = document.createElement("div");
           card.id = sw.id;
           card.className = "diag-switch-card";
+          card.title = sw.title;
           const info = document.createElement("div");
           info.className = "diag-switch-info";
           const dot = document.createElement("span");
@@ -1937,10 +2355,11 @@
           return svg;
         }
 
-        function addGaugeCard(label, valText, subText, ratio, color) {
+        function addGaugeCard(label, valText, subText, ratio, color, tooltip = "") {
           const box = document.getElementById("diagGaugesBox");
           const card = document.createElement("div");
           card.className = "diag-gauge-card";
+          if (tooltip) card.title = tooltip;
           const left = document.createElement("div");
           const lEl = document.createElement("div");
           lEl.className = "diag-gauge-label";
@@ -1961,15 +2380,30 @@
 
         const acyRatio = diag.summary.acyclic_module_ratio ?? 1;
         const hubRatio = diag.summary.tested_hub_ratio ?? 1;
-        addGaugeCard(L.diag_mod_acyclic, `${Math.round(acyRatio * 100)}%`, `${L.diag_cycles}: ${diag.summary.cycle_count || 0}`, acyRatio, "#10B981");
-        addGaugeCard(L.diag_mod_tested, `${Math.round(hubRatio * 100)}%`, `${diag.summary.untested_hub_count || 0} untested / ${diag.summary.hub_count || 0} hubs`, hubRatio, hubRatio >= 0.6 ? "#10B981" : "#F59E0B");
+        addGaugeCard(L.diag_mod_acyclic, `${Math.round(acyRatio * 100)}%`, `${L.diag_cycles}: ${diag.summary.cycle_count || 0}`, acyRatio, "#10B981", L.diag_acyclic_t);
+        addGaugeCard(
+          L.diag_mod_tested,
+          `${Math.round(hubRatio * 100)}%`,
+          L.diag_untested_hubs_sub.replace("{u}", String(diag.summary.untested_hub_count || 0)).replace("{h}", String(diag.summary.hub_count || 0)),
+          hubRatio,
+          hubRatio >= 0.6 ? "#10B981" : "#F59E0B",
+          L.diag_sw_blind_t
+        );
         const tb = diag.tree_balance || {};
-        addGaugeCard(L.diag_mod_balance, `${diag.summary.spof_count || 0} SPOF`, `Bridges: ${diag.summary.bridge_count || 0} · Files: ${tb.min_files ?? 0}-${tb.max_files ?? 0}`, null, "#EF4444");
+        addGaugeCard(
+          L.diag_mod_balance,
+          `${diag.summary.spof_count || 0} SPOF`,
+          L.diag_balance_sub.replace("{b}", String(diag.summary.bridge_count || 0)).replace("{min}", String(tb.min_files ?? 0)).replace("{max}", String(tb.max_files ?? 0)),
+          null,
+          "#EF4444",
+          L.diag_sw_spof_t
+        );
 
         const fList = document.getElementById("diagFindingsList");
-        const addFindingRow = (tagText, color, labelText, targetNodeId) => {
+        const addFindingRow = (tagText, color, labelText, onClickFn, tooltip = "") => {
           const item = document.createElement("div");
           item.className = "diag-finding-item";
+          if (tooltip) item.title = tooltip;
           const tEl = document.createElement("span");
           tEl.className = "diag-finding-tag";
           tEl.style.color = color;
@@ -1978,40 +2412,48 @@
           bEl.textContent = labelText;
           item.appendChild(tEl);
           item.appendChild(bEl);
-          if (targetNodeId) {
-            item.addEventListener("click", () => selectNode(targetNodeId));
+          if (onClickFn) {
+            item.addEventListener("click", onClickFn);
           }
           fList.appendChild(item);
         };
         spofNodes.slice(0, 4).forEach(nid => {
           const n = ARCH_DATA.nodes.find(x => x.id === nid);
-          addFindingRow("SPOF [verified]", "#EF4444", n ? n.title : nid, nid);
+          addFindingRow(L.diag_tag_spof, "#EF4444", n ? n.title : nid, () => {
+            selectNode(nid);
+            centerOnNode(nid);
+          }, L.diag_spof_t);
         });
         (diag.untested_hubs || []).slice(0, 3).forEach(h => {
-          addFindingRow("Untested Hub [verified]", "#F97316", `${h.file} (in=${h.in_degree})`, untestedHubNodes[0] || null);
+          const ownerNode = (h.module_id && ARCH_DATA.nodes.find(x => x.id === h.module_id))
+            || ARCH_DATA.nodes.find(x => (Array.isArray(x.files) && x.files.includes(h.file)) || x.file === h.file);
+          const targetId = ownerNode ? ownerNode.id : null;
+          const desc = `${h.file} (${L.diag_used_by_notests.replace("{n}", String(h.in_degree || 0))})`;
+          addFindingRow(L.diag_tag_untested, "#F97316", desc, targetId ? () => {
+            selectNode(targetId, { focusFile: h.file });
+            centerOnNode(targetId);
+          } : null, L.diag_sw_blind_t);
         });
         aiGhosts.slice(0, 3).forEach(g => {
-          addFindingRow("AI Hypothesis", "#F97316", g.title || g.code || "Gap", null);
+          addFindingRow(L.diag_tag_ghost, "#F97316", g.title || g.code || "Gap", () => openGhostDrawer(g), L.diag_ghosts_t);
         });
 
-        let diagInitialized = false;
         diagBtn.addEventListener("click", () => {
           const on = document.body.classList.toggle("diag-mode");
           diagBtn.classList.toggle("active", on);
-          if (on && !diagInitialized) {
-            diagInitialized = true;
+          if (on) {
             swButtons.forEach(({ card, def }) => {
-              if (def.enabled) {
-                card.classList.add("active");
-                def.fn(true);
-              }
+              const active = Boolean(def.defaultOn);
+              card.classList.toggle("active", active);
+              def.fn(active);
             });
-          } else if (!on) {
+          } else {
             swButtons.forEach(({ card, def }) => {
               card.classList.remove("active");
               def.fn(false);
             });
           }
+          fitView();
         });
       }
 
@@ -2042,7 +2484,7 @@
         tag.setAttribute("x", 14);
         tag.setAttribute("y", 22);
         tag.setAttribute("fill", node.color || zoneColor[node.zone_id] || "#94A3B8");
-        tag.textContent = fitArchText((node.type || "").toUpperCase(), maxCardTextW, "600 9.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif");
+        tag.textContent = fitArchText(node.type || "", maxCardTextW, "700 9.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif");
 
         // Node Title
         const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
@@ -2129,6 +2571,7 @@
       // --- NODE SELECTION & CODE DRAWER ---
       function clearFocusHighlight() {
         selectedNodeId = null;
+        selectedFocusFile = null;
         document.querySelectorAll(".node-group").forEach(el => {
           el.classList.remove("selected", "focus-dimmed");
         });
@@ -2137,10 +2580,11 @@
         });
       }
 
-      function selectNode(nodeId) {
+      function selectNode(nodeId, opts = {}) {
         selectedNodeId = nodeId;
         const node = ARCH_DATA.nodes.find(n => n.id === nodeId);
         if (!node) return;
+        selectedFocusFile = opts.focusFile || null;
 
         const neighbors = new Set([nodeId]);
         (ARCH_DATA.edges || []).forEach(e => {
@@ -2167,7 +2611,7 @@
         if (btnArchOpenMindmap) btnArchOpenMindmap.style.display = inStudio ? "" : "none";
         const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
         if (btnArchOpenFlow) {
-          btnArchOpenFlow.style.display = (inStudio && node.file) ? "" : "none";
+          btnArchOpenFlow.style.display = (inStudio && (selectedFocusFile || node.file)) ? "" : "none";
         }
         let reviewHits = [];
         if (Array.isArray(REVIEWS_DATA) && REVIEWS_DATA.length) {
@@ -2183,12 +2627,48 @@
         renderDrawerReviews(reviewHits);
         document.getElementById("drawerTitle").textContent = node.title;
         document.getElementById("drawerType").textContent = node.type;
-        document.getElementById("drawerFilePath").textContent = node.file || "";
-        document.getElementById("drawerLoc").textContent = node.loc || "";
+
+        const modFiles = Array.isArray(node.files) ? node.files : [];
+        const isMultiFile = modFiles.length > 1;
+        const drawerFilePathEl = document.getElementById("drawerFilePath");
+        const drawerLocEl = document.getElementById("drawerLoc");
+        function refreshFileCitationUI() {
+          drawerFilesContainer.textContent = "";
+          if (isMultiFile && !selectedFocusFile) {
+            if (drawerFileLbl) drawerFileLbl.textContent = L.lbl_module_files.replace("{n}", String(modFiles.length));
+            drawerFilePathEl.textContent = node.file ? `${node.file} (${L.lbl_primary})` : modFiles[0];
+            drawerLocEl.textContent = node.loc || "";
+          } else {
+            if (drawerFileLbl) drawerFileLbl.textContent = L.lbl_source;
+            const shownFile = selectedFocusFile || node.file || "";
+            drawerFilePathEl.textContent = shownFile;
+            drawerLocEl.textContent = (!selectedFocusFile || selectedFocusFile === node.file) ? (node.loc || "") : "";
+          }
+          if (isMultiFile) {
+            drawerFilesContainer.style.display = "flex";
+            modFiles.slice(0, 18).forEach(f => {
+              const chip = document.createElement("button");
+              chip.type = "button";
+              chip.className = "drawer-file-chip" + (selectedFocusFile === f ? " active" : "");
+              chip.textContent = f.split("/").slice(-2).join("/");
+              chip.title = f;
+              chip.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                selectedFocusFile = (selectedFocusFile === f) ? null : f;
+                refreshFileCitationUI();
+              });
+              drawerFilesContainer.appendChild(chip);
+            });
+          } else {
+            drawerFilesContainer.style.display = "none";
+          }
+        }
+        refreshFileCitationUI();
+
         document.getElementById("drawerSummary").textContent = node.summary || "";
-        const hasFile = Boolean(node.file);
+        const hasFile = Boolean(node.file || modFiles.length);
         const hasSummary = Boolean(node.summary);
-        document.getElementById("drawerFileWrap").style.display = hasFile ? "" : "none";
+        drawerFileWrap.style.display = hasFile ? "" : "none";
         document.getElementById("drawerSummaryWrap").style.display = hasSummary ? "" : "none";
         document.getElementById("drawerOverviewSection").style.display = (hasFile || hasSummary) ? "" : "none";
 
@@ -2218,34 +2698,66 @@
         document.getElementById("drawerRulesCount").textContent = String(rules.length);
         document.getElementById("drawerRulesSection").style.display = rules.length ? "" : "none";
 
-        // Populate Connected Pills
+        // Populate Connected Pills grouped into Depends on vs Used by
         const pillsContainer = document.getElementById("drawerConnectedPills");
         pillsContainer.innerHTML = "";
-        const connectedEdges = ARCH_DATA.edges.filter(e => e.from === nodeId || e.to === nodeId);
-        let linkCount = 0;
-        connectedEdges.forEach(e => {
-          const targetId = e.from === nodeId ? e.to : e.from;
-          const targetNode = ARCH_DATA.nodes.find(n => n.id === targetId);
-          if (targetNode) {
-            linkCount += 1;
-            const pill = document.createElement("span");
-            pill.className = "connected-pill";
-            pill.textContent = (e.from === nodeId ? "➔ " : "⬅ ") + targetNode.title;
-            pill.addEventListener("click", () => {
-              selectNode(targetId);
-              centerOnNode(targetId);
-            });
-            pillsContainer.appendChild(pill);
+        const outgoingNodes = [];
+        const incomingNodes = [];
+        (ARCH_DATA.edges || []).forEach(e => {
+          if (e.from === nodeId) {
+            const tn = ARCH_DATA.nodes.find(n => n.id === e.to);
+            if (tn) outgoingNodes.push(tn);
+          } else if (e.to === nodeId) {
+            const sn = ARCH_DATA.nodes.find(n => n.id === e.from);
+            if (sn) incomingNodes.push(sn);
           }
         });
+        const linkCount = outgoingNodes.length + incomingNodes.length;
+        function renderConnectedGroup(lblText, arrow, items) {
+          if (!items.length) return;
+          const grp = document.createElement("div");
+          grp.className = "connected-group";
+          const lbl = document.createElement("div");
+          lbl.className = "connected-group-label";
+          lbl.textContent = `${lblText} (${items.length})`;
+          const row = document.createElement("div");
+          row.className = "connected-nodes-pills";
+          items.forEach(targetNode => {
+            const pill = document.createElement("span");
+            pill.className = "connected-pill";
+            pill.textContent = `${arrow} ${targetNode.title}`;
+            pill.addEventListener("click", () => {
+              selectNode(targetNode.id);
+              centerOnNode(targetNode.id);
+            });
+            row.appendChild(pill);
+          });
+          grp.appendChild(lbl);
+          grp.appendChild(row);
+          pillsContainer.appendChild(grp);
+        }
+        renderConnectedGroup(L.depends_on, "➔", outgoingNodes);
+        renderConnectedGroup(L.used_by, "⬅", incomingNodes);
         document.getElementById("drawerLinksCount").textContent = String(linkCount);
         document.getElementById("drawerLinksSection").style.display = linkCount ? "" : "none";
 
-        openDrawerAccordion(document.getElementById("drawerOverviewSection"));
+        const hasActionableReviews = reviewHits.some(r => r.verdict === "bug" || r.verdict === "risk");
+        if (hasActionableReviews || opts.openReviews) {
+          openDrawerAccordion(document.getElementById("drawerReviewsSection"), document.getElementById("drawerOverviewSection"));
+        } else {
+          openDrawerAccordion(document.getElementById("drawerOverviewSection"));
+        }
         drawer.classList.add("open");
       }
 
       // --- SCENARIO STEP ENGINE ---
+      const floatingFindingsEl = document.createElement("div");
+      floatingFindingsEl.className = "floating-step-findings";
+      const floatingActionsEl = document.createElement("div");
+      floatingActionsEl.className = "floating-step-actions";
+      scenarioFloatingCard.insertBefore(floatingFindingsEl, stepperControls);
+      scenarioFloatingCard.insertBefore(floatingActionsEl, stepperControls);
+
       function activateScenario(scId) {
         clearFocusHighlight();
         activeScenario = (ARCH_DATA.scenarios || []).find(s => s.id === scId);
@@ -2277,6 +2789,45 @@
         floatingStepTitle.appendChild(num);
         floatingStepTitle.appendChild(document.createTextNode(" " + step.title));
         floatingStepDesc.textContent = step.text;
+
+        floatingFindingsEl.textContent = "";
+        floatingActionsEl.textContent = "";
+        const targetNodeId = step.target_node || (step.active_nodes && step.active_nodes[0]) || "";
+        const stepFindings = Array.isArray(step.findings) ? step.findings : [];
+        if (stepFindings.length) {
+          floatingFindingsEl.style.display = "flex";
+          stepFindings.forEach(f => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "floating-finding-btn";
+            const icon = f.verdict === "bug" ? "🔴" : (f.verdict === "risk" ? "🟡" : "🔵");
+            const loc = f.file ? ` (${f.file.split("/").pop()}${f.line ? ":" + f.line : ""})` : "";
+            btn.textContent = `${icon} ${f.code ? f.code + " · " : ""}${f.title || ""}${loc}`;
+            btn.addEventListener("click", () => {
+              if (targetNodeId) {
+                selectNode(targetNodeId, { focusFile: f.file || null, openReviews: true });
+                centerOnNode(targetNodeId);
+              }
+            });
+            floatingFindingsEl.appendChild(btn);
+          });
+        } else {
+          floatingFindingsEl.style.display = "none";
+        }
+        if (targetNodeId && (stepFindings.length || activeScenario.id === "scenario_remediation")) {
+          const openBtn = document.createElement("button");
+          openBtn.type = "button";
+          openBtn.className = "btn btn-primary";
+          openBtn.textContent = L.open_mod_findings;
+          openBtn.addEventListener("click", () => {
+            selectNode(targetNodeId, { openReviews: true });
+            centerOnNode(targetNodeId);
+          });
+          floatingActionsEl.appendChild(openBtn);
+          floatingActionsEl.style.display = "flex";
+        } else {
+          floatingActionsEl.style.display = "none";
+        }
 
         // Reset highlights
         document.querySelectorAll(".node-group").forEach(el => {
@@ -2370,25 +2921,109 @@
       }
 
       // --- PAN & ZOOM CAMERA ---
+      const btnZoomResetEl = document.getElementById("btnZoomReset");
       function updateTransform() {
         viewportGroup.setAttribute("transform", `translate(${panX}, ${panY}) scale(${zoom})`);
+        if (btnZoomResetEl) btnZoomResetEl.textContent = `${Math.round(zoom * 100)}%`;
       }
 
       function centerOnNode(nodeId) {
         const pos = nodePositions[nodeId];
         if (!pos) return;
         const rect = container.getBoundingClientRect();
-        panX = (rect.width / 2) - ((pos.x + pos.width / 2) * zoom);
+        const inDiag = document.body.classList.contains("diag-mode");
+        const leftPad = inDiag ? 268 : 0;
+        const rightPad = inDiag ? 286 : 0;
+        const centerX = leftPad + Math.max(120, rect.width - leftPad - rightPad) / 2;
+        panX = centerX - ((pos.x + pos.width / 2) * zoom);
         panY = (rect.height / 2) - ((pos.y + pos.height / 2) * zoom);
         updateTransform();
       }
 
-      function resetView() {
-        zoom = 0.82;
-        panX = 30;
-        panY = 20;
+      function fitView() {
+        const boxes = [...zoneBounds, ...ghostBounds];
+        if (!boxes.length) {
+          zoom = 0.82;
+          panX = 30;
+          panY = 20;
+          updateTransform();
+          return;
+        }
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        boxes.forEach(b => {
+          if (b.x < minX) minX = b.x;
+          if (b.y < minY) minY = b.y;
+          if (b.x + b.width > maxX) maxX = b.x + b.width;
+          if (b.y + b.height > maxY) maxY = b.y + b.height;
+        });
+        const rect = container.getBoundingClientRect();
+        const inDiag = document.body.classList.contains("diag-mode");
+        const leftPad = inDiag ? 280 : 28;
+        const rightPad = inDiag ? 298 : 28;
+        const availW = Math.max(240, rect.width - leftPad - rightPad);
+        const availH = Math.max(200, rect.height - 48);
+        const contentW = Math.max(1, maxX - minX);
+        const contentH = Math.max(1, maxY - minY);
+        const fitScale = Math.min(availW / contentW, availH / contentH);
+        zoom = Math.max(0.28, Math.min(1.0, fitScale));
+        panX = leftPad + (availW - contentW * zoom) / 2 - minX * zoom;
+        panY = 24 + (availH - contentH * zoom) / 2 - minY * zoom;
         updateTransform();
       }
+
+      function resetView() {
+        fitView();
+      }
+
+      // --- COLOR LEGEND POPOVER ---
+      const hudControls = document.querySelector(".canvas-hud-controls");
+      const legendBtn = document.createElement("button");
+      legendBtn.type = "button";
+      legendBtn.className = "hud-btn";
+      legendBtn.textContent = L.legend_btn;
+      legendBtn.title = L.legend_t;
+      const legendPopover = document.createElement("div");
+      legendPopover.className = "arch-legend-popover";
+      const legendTitle = document.createElement("div");
+      legendTitle.className = "arch-legend-title";
+      legendTitle.textContent = L.legend_title;
+      legendPopover.appendChild(legendTitle);
+      [
+        { color: "var(--accent-blue)", dashed: false, text: L.legend_dep_out },
+        { color: "var(--accent-green)", dashed: false, text: L.legend_dep_in },
+        { color: "#06B6D4", dashed: true, text: L.legend_table },
+        { color: "#A855F7", dashed: true, text: L.legend_api },
+        { color: "#14B8A6", dashed: false, text: L.legend_mst },
+      ].forEach(item => {
+        const row = document.createElement("div");
+        row.className = "arch-legend-row";
+        const sw = document.createElement("span");
+        sw.className = "arch-legend-swatch" + (item.dashed ? " dashed" : "");
+        if (item.dashed) sw.style.borderColor = item.color;
+        else sw.style.background = item.color;
+        const lbl = document.createElement("span");
+        lbl.textContent = item.text;
+        row.appendChild(sw);
+        row.appendChild(lbl);
+        legendPopover.appendChild(row);
+      });
+      const badgeNote = document.createElement("div");
+      badgeNote.style.fontSize = "10.5px";
+      badgeNote.style.paddingTop = "4px";
+      badgeNote.style.borderTop = "1px solid var(--border-subtle)";
+      badgeNote.textContent = L.legend_badges;
+      legendPopover.appendChild(badgeNote);
+      if (hudControls) hudControls.appendChild(legendBtn);
+      document.body.appendChild(legendPopover);
+      legendBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        legendPopover.classList.toggle("open");
+      });
+      document.addEventListener("click", (e) => {
+        if (!legendPopover.contains(e.target) && e.target !== legendBtn) {
+          legendPopover.classList.remove("open");
+        }
+      });
 
       let dragged = false;
       let downX = 0;
@@ -2461,10 +3096,17 @@
 
       // Keyboard shortcut Ctrl+K & studio view switching
       window.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && (drawer.classList.contains("open") || selectedNodeId)) {
-          drawer.classList.remove("open");
-          clearFocusHighlight();
-          return;
+        if (e.key === "Escape") {
+          if (overlaysMenu.classList.contains("open") || legendPopover.classList.contains("open")) {
+            overlaysMenu.classList.remove("open");
+            legendPopover.classList.remove("open");
+            return;
+          }
+          if (drawer.classList.contains("open") || selectedNodeId) {
+            drawer.classList.remove("open");
+            clearFocusHighlight();
+            return;
+          }
         }
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
@@ -2550,8 +3192,16 @@
       if (btnArchOpenFlow) {
         btnArchOpenFlow.addEventListener("click", () => {
           const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
-          if (node && node.file && window.parent !== window) {
-            window.parent.postMessage({ type: "studio:drill", target: "flow", query: node.file }, "*");
+          if (node && (selectedFocusFile || node.file) && window.parent !== window) {
+            const targetFile = selectedFocusFile || node.file || "";
+            window.parent.postMessage({
+              type: "studio:drill",
+              target: "flow",
+              query: targetFile,
+              file: targetFile,
+              files: selectedFocusFile ? [] : (node.files || []),
+              module_id: node.id.replace(/^mod_/, ""),
+            }, "*");
           }
         });
       }
@@ -2582,10 +3232,12 @@
       const drawerFileCard = document.getElementById("drawerFileCard");
       drawerFileCard.addEventListener("click", () => {
         const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
-        if (!node || !node.file) return;
+        const fpath = selectedFocusFile || (node && node.file) || "";
+        if (!fpath) return;
         const locEl = document.getElementById("drawerLoc");
         const prevLoc = locEl.textContent;
-        const text = node.loc ? `${node.file}:${node.loc}` : node.file;
+        const useLoc = node && (!selectedFocusFile || selectedFocusFile === node.file) ? node.loc : "";
+        const text = useLoc ? `${fpath}:${useLoc}` : fpath;
         copyClipboard(text, () => {
           locEl.textContent = L.copied;
           setTimeout(() => { locEl.textContent = prevLoc; }, 1200);
@@ -2625,17 +3277,17 @@
         const svgStyle = document.createElementNS("http://www.w3.org/2000/svg", "style");
         svgStyle.textContent = [
           ".zone-rect { stroke-width: 1.5; stroke-dasharray: 4 4; rx: 12px; }",
-          ".zone-header-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }",
+          ".zone-header-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.4px; }",
           ".zone-subtitle-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; fill: var(--text-dim); }",
           ".node-card { fill: var(--bg-surface); stroke: var(--border); stroke-width: 1.5; rx: 8px; }",
           ".node-group.selected .node-card { stroke-width: 2.5px; stroke: var(--accent-blue); fill: var(--bg-surface-elevated); }",
           ".node-group.dimmed { opacity: 0.25; }",
           ".node-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 600; fill: var(--text); }",
           ".node-meta { font-family: ui-monospace, Consolas, monospace; font-size: 10px; fill: var(--text-dim); }",
-          ".node-tag { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }",
-          ".edge-line { fill: none; stroke: var(--border); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }",
+          ".node-tag { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 9.5px; font-weight: 700; letter-spacing: 0.3px; }",
+          ".edge-line { fill: none; stroke: var(--edge-stroke); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }",
           ".edge-line.active-flow { stroke: var(--accent-blue); stroke-width: 2.5; stroke-dasharray: 6 4; }",
-          ".edge-line.dimmed { opacity: 0.15; }",
+          ".edge-line.dimmed { opacity: 0.18; }",
         ].join("\n");
         clone.insertBefore(svgStyle, clone.firstChild);
         const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
@@ -2644,7 +3296,7 @@
         rect.setAttribute("fill", bg);
         clone.insertBefore(rect, svgStyle.nextSibling);
         let xml = new XMLSerializer().serializeToString(clone);
-        ["--bg","--bg-surface","--bg-surface-elevated","--border","--border-subtle","--text","--text-muted","--text-dim",
+        ["--bg","--bg-surface","--bg-surface-elevated","--border","--border-subtle","--edge-stroke","--edge-arrow","--text","--text-muted","--text-dim",
          "--accent-blue","--accent-purple","--accent-green","--accent-amber","--accent-pink"].forEach(v => {
           const val = cs.getPropertyValue(v).trim();
           if (val) xml = xml.split(`var(${v})`).join(val);

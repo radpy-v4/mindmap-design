@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.5.3] - 2026-12-24
+
+### Added
+
+- **Studio quick-help & clickable view shortcuts (`unified_template.html`):** added localized tab tooltips, a `?` quick-guide/legend popover (`#btnStudioHelp`), clickable `1` / `2` / `3` shortcut pills, cold-start cross-tab `studio:drill` buffering, and an explanatory banner when opening files outside Flow Map's embedded Top-20 Python queue.
+- **Mind Map semantic review rollup & legend (`mindmap_template.html`, `outline.py`):** replaced red/coral collapsed-node styling with neutral `+N files` / `+N` pills and `★` hub highlights, added bottom-up deduplicated `🔴` / `🟡` AI `bug`/`risk` indicators on nodes and ancestors with a collapsible `#mindmapLegend`, prioritized `reviews.json`-targeted symbols so `max_symbols_per_file` never drops them (`… (+N more)` indicator), added `"No matches"` search feedback, and auto-expanded `AI Review Verdicts` in the drawer.
+- **Architecture Map compact overlays, card tour controls & module disambiguation (`archmap_template.html`, `autospec.py`, `modules.py`):** added plain-language jargon tooltips, toggleable edge/badge Color Legend, `Depends on` vs `Used by` grouping, bridge hover tooltips/labels, an `Overlays ▾` menu preventing `1366x768` toolbar overflow, inline `Prev/Next/Play/Close` + clickable finding titles on Guided Tour cards, dynamic zoom percentage readout, higher Light-Mode edge contrast, and automatic parent-path disambiguation for duplicate `auto_modules()` titles (e.g. `Open Webui / Utils` vs `Src / Lib / Utils`).
+- **Flow Map adaptive breadcrumb, `Flagged | All` outline filter & smooth CFG focus-on-click (`flow_template.html`, `flow.py`, `remediation.py`):** replaced the redundant top `<select>` dropdown with a `file › function Lline` breadcrumb while Explorer is open (auto-revealing the dropdown when Explorer is collapsed or in single-file mode), added a `Flagged | All` (`Uyarılı | Tümü`) function outline toggle, and added smooth zoom/pan camera focus + pulse highlight onto the target CFG node when clicking static signal cards, AI review cards, `Flags`, or source code lines.
+
+### Fixed
+
+- **Flow Map & Diagnostics layout clipping (`flow_template.html`, `archmap_template.html`):** moved Flow metric cards into a dedicated header bar above `#flowStage` so `START` is unobstructed, auto-fitted CFGs to the center pane width (`refitFlow()`), omitted unreachable `END` nodes on all-return functions, routed `if`-without-`else` `False` bypass lines laterally around `True` blocks, refitted Architecture Map between Diagnostics side panels with 1 default overlay, and routed file-level Diagnostics clicks (`Untested Hub`) directly to the target file.
+- **Role badge calibration, queue layout & `--lang tr` localization:** calibrated `classify_file_role` (`HUB / SERVICE / LEAF`) with entry-point (`in_deg == 0` → `leaf`) and relative `p80` thresholds, prioritized flagged/buggy files within `Core→UI` fix order, separated `#aiReviewsStrip` from static signals, pinned `⚠` / `🐞` counts against path truncation, removed CSS `text-transform: uppercase` Turkish dotted-`İ` traps (`TOOLİNG` / `VERİFİED`), translated remaining English UI strings in `--lang tr`, and refreshed `examples/sample-shop-out/`, `examples/open-webui-demo/`, and `docs/images/*`.
+
 ## [2.5.2] - 2026-12-23
 
 ### Fixed

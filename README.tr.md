@@ -29,7 +29,7 @@ Tarayıcıda `mindmap-out/index.html` dosyasını açın (`1` Zihin Haritası ·
 
 1. **Kod tabanını çevrimdışı anlama:** `mindmap build . -o mindmap-out --docs --cache` tek dosyada 3 sekmeli Stüdyo (`index.html`), modül bazlı Markdown dokümanları ve `code_graph.json` üretir (`code_graph.json` her derlemede yazılır; `--cache` `scan_cache.json` + git-blob içerik hash'i ile artımlı taramayı açar, `--no-html` ise HTML üretmeden grafı/dokümanları saniyenin altında yeniler).
 2. **Düzenlemeden önce etki alanını kontrol etme:** `mindmap query callers <Sembol>` / `tests_for` / `trace` (veya MCP üzerinden `mindmap_query`) değişiklik öncesi etki yarıçapını çıkarır.
-3. **Mimari denetim ve AI ile hata avı:** `mindmap audit` SPOF, darboğaz ve kör noktaları bulur; `mindmap flow` / `static_findings.md` sıfır token ile **bakım sinyallerini** (`HIGH_COMPLEXITY`, `DEEP_NESTING`) ve **doğrulanmamış hata-riski adaylarını** (`SWALLOWED_EXCEPTION`, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`) çıkarır; gerçek mantık/iş kuralı hatası tespiti ve doğrulaması **AI inceleme katmanında** (`mindmap_review_context` → `reviews.json` → `mindmap build --reviews reviews.json --report ...`) yapılır; `mindmap diff-arch` döngü/karmaşıklık regresyonlarını yakalar.
+3. **Mimari denetim ve AI ile hata avı:** `mindmap audit` SPOF, darboğaz ve kör noktaları bulur; `mindmap flow` / `static_findings.md` sıfır token ile **bakım sinyallerini** (`HIGH_COMPLEXITY`, `DEEP_NESTING`) ve **doğrulanmamış hata-riski adaylarını** (`SWALLOWED_EXCEPTION`, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`) çıkarır; gerçek mantık/iş kuralı hatası tespiti ve doğrulaması **AI inceleme katmanında** (`mindmap_review_context` → `reviews.json` → `mindmap build --reviews reviews.json --report audit_report.md --plan --strict-reviews`) yapılır; `mindmap diff-arch` döngü/karmaşıklık regresyonlarını yakalar.
 
 ## Ne yapar?
 
@@ -37,11 +37,11 @@ Herhangi bir kod tabanını gösterin; tek bir **3 sekmeli çevrimdışı HTML s
 
 | Çıktı | İçerik |
 | :-- | :-- |
-| `index.html` | Birleşik 3 sekmeli stüdyo (`1` Zihin Haritası · `2` Mimari Harita · `3` Kod Akışı) — görünümler arası tıkla-derinleş ve ortak tema |
-| `mindmap.html` | `proje → modüller → dosyalar → sınıf / fonksiyonlar`; katlanabilir, aranabilir (Ctrl+K); docstring'ler kaynak alıntısı + **AI Bağlamı Kopyala** |
-| `architecture.html` | modüller katmanlara (sunum / uygulama / domain / veri / araçlar) yerleşir; bağımlılık okları, detay çekmecesi ve adım adım *bağımlılık turu* |
-| `mindmap flow <dosya.py>` | Visustin tarzı kontrol akışı diyagramı + senkron kaynak kod + statik sinyaller (hata-riski adayları bakım sinyallerinin önünde sıralanır) + **AI Hata Analizi Kopyala** |
-| `static_findings.md` | Projedeki **tüm** statik sinyaller **Hata riski adayları** ve **Bakım sinyalleri** olarak ayrılmış tabloda (Kod Akışı haritası hata adaylarına öncelik vererek ilk 20 fonksiyonu gösterir). *Doğrulanmamış adaylar*: gerçek hata doğrulaması AI inceleme katmanına (`reviews.json` / `audit_report.md`) aittir |
+| `index.html` | Birleşik 3 sekmeli stüdyo (`1` Zihin Haritası · `2` Mimari Harita · `3` Kod Akışı) — `?` hızlı rehber/lejand, tıklanabilir `1–3` kısayolları, görünümler arası derinleşme ve ortak Koyu/Açık tema |
+| `mindmap.html` | `proje → modüller → dosyalar → sınıf / fonksiyonlar`; katlanabilir (büyük repolarda kademeli açılım), aranabilir (`Ctrl+K`), `★` hub ve `🔴`/`🟡` AI karar rozetleri, kaynak alıntısı + **AI Bağlamı Kopyala** |
+| `architecture.html` | katmanlı modüller (büyük repolarda üst klasör ayrımıyla), bağımlılık ve SQL/API köprü okları, Renk Lejandı, `Katmanlar ▾` & **Tanı Modu** kadranları, detay çekmecesi ve adım adım *Bağımlılık* & *Düzeltme Sırası* turları |
+| `mindmap flow <dosya.py>` | 3 panelli VS Code tarzı Kod Akışı (`Çekirdek→UI` Dosya Kuyruğu + `ÇEKİRDEK / SERVİS / YAPRAK` rolleri, `Uyarılı \| Tümü` fonksiyon filtresi, tıklanan uyarıya odaklanan CFG kamerası, açık çekirdek bağımlılığı bandı, AI kararları & senkron kod) + **AI Hata Analizi Kopyala** |
+| `static_findings.md` | Projedeki **tüm** statik sinyaller **Hata riski adayları** ve **Bakım sinyalleri** olarak ayrılmış tabloda (Kod Akışı haritası uyarılı/hata-riskli adaylara öncelik vererek ilk 20 benzersiz Python dosyasını gömer). *Doğrulanmamış adaylar*: gerçek hata doğrulaması AI inceleme katmanına (`reviews.json` / `audit_report.md`) aittir |
 
 Ayrıca **herhangi bir Markdown taslağını** (araştırma notu, makale, plan) zihin haritasına çevirir.
 
@@ -112,7 +112,7 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 
 ## Örnekler
 
-`examples/sample-shop/` küçük bir demo projedir; üretilen çıktılar `examples/sample-shop-out/` içindedir.
+`examples/sample-shop/` küçük bir demo projedir (`examples/sample-shop-out/`); `examples/open-webui-demo/` ise `open-webui/open-webui` (`8f8ff29`) üzerinden üretilmiş 605 dosyalık gerçek dünya canlı demosudur.
 
 **AI ajan skill'i:** Ajanın 2 aşamalı inceleme/haritalama iş akışını kendisinin çalıştırması için paketle gelen skill'i tek komutla kurabilirsiniz:
 

@@ -81,30 +81,143 @@
     .studio-right {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      position: relative;
     }
-    .studio-theme-btn {
+    .studio-theme-btn,
+    .studio-help-btn {
       background: var(--pill-bg);
       border: 1px solid var(--border);
       color: var(--text);
       border-radius: 6px;
       padding: 4px 8px;
       font-size: 12px;
+      font-weight: 700;
       cursor: pointer;
+      line-height: 1.2;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .studio-theme-btn:hover,
+    .studio-help-btn:hover,
+    .studio-help-btn[aria-expanded="true"] {
+      border-color: var(--accent);
     }
     .studio-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       font-size: 11px;
       color: var(--muted);
       white-space: nowrap;
     }
-    .studio-hint kbd {
+    .studio-kbd-btn {
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+    }
+    .studio-kbd-btn kbd {
       background: var(--pill-bg);
       border: 1px solid var(--border);
       border-radius: 4px;
-      padding: 1px 5px;
+      padding: 1px 6px;
       font-family: ui-monospace, Consolas, monospace;
       font-size: 10px;
+      font-weight: 700;
       color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .studio-kbd-btn:hover kbd {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .studio-kbd-btn.is-active kbd {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #090d16;
+    }
+    .studio-help-popover {
+      position: fixed;
+      top: 52px;
+      right: 16px;
+      width: min(390px, calc(100vw - 32px));
+      background: var(--bar);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      padding: 12px 14px;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text);
+    }
+    .studio-help-popover.open {
+      display: flex;
+    }
+    .studio-help-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--accent);
+    }
+    .studio-help-close,
+    .studio-toast-close {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 2px 4px;
+    }
+    .studio-help-close:hover,
+    .studio-toast-close:hover {
+      color: var(--text);
+    }
+    .studio-help-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: var(--muted);
+    }
+    .studio-help-list strong {
+      color: var(--text);
+    }
+    .studio-help-badges {
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+    .studio-toast {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bar);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      font-size: 12px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      z-index: 60;
+      max-width: min(560px, calc(100vw - 32px));
+    }
+    .studio-toast.show {
+      display: flex;
     }
     .stage {
       position: relative;
@@ -139,15 +252,41 @@
   <header class="studio-bar">
     <div class="studio-title">__TITLE__</div>
     <div class="view-tabs" role="tablist">
-      <button class="view-tab active" id="tabMindmap" role="tab" aria-selected="true" data-i18n="mindmap">🧠 Mind Map</button>
-      <button class="view-tab" id="tabArchmap" role="tab" aria-selected="false" data-i18n="archmap">🏗️ Architecture Map</button>
-      <button class="view-tab" id="tabFlow" role="tab" aria-selected="false" data-i18n="flowmap">🔀 Flow Map</button>
+      <button class="view-tab active" id="tabMindmap" role="tab" aria-selected="true" data-i18n="mindmap" data-i18n-title="mindmap_t" title="Mind Map: explore modules, files, and symbols">🧠 Mind Map</button>
+      <button class="view-tab" id="tabArchmap" role="tab" aria-selected="false" data-i18n="archmap" data-i18n-title="archmap_t" title="Architecture Map: inspect layers, dependencies, risks, and fix order">🏗️ Architecture Map</button>
+      <button class="view-tab" id="tabFlow" role="tab" aria-selected="false" data-i18n="flowmap" data-i18n-title="flowmap_t" title="Flow Map: inspect Python function control flow and bug verdicts">🔀 Flow Map</button>
     </div>
     <div class="studio-right">
-      <button class="studio-theme-btn" id="btnStudioTheme" data-i18n-title="theme_t" title="Toggle theme">🌓</button>
-      <div class="studio-hint"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <span data-i18n="switch_hint">switch view</span></div>
+      <button type="button" class="studio-help-btn" id="btnStudioHelp" aria-expanded="false" aria-controls="studioHelpPopover" data-i18n-title="help_t" title="Studio guide">?</button>
+      <button type="button" class="studio-theme-btn" id="btnStudioTheme" data-i18n-title="theme_t" title="Toggle theme">🌓</button>
+      <div class="studio-hint" id="studioShortcuts" data-i18n-title="shortcuts_t" title="Click 1-3 or press keyboard 1-3 to switch views">
+        <button type="button" class="studio-kbd-btn is-active" data-view="mindmap" data-i18n-title="kbd1_t" title="Shortcut 1: Mind Map"><kbd>1</kbd></button>
+        <button type="button" class="studio-kbd-btn" data-view="archmap" data-i18n-title="kbd2_t" title="Shortcut 2: Architecture Map"><kbd>2</kbd></button>
+        <button type="button" class="studio-kbd-btn" data-view="flow" data-i18n-title="kbd3_t" title="Shortcut 3: Flow Map"><kbd>3</kbd></button>
+        <span data-i18n="switch_hint">Shortcuts (1-3)</span>
+      </div>
     </div>
   </header>
+
+  <div class="studio-help-popover" id="studioHelpPopover" role="dialog" aria-label="Studio Guide">
+    <div class="studio-help-hdr">
+      <span data-i18n="help_title">Quick Studio Guide</span>
+      <button type="button" class="studio-help-close" id="btnCloseStudioHelp" aria-label="Close">✕</button>
+    </div>
+    <ul class="studio-help-list">
+      <li data-i18n="help_tab1">🧠 Mind Map — Browse modules, files, and symbols in a tree (Ctrl+K to search).</li>
+      <li data-i18n="help_tab2">🏗️ Architecture Map — Inspect layers, dependencies, SPOF/bottleneck diagnostics, and Fix Order.</li>
+      <li data-i18n="help_tab3">🔀 Flow Map — Trace Python function branches, static flags, and AI verdicts (P toggles code).</li>
+    </ul>
+    <div class="studio-help-badges" data-i18n="help_badges">
+      Badges: +N / +N files = collapsed hidden items (click node to expand) · 🔴 / 🟡 = AI bug / risk (propagated to ancestors) · Shortcuts: 1-3 switch views.
+    </div>
+  </div>
+
+  <div class="studio-toast" id="studioToast" role="status" aria-live="polite">
+    <span class="studio-toast-text" id="studioToastText"></span>
+    <button type="button" class="studio-toast-close" id="btnCloseStudioToast" aria-label="Dismiss">✕</button>
+  </div>
 
   <main class="stage">
     <iframe id="frameMindmap" class="is-active" title="Mind Map"></iframe>
@@ -157,8 +296,48 @@
 
   <script>
     const I18N = {
-      en: { mindmap: "🧠 Mind Map", archmap: "🏗️ Architecture Map", flowmap: "🔀 Flow Map", switch_hint: "switch view", theme_t: "Toggle theme" },
-      tr: { mindmap: "🧠 Zihin Haritası", archmap: "🏗️ Mimari Harita", flowmap: "🔀 Kod Akışı", switch_hint: "görünüm", theme_t: "Tema değiştir" }
+      en: {
+        mindmap: "🧠 Mind Map",
+        archmap: "🏗️ Architecture Map",
+        flowmap: "🔀 Flow Map",
+        mindmap_t: "Mind Map: explore modules, files, docstrings, and symbols; click any node for details and AI verdicts",
+        archmap_t: "Architecture Map: inspect layers, module dependencies, SPOF/bottlenecks, and guided Fix Order",
+        flowmap_t: "Flow Map: trace Python function control-flow charts, static flags, and AI verdicts",
+        switch_hint: "Shortcuts (1-3)",
+        shortcuts_t: "Click 1-3 or press keyboard 1-3 to switch views",
+        kbd1_t: "Shortcut 1: Open Mind Map",
+        kbd2_t: "Shortcut 2: Open Architecture Map",
+        kbd3_t: "Shortcut 3: Open Flow Map",
+        theme_t: "Toggle dark / light theme",
+        help_t: "Studio quick guide & legend",
+        help_title: "Quick Studio Guide",
+        help_tab1: "🧠 Mind Map — Browse modules, files, and symbols in a collapsible tree (Ctrl+K to search).",
+        help_tab2: "🏗️ Architecture Map — Inspect layers, dependencies, SPOF/bottlenecks, and guided Fix Order.",
+        help_tab3: "🔀 Flow Map — Trace Python function branches, static signals, and AI bug verdicts (P toggles code).",
+        help_badges: "+N / +N files = collapsed items (click node to expand) · 🔴 / 🟡 = AI bug / risk (rolled up to ancestors) · Keys 1-3 switch tabs.",
+        no_flow_toast: "Flow Map is unavailable because this project has no Python functions."
+      },
+      tr: {
+        mindmap: "🧠 Zihin Haritası",
+        archmap: "🏗️ Mimari Harita",
+        flowmap: "🔀 Kod Akışı",
+        mindmap_t: "Zihin Haritası: modülleri, dosyaları ve sembolleri açılır ağaçta gezin; ayrıntılar ve AI kararları için düğüme tıklayın",
+        archmap_t: "Mimari Harita: katmanları, modül bağımlılıklarını, SPOF/darboğazları ve Düzeltme Sırasını inceleyin",
+        flowmap_t: "Kod Akışı: Python fonksiyonlarının kontrol akışı grafiklerini, statik uyarıları ve AI kararlarını inceleyin",
+        switch_hint: "Kısayol (1-3)",
+        shortcuts_t: "Görünüm değiştirmek için 1-3 düğmelerine tıklayın veya klavyede 1-3 tuşlarına basın",
+        kbd1_t: "Kısayol 1: Zihin Haritasını Aç",
+        kbd2_t: "Kısayol 2: Mimari Haritayı Aç",
+        kbd3_t: "Kısayol 3: Kod Akışını Aç",
+        theme_t: "Karanlık / aydınlık tema değiştir",
+        help_t: "Stüdyo hızlı rehber ve açıklama",
+        help_title: "Hızlı Stüdyo Rehberi",
+        help_tab1: "🧠 Zihin Haritası — Modülleri, dosyaları ve sembolleri açılır ağaçta inceleyin (Arama: Ctrl+K).",
+        help_tab2: "🏗️ Mimari Harita — Katmanları, bağımlılıkları, SPOF/darboğaz teşhisini ve Düzeltme Sırasını görün.",
+        help_tab3: "🔀 Kod Akışı — Python fonksiyon dallarını, statik uyarıları ve AI hata kararlarını izleyin (Kod paneli: P).",
+        help_badges: "+N / +N dosya = gizli alt öğeler (açmak için düğüme tıklayın) · 🔴 / 🟡 = AI hata / risk (üst dallara taşınır) · 1-3 tuşları sekmeleri değiştirir.",
+        no_flow_toast: "Bu projede Python fonksiyonu bulunmadığı için Kod Akışı sekmesi kullanılamıyor."
+      }
     };
     const L = I18N["__LANG__"] || I18N.en;
     document.querySelectorAll("[data-i18n]").forEach(el => {
@@ -178,22 +357,81 @@
     const tabMindmap = document.getElementById("tabMindmap");
     const tabArchmap = document.getElementById("tabArchmap");
     const tabFlow = document.getElementById("tabFlow");
+    const kbdBtns = Array.from(document.querySelectorAll(".studio-kbd-btn"));
+    const btnStudioHelp = document.getElementById("btnStudioHelp");
+    const studioHelpPopover = document.getElementById("studioHelpPopover");
+    const btnCloseStudioHelp = document.getElementById("btnCloseStudioHelp");
+    const studioToast = document.getElementById("studioToast");
+    const studioToastText = document.getElementById("studioToastText");
+    const btnCloseStudioToast = document.getElementById("btnCloseStudioToast");
+    let toastTimer = null;
 
-    const loaded = { mindmap: true, archmap: false, flow: false };
-    const pending = { archmap: [], flow: [] };
+    const started = { mindmap: true, archmap: false, flow: false };
+    const loaded = { mindmap: false, archmap: false, flow: false };
+    const pending = { mindmap: [], archmap: [], flow: [] };
     let currentTheme = "dark";
 
+    frameMindmap.addEventListener("load", () => {
+      loaded.mindmap = true;
+      if (currentTheme !== "dark" && frameMindmap.contentWindow) {
+        frameMindmap.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
+      }
+      pending.mindmap.splice(0).forEach(msg => {
+        if (frameMindmap.contentWindow) frameMindmap.contentWindow.postMessage(msg, "*");
+      });
+    }, { once: true });
     frameMindmap.srcdoc = MINDMAP_HTML;
     if (!FLOW_HTML) {
       tabFlow.style.display = "none";
       frameFlow.style.display = "none";
+      const kbd3 = kbdBtns.find(b => b.dataset.view === "flow");
+      if (kbd3) kbd3.style.display = "none";
     }
 
+    function showStudioToast(msg) {
+      if (!studioToast || !studioToastText) return;
+      studioToastText.textContent = msg;
+      studioToast.classList.add("show");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { studioToast.classList.remove("show"); }, 6000);
+    }
+
+    if (btnCloseStudioToast) {
+      btnCloseStudioToast.addEventListener("click", () => {
+        studioToast.classList.remove("show");
+        if (toastTimer) clearTimeout(toastTimer);
+      });
+    }
+
+    function setStudioHelpOpen(open) {
+      if (!studioHelpPopover || !btnStudioHelp) return;
+      studioHelpPopover.classList.toggle("open", open);
+      btnStudioHelp.setAttribute("aria-expanded", String(open));
+    }
+
+    if (btnStudioHelp) {
+      btnStudioHelp.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setStudioHelpOpen(!studioHelpPopover.classList.contains("open"));
+      });
+    }
+    if (btnCloseStudioHelp) {
+      btnCloseStudioHelp.addEventListener("click", () => setStudioHelpOpen(false));
+    }
+    document.addEventListener("click", (e) => {
+      if (studioHelpPopover && studioHelpPopover.classList.contains("open")) {
+        if (!studioHelpPopover.contains(e.target) && e.target !== btnStudioHelp) {
+          setStudioHelpOpen(false);
+        }
+      }
+    });
+
     function ensureLoaded(which) {
-      if (loaded[which]) return;
+      if (started[which]) return;
       if (which === "archmap") {
-        loaded.archmap = true;
+        started.archmap = true;
         frameArchmap.addEventListener("load", () => {
+          loaded.archmap = true;
           if (currentTheme !== "dark" && frameArchmap.contentWindow) {
             frameArchmap.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
           }
@@ -203,8 +441,9 @@
         }, { once: true });
         frameArchmap.srcdoc = ARCHMAP_HTML;
       } else if (which === "flow" && FLOW_HTML) {
-        loaded.flow = true;
+        started.flow = true;
         frameFlow.addEventListener("load", () => {
+          loaded.flow = true;
           if (currentTheme !== "dark" && frameFlow.contentWindow) {
             frameFlow.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
           }
@@ -228,6 +467,7 @@
     function showView(which) {
       if (which === "flow" && !FLOW_HTML) return;
       ensureLoaded(which);
+      setStudioHelpOpen(false);
       const views = [
         ["mindmap", frameMindmap, tabMindmap],
         ["archmap", frameArchmap, tabArchmap],
@@ -239,13 +479,25 @@
         tab.classList.toggle("active", active);
         tab.setAttribute("aria-selected", String(active));
       });
+      kbdBtns.forEach(btn => {
+        btn.classList.toggle("is-active", btn.dataset.view === which);
+      });
     }
 
     tabMindmap.addEventListener("click", () => showView("mindmap"));
     tabArchmap.addEventListener("click", () => showView("archmap"));
     tabFlow.addEventListener("click", () => showView("flow"));
+    kbdBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.view) showView(btn.dataset.view);
+      });
+    });
 
     window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        setStudioHelpOpen(false);
+        if (studioToast) studioToast.classList.remove("show");
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT" || e.target.isContentEditable)) return;
       if (e.key === "1") showView("mindmap");
@@ -279,8 +531,8 @@
       if (msg.type !== "studio:drill") return;
       if (msg.target === "mindmap") {
         showView("mindmap");
-        if (frameMindmap.contentWindow && msg.query) {
-          frameMindmap.contentWindow.postMessage({ type: "studio:jump-mindmap", query: msg.query }, "*");
+        if (msg.query) {
+          postToFrame("mindmap", frameMindmap, { type: "studio:jump-mindmap", query: msg.query });
         }
       } else if (msg.target === "archmap") {
         showView("archmap");
@@ -292,14 +544,20 @@
             file: msg.file || "",
           });
         }
-      } else if (msg.target === "flow" && FLOW_HTML) {
+      } else if (msg.target === "flow") {
+        if (!FLOW_HTML) {
+          showStudioToast(L.no_flow_toast);
+          return;
+        }
         showView("flow");
-        if (msg.query || msg.symbol_id || msg.file) {
+        const hasFiles = Array.isArray(msg.files) && msg.files.length > 0;
+        if (msg.query || msg.symbol_id || msg.file || hasFiles) {
           postToFrame("flow", frameFlow, {
             type: "studio:open-flow",
             query: msg.query || "",
             symbol_id: msg.symbol_id || "",
             file: msg.file || "",
+            files: Array.isArray(msg.files) ? msg.files : [],
           });
         }
       }

@@ -26,14 +26,14 @@
   - POST /orders
   - POST /checkout
   - GET /orders/<order_id>
+  - create_app()
+    > Build the web application and register routes.
   - App
     > Minimal stand-in for a web framework application.
     - post()
     - get()
     - run()
       > Serve forever.
-  - create_app()
-    > Build the web application and register routes.
 - schemas.py
   src/shop/api/schemas.py · 12 lines
   > Request validation models for the HTTP layer.
@@ -128,10 +128,10 @@
   > Order workflow: price, reserve stock, charge, persist, notify.
   - OrderService
     > Coordinates pricing, stock reservation, payment and persistence for an order.
-    - place_order()
-      > Validate items, compute the total, take payment and store the order.
     - process_checkout()
       > Full checkout flow with stock check, discount, payment and receipt.
+    - place_order()
+      > Validate items, compute the total, take payment and store the order.
     - get_order()
       > Load an order by id.
 - payments.py

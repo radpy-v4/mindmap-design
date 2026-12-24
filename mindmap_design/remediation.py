@@ -80,7 +80,7 @@ PLAN_TEXT = {
         "wave_core": "Dalga 1: Çekirdek & Yüksek Fan-In Hub'lar",
         "wave_service": "Dalga 2: Uygulama & Servis Katmanı",
         "wave_leaf": "Dalga 3: Sunum & Yaprak Modüller",
-        "role_hub": "🔴 HUB",
+        "role_hub": "🔴 ÇEKİRDEK",
         "role_service": "🟡 SERVİS",
         "role_leaf": "🟢 YAPRAK",
         "sev_bug": "🔴 Kritik",
@@ -104,12 +104,39 @@ def _cell(value: Any) -> str:
     return " ".join(str(value or "").replace("|", "\\|").split())
 
 
-def classify_file_role(file_fan_in: int, symbol_fan_in: int = 0, impacted_modules: int = 0) -> str:
+_ENTRY_BASENAMES = frozenset({
+    "main.py", "app.py", "cli.py", "__main__.py", "manage.py", "server.py", "wsgi.py", "asgi.py",
+})
+
+
+def _is_entry_file(rel: str) -> bool:
+    return bool(rel) and Path(rel).name.lower() in _ENTRY_BASENAMES
+
+
+def _p80_threshold(values: list[int], floor: int) -> int:
+    nz = sorted(v for v in values if v > 0)
+    if not nz:
+        return floor
+    p80 = nz[min(len(nz) - 1, int(0.8 * len(nz)))]
+    return max(floor, p80)
+
+
+def classify_file_role(
+    file_fan_in: int,
+    symbol_fan_in: int = 0,
+    impacted_modules: int = 0,
+    *,
+    is_entry: bool = False,
+    hub_threshold: int | None = None,
+    sym_hub_threshold: int | None = None,
+) -> str:
     """Classify a file/finding node into ``'hub'``, ``'service'``, or ``'leaf'``."""
-    if file_fan_in >= 3 or symbol_fan_in >= 5 or impacted_modules >= 2:
-        return "hub"
-    if file_fan_in == 0 and symbol_fan_in == 0:
+    if file_fan_in <= 0 or (is_entry and file_fan_in <= 1):
         return "leaf"
+    eff_hub = max(3, hub_threshold) if hub_threshold is not None else 3
+    eff_sym = max(5, sym_hub_threshold) if sym_hub_threshold is not None else 5
+    if file_fan_in >= eff_hub or symbol_fan_in >= eff_sym or impacted_modules >= 2:
+        return "hub"
     return "service"
 
 
@@ -254,6 +281,7 @@ def _prepare_actionable_items(
 ) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     used_codes: set[str] = set()
+    hub_threshold = _p80_threshold(list(direct_fan_in.values()), 3)
     for idx, r in enumerate(reviews, 1):
         verdict = str(r.get("verdict") or "info").lower()
         kind = str(r.get("kind") or "").lower()
@@ -277,7 +305,13 @@ def _prepare_actionable_items(
         s_fan = _symbol_fan_in(rel, target, files, callers_by_id, callers_map, trunc_by_id)
         downstream_files = trans_callers.get(rel, set())
         imp_mods = sorted({owner[df] for df in downstream_files if df in owner and owner[df] != mod_id})
-        role = classify_file_role(f_fan, s_fan, len(imp_mods))
+        role = classify_file_role(
+            f_fan,
+            s_fan,
+            len(imp_mods),
+            is_entry=_is_entry_file(rel),
+            hub_threshold=hub_threshold,
+        )
         raw_deps = r.get("depends_on") if isinstance(r.get("depends_on"), list) else []
         items.append({
             "code": code,
@@ -355,7 +389,7 @@ def build_remediation_plan(
     mods = modules or []
     owner = module_of_file(mods)
     mod_by_id = {m["id"]: m for m in mods}
-    eff_cfg = cfg or Config(root=Path("."))
+    eff_cfg = cfg or Config(root=Path("."), lang=lang)
     layer_by_mod = {m["id"]: detect_layer(m, eff_cfg) for m in mods}
 
     trans_callers, direct_fan_in = _build_reverse_reachability(gdata.get("edges") or [])
@@ -495,6 +529,20 @@ def build_remediation_plan(
     }
 
 
+def _format_tour_codes(mod_steps: list[dict[str, Any]]) -> str:
+    labels: list[str] = []
+    for s in mod_steps[:3]:
+        code = str(s["code"])
+        title = str(s.get("title") or "").strip()
+        if title and title != code:
+            short = title[:57] + "..." if len(title) > 60 else title
+            labels.append(f"{code} ({short})")
+        else:
+            labels.append(code)
+    extra = len(mod_steps) - 3
+    return ", ".join(labels) + (f" (+{extra})" if extra > 0 else "")
+
+
 def build_remediation_tour(
     plan: dict[str, Any],
     modules: list[dict[str, Any]] | None = None,
@@ -508,14 +556,14 @@ def build_remediation_tour(
     t = PLAN_TEXT.get(lang, PLAN_TEXT["en"])
     mod_titles = {m["id"]: m["title"] for m in (modules or [])}
     ordered_mods: list[str] = []
-    codes_by_mod: dict[str, list[str]] = defaultdict(list)
+    steps_by_mod: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for s in plan.get("steps") or []:
         mid = s.get("module_id") or ""
         if not mid:
             continue
-        if mid not in codes_by_mod:
+        if mid not in steps_by_mod:
             ordered_mods.append(mid)
-        codes_by_mod[mid].append(s["code"])
+        steps_by_mod[mid].append(s)
     if len(ordered_mods) < 2:
         return None
 
@@ -533,18 +581,30 @@ def build_remediation_tour(
             if (mid, other) in edges_set
         ]
         visited.add(mid)
-        codes = codes_by_mod[mid]
+        mod_steps = steps_by_mod[mid]
         mtitle = mod_titles.get(mid, mid)
+        findings = [
+            {
+                "code": s["code"],
+                "title": s.get("title") or s["code"],
+                "verdict": s.get("verdict") or "risk",
+                "file": s.get("file") or "",
+                "line": s.get("line"),
+            }
+            for s in mod_steps[:6]
+        ]
         tour_steps.append({
             "step": idx,
+            "target_node": f"mod_{mid}",
             "active_nodes": [f"mod_{mid}"],
             "active_edges": active_edges[:8],
             "title": f"{idx}. {mtitle}",
+            "findings": findings,
             "text": t["tour_step"].format(
                 step=idx,
                 mod=mtitle,
-                codes=", ".join(codes[:4]) + (f" (+{len(codes) - 4})" if len(codes) > 4 else ""),
-                count=len(codes),
+                codes=_format_tour_codes(mod_steps),
+                count=len(mod_steps),
             ),
         })
     return {

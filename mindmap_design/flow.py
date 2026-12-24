@@ -8,6 +8,8 @@ from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
+from .remediation import classify_file_role
+
 _MATCH_TYPE = getattr(ast, "Match", None)
 _TRY_STAR_TYPE = getattr(ast, "TryStar", None)
 
@@ -308,8 +310,8 @@ class _CFGBuilder:
             body = body[1:]
 
         tails = self._process_block(body, [(start_id, "normal")], depth=0)
-        end_id = self._add_node("end", self.t["end"], end_line, end_line)
         if tails:
+            end_id = self._add_node("end", self.t["end"], end_line, end_line)
             if not isinstance(fn, ast.Module):
                 self._has_none_return = True
             self._connect_all(tails, end_id)
@@ -664,38 +666,77 @@ def _compute_file_graph_metrics(
     return direct_dependents, trans_imports, max_sym_fan
 
 
-def _classify_role(file_fan_in: int, sym_fan_in: int) -> str:
-    if file_fan_in >= 3 or sym_fan_in >= 5:
-        return "hub"
-    if file_fan_in == 0 and sym_fan_in == 0:
-        return "leaf"
-    return "service"
+_ENTRY_BASENAMES = frozenset({
+    "main.py", "app.py", "cli.py", "__main__.py", "manage.py", "server.py", "wsgi.py", "asgi.py",
+})
+
+
+def _is_entry_file(rel: str) -> bool:
+    return bool(rel) and Path(rel).name.lower() in _ENTRY_BASENAMES
+
+
+def _p80(values: list[int], floor: int) -> int:
+    nz = sorted(v for v in values if v > 0)
+    if not nz:
+        return floor
+    return max(floor, nz[min(len(nz) - 1, int(0.8 * len(nz)))])
+
+
+def _compute_role_thresholds(
+    direct_dependents: dict[str, set[str]],
+    max_sym_fan: dict[str, int],
+) -> tuple[int, int]:
+    file_vals = [len(deps) for deps in direct_dependents.values() if deps]
+    sym_vals = list(max_sym_fan.values())
+    return _p80(file_vals, 3), _p80(sym_vals, 5)
+
+
+def _classify_role(
+    rel: str,
+    file_fan_in: int,
+    sym_fan_in: int,
+    hub_threshold: int,
+    sym_hub_threshold: int,
+) -> str:
+    return classify_file_role(
+        file_fan_in,
+        sym_fan_in,
+        is_entry=_is_entry_file(rel),
+        hub_threshold=hub_threshold,
+        sym_hub_threshold=sym_hub_threshold,
+    )
+
+
+def _entry_has_issues(e: dict[str, Any]) -> bool:
+    return (e["open_review_count"] + e["bug_risk_count"] + e["flag_count"]) > 0
 
 
 def _compute_fix_order_ranks(
     entries: list[dict[str, Any]],
     trans_imports: dict[str, set[str]],
 ) -> dict[str, int]:
-    """Topological core-first fix order (depended-on core hubs -> services -> leaf/UI callers)."""
+    """Topological core-first fix order (flagged files first, core hubs -> services -> leaf/UI callers)."""
     by_rel = {e["file"]: e for e in entries}
     adj: dict[str, set[str]] = {e["file"]: set() for e in entries}
     in_deg: dict[str, int] = {e["file"]: 0 for e in entries}
     for caller in entries:
         c_rel = caller["file"]
-        c_deps = trans_imports.get(c_rel, set())
-        for callee_rel in c_deps:
+        c_flagged = _entry_has_issues(caller)
+        for callee_rel in trans_imports.get(c_rel, set()):
             if (
                 callee_rel in by_rel
                 and callee_rel != c_rel
+                and _entry_has_issues(by_rel[callee_rel]) == c_flagged
                 and c_rel not in trans_imports.get(callee_rel, set())
                 and c_rel not in adj[callee_rel]
             ):
                 adj[callee_rel].add(c_rel)
                 in_deg[c_rel] += 1
 
-    def prio(rel: str) -> tuple[int, int, int, int, str]:
+    def prio(rel: str) -> tuple[int, int, int, int, int, str]:
         e = by_rel[rel]
         return (
+            0 if _entry_has_issues(e) else 1,
             _ROLE_ORDER.get(e["role"], 1),
             -max(e["file_fan_in"], e["symbol_fan_in"]),
             -e["bug_risk_count"],
@@ -729,6 +770,7 @@ def _build_file_queue_and_functions(
     if max_items <= 0 or not by_file:
         return [], []
     direct_dependents, trans_imports, max_sym_fan = _compute_file_graph_metrics(graph_data)
+    hub_t, sym_hub_t = _compute_role_thresholds(direct_dependents, max_sym_fan)
 
     # Single-file projects preserve exact max_functions slicing for backward compatibility
     if len(by_file) == 1:
@@ -747,7 +789,7 @@ def _build_file_queue_and_functions(
             "flag_count": flag_cnt,
             "bug_risk_count": bug_cnt,
             "open_review_count": sum(int(f.get("open_reviews") or 0) for f in shown),
-            "role": _classify_role(f_fan, s_fan),
+            "role": _classify_role(only_rel, f_fan, s_fan, hub_t, sym_hub_t),
             "file_fan_in": f_fan,
             "symbol_fan_in": s_fan,
             "fix_rank": 1,
@@ -785,7 +827,7 @@ def _build_file_queue_and_functions(
             "bug_risk_count": bug_cnt,
             "open_review_count": open_revs,
             "max_cc": max_cc,
-            "role": _classify_role(f_fan, s_fan),
+            "role": _classify_role(rel, f_fan, s_fan, hub_t, sym_hub_t),
             "file_fan_in": f_fan,
             "symbol_fan_in": s_fan,
             "_chosen_fns": chosen_fns,
@@ -924,6 +966,7 @@ def analyze_project(
         "functions": shown,
         "file_queue": file_queue,
         "queued_files": len(file_queue),
+        "max_queue_files": max_functions,
         "total_files": len(by_file),
         "total_functions": total_functions,
         "flagged_functions": flagged_functions,

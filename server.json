@@ -3,7 +3,7 @@
   "name": "io.github.radpy-v4/mindmap-design",
   "title": "MindMap Design",
   "description": "Zero-dependency offline code-graph, architecture diagnostics, and 3-tab HTML studio MCP server.",
-  "version": "2.5.2",
+  "version": "2.5.3",
   "repository": {
     "url": "https://github.com/radpy-v4/mindmap-design",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "pypi",
       "identifier": "mindmap-design",
-      "version": "2.5.2",
+      "version": "2.5.3",
       "transport": {
         "type": "stdio"
       },

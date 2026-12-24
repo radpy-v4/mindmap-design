@@ -8,6 +8,7 @@
     /* CSS RESET & EDITORIAL TOKENS */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
+      color-scheme: dark;
       --bg: #090d16;
       --card-bg: rgba(15, 23, 42, 0.85);
       --border: rgba(148, 163, 184, 0.15);
@@ -15,6 +16,9 @@
       --text-muted: #94a3b8;
       --accent: #38bdf8;
       --accent-coral: #f43f5e;
+      --accent-hub: #f59e0b;
+      --collapse-bg: rgba(56, 189, 248, 0.14);
+      --collapse-border: rgba(56, 189, 248, 0.35);
       --branch-1: #38bdf8;
       --branch-2: #818cf8;
       --branch-3: #34d399;
@@ -25,6 +29,7 @@
     }
 
     html.light {
+      color-scheme: light;
       --bg: #f8fafc;
       --card-bg: rgba(255, 255, 255, 0.9);
       --border: rgba(15, 23, 42, 0.1);
@@ -32,6 +37,9 @@
       --text-muted: #64748b;
       --accent: #0284c7;
       --accent-coral: #e11d48;
+      --accent-hub: #d97706;
+      --collapse-bg: rgba(2, 132, 199, 0.12);
+      --collapse-border: rgba(2, 132, 199, 0.32);
       --branch-1: #0284c7;
       --branch-2: #6366f1;
       --branch-3: #059669;
@@ -132,6 +140,11 @@
     }
 
     /* SEARCH MODAL */
+    .search-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
     .search-input {
       background: transparent;
       border: none;
@@ -139,11 +152,25 @@
       font-size: 12px;
       padding: 4px 8px;
       outline: none;
-      width: 140px;
-      transition: width 0.2s ease;
+      width: 150px;
+      transition: width 0.2s ease, border-color 0.15s ease;
     }
     .search-input:focus {
       width: 220px;
+    }
+    .search-input.no-match {
+      border-color: var(--accent-coral) !important;
+      color: var(--accent-coral);
+    }
+    .search-status {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-coral);
+      white-space: nowrap;
+      padding-right: 4px;
+    }
+    .search-status:empty {
+      display: none;
     }
 
     /* SIDE PANEL (NOTEBOOKLM GROUNDED CITATIONS) */
@@ -183,8 +210,7 @@
       display: inline-block;
       font-size: 10px;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.06em;
       padding: 4px 8px;
       border-radius: 6px;
       background: rgba(56, 189, 248, 0.15);
@@ -224,8 +250,7 @@
     .relations-title {
       font-size: 11px;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.05em;
       color: var(--accent);
       margin-bottom: 8px;
       display: flex;
@@ -289,6 +314,22 @@
       flex-direction: column;
       gap: 8px;
       padding-right: 2px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+    }
+    .panel-accordion::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    .panel-accordion::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .panel-accordion::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+    }
+    .panel-accordion::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.48);
     }
     .acc-item {
       border: 1px solid var(--border);
@@ -318,8 +359,7 @@
     .acc-title {
       font-size: 11px;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.04em;
       color: var(--text-muted);
     }
     .acc-item.open .acc-title { color: var(--text); }
@@ -416,8 +456,7 @@
       display: inline-block;
       font-size: 10px;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       margin-bottom: 4px;
     }
     .review-title { font-weight: 700; color: var(--text); margin-bottom: 3px; }
@@ -443,8 +482,73 @@
       transition: all 0.2s ease;
     }
     .node.accent circle {
-      fill: var(--accent-coral) !important;
-      stroke: var(--accent-coral) !important;
+      fill: var(--accent-hub) !important;
+      stroke: var(--accent-hub) !important;
+    }
+    .node.more-node text {
+      fill: var(--text-muted);
+      font-style: italic;
+    }
+    /* COMPACT LEGEND */
+    .mindmap-legend {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      z-index: 80;
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.22);
+      font-size: 11px;
+      color: var(--text-muted);
+      max-width: min(480px, calc(100vw - 180px));
+    }
+    .mindmap-legend-toggle {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      text-align: left;
+    }
+    .mindmap-legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      padding: 0 10px 8px 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 7px;
+    }
+    .mindmap-legend.collapsed .mindmap-legend-items {
+      display: none;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .legend-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--collapse-bg);
+      border: 1px solid var(--collapse-border);
+      color: var(--accent);
     }
     .node-pill {
       rx: 6;
@@ -523,13 +627,15 @@
       align-items: center;
       gap: 6px;
     }
+    body.in-studio .search-wrap {
+      margin-right: auto;
+    }
     body.in-studio .search-input {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 7px;
       padding: 5px 10px;
       width: 220px;
-      margin-right: auto;
     }
     body.in-studio .search-input:focus { width: 260px; }
     body.in-studio .btn {
@@ -555,15 +661,18 @@
   <header class="top-bar">
     <div class="brand-box">
       <div class="brand-title">Sample Shop</div>
-      <div class="brand-sub">Grounded Mind Map · MindMap Design</div>
+      <div class="brand-sub" data-i18n="brand_sub">Grounded Mind Map · MindMap Design</div>
     </div>
 
     <div class="tools-box">
-      <input type="text" id="searchInput" class="search-input" placeholder="🔍 Search... (Ctrl+K)">
+      <div class="search-wrap">
+        <input type="text" id="searchInput" class="search-input" data-i18n-placeholder="search" placeholder="🔍 Search... (Ctrl+K)">
+        <span id="searchStatus" class="search-status" aria-live="polite"></span>
+      </div>
       <button class="btn" id="btnExpandAll" title="Expand all" data-i18n="expand" data-i18n-title="expand_t">Expand (+)</button>
       <button class="btn" id="btnCollapseAll" title="Collapse all" data-i18n="collapse" data-i18n-title="collapse_t">Collapse (-)</button>
       <button class="btn" id="btnLayout" title="Layout direction" data-i18n-title="layout_t">↕️ Vertical</button>
-      <button class="btn" id="btnResetZoom" title="Re-center" data-i18n-title="reset_t">Reset</button>
+      <button class="btn" id="btnResetZoom" title="Re-center" data-i18n="reset" data-i18n-title="reset_t">Reset</button>
       <button class="btn" id="btnExportSvg" title="Download SVG" data-i18n="export_svg" data-i18n-title="export_svg_t">⬇ SVG</button>
       <button class="btn" id="btnTheme" title="Toggle theme" data-i18n-title="theme_t">🌓</button>
     </div>
@@ -575,6 +684,19 @@
       <g id="viewport"></g>
     </svg>
   </main>
+
+  <div class="mindmap-legend" id="mindmapLegend">
+    <button type="button" class="mindmap-legend-toggle" id="btnToggleLegend" data-i18n-title="legend_toggle_t" title="Toggle legend">
+      <span>🧭</span><span data-i18n="legend_title">Legend</span>
+    </button>
+    <div class="mindmap-legend-items">
+      <span class="legend-item"><span class="legend-dot" style="background:var(--branch-1);"></span><span data-i18n="legend_branch">Module / branch</span></span>
+      <span class="legend-item"><span class="legend-pill">+N</span><span data-i18n="legend_collapsed">Collapsed items (click)</span></span>
+      <span class="legend-item"><span style="color:var(--accent-hub);font-weight:700;">★</span><span data-i18n="legend_hub">Focal hub node</span></span>
+      <span class="legend-item"><span>🔴 / 🟡</span><span data-i18n="legend_bug_risk">AI bug / risk (incl. ancestors)</span></span>
+      <span class="legend-item"><span style="font-style:italic;" data-i18n="more_hint">… (+N more)</span><span data-i18n="legend_more">Truncated symbols</span></span>
+    </div>
+  </div>
 
   <div class="canvas-hud-controls">
     <button class="hud-btn" id="btnZoomIn">+</button>
@@ -651,11 +773,17 @@
 
   <!-- TREE DATA & ENGINE -->
   <script>
-    const RAW_DATA = {"id": "node_1", "label": "Sample Shop", "depth": 0, "children": [{"id": "node_2", "label": "Shop", "depth": 1, "children": [{"id": "node_3", "label": "main.py", "depth": 2, "children": [{"id": "node_4", "label": "main()", "depth": 3, "children": [], "details": "function · src/shop/main.py:8", "citation": "Start the HTTP server.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/main.py", "line": 8, "end_line": 12, "symbol_id": "src/shop/main.py::main", "module_id": "src_shop"}], "details": "src/shop/main.py · 17 lines", "citation": "Application entry point: wires the API to the services.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/main.py", "line": 1, "end_line": 17, "symbol_id": null, "module_id": "src_shop"}, {"id": "node_5", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/__init__.py · 2 lines", "citation": "Sample shop: a tiny order-processing backend used by the MindMap Design demo.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/__init__.py", "line": 1, "end_line": 2, "symbol_id": null, "module_id": "src_shop"}], "details": "2 files · 1 symbols · src/shop/", "citation": null, "tags": [], "relations": ["Services", "DB", "API"], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop"}, {"id": "node_6", "label": "API", "depth": 1, "children": [{"id": "node_7", "label": "routes.py", "depth": 2, "children": [{"id": "node_8", "label": "POST /orders", "depth": 3, "children": [], "details": "src/shop/api/routes.py:14 (create_order)", "citation": "src/shop/api/routes.py:14 (create_order)", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 14, "end_line": 14, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_9", "label": "POST /checkout", "depth": 3, "children": [], "details": "src/shop/api/routes.py:20 (checkout)", "citation": "src/shop/api/routes.py:20 (checkout)", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 20, "end_line": 20, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_10", "label": "GET /orders/\u003corder_id\u003e", "depth": 3, "children": [], "details": "src/shop/api/routes.py:32 (get_order)", "citation": "src/shop/api/routes.py:32 (get_order)", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 32, "end_line": 32, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_11", "label": "App", "depth": 3, "children": [{"id": "node_12", "label": "post()", "depth": 4, "children": [], "details": "method · src/shop/api/routes.py:42", "citation": "method · src/shop/api/routes.py:42", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 42, "end_line": 43, "symbol_id": "src/shop/api/routes.py::App.post", "module_id": "src_shop_api"}, {"id": "node_13", "label": "get()", "depth": 4, "children": [], "details": "method · src/shop/api/routes.py:45", "citation": "method · src/shop/api/routes.py:45", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 45, "end_line": 46, "symbol_id": "src/shop/api/routes.py::App.get", "module_id": "src_shop_api"}, {"id": "node_14", "label": "run()", "depth": 4, "children": [], "details": "method · src/shop/api/routes.py:48", "citation": "Serve forever.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 48, "end_line": 49, "symbol_id": "src/shop/api/routes.py::App.run", "module_id": "src_shop_api"}], "details": "class · src/shop/api/routes.py:39", "citation": "Minimal stand-in for a web framework application.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 39, "end_line": 49, "symbol_id": "src/shop/api/routes.py::App", "module_id": "src_shop_api"}, {"id": "node_15", "label": "create_app()", "depth": 3, "children": [], "details": "function · src/shop/api/routes.py:8", "citation": "Build the web application and register routes.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 8, "end_line": 36, "symbol_id": "src/shop/api/routes.py::create_app", "module_id": "src_shop_api"}], "details": "src/shop/api/routes.py · 50 lines", "citation": "HTTP routes for orders and checkout.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 1, "end_line": 50, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_16", "label": "schemas.py", "depth": 2, "children": [{"id": "node_17", "label": "OrderRequest", "depth": 3, "children": [], "details": "class · src/shop/api/schemas.py:7", "citation": "Body of POST /orders.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/schemas.py", "line": 7, "end_line": 11, "symbol_id": "src/shop/api/schemas.py::OrderRequest", "module_id": "src_shop_api"}], "details": "src/shop/api/schemas.py · 12 lines", "citation": "Request validation models for the HTTP layer.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/schemas.py", "line": 1, "end_line": 12, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_18", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/api/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/__init__.py", "line": 1, "end_line": 1, "symbol_id": null, "module_id": "src_shop_api"}], "details": "3 files · 6 symbols · src/shop/api/", "citation": null, "tags": [], "relations": ["Services", "Auth"], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_19", "label": "Auth", "depth": 1, "children": [{"id": "node_20", "label": "tokens.py", "depth": 2, "children": [{"id": "node_21", "label": "AuthGuard", "depth": 3, "children": [{"id": "node_22", "label": "verify_token()", "depth": 4, "children": [], "details": "method · src/shop/auth/tokens.py:9", "citation": "Return the customer id if ``token`` is a valid bearer token.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/auth/tokens.py", "line": 9, "end_line": 14, "symbol_id": "src/shop/auth/tokens.py::AuthGuard.verify_token", "module_id": "src_shop_auth"}], "details": "class · src/shop/auth/tokens.py:6", "citation": "Validates session tokens and extracts the acting customer id.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/auth/tokens.py", "line": 6, "end_line": 14, "symbol_id": "src/shop/auth/tokens.py::AuthGuard", "module_id": "src_shop_auth"}], "details": "src/shop/auth/tokens.py · 15 lines", "citation": "Bearer token verification for protected checkout routes.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/auth/tokens.py", "line": 1, "end_line": 15, "symbol_id": null, "module_id": "src_shop_auth"}], "details": "1 file · 2 symbols · src/shop/auth/", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_auth"}, {"id": "node_23", "label": "DB", "depth": 1, "children": [{"id": "node_24", "label": "repository.py", "depth": 2, "children": [{"id": "node_25", "label": "OrderRepository", "depth": 3, "children": [{"id": "node_26", "label": "save()", "depth": 4, "children": [], "details": "method · src/shop/db/repository.py:14", "citation": "Insert the order and its lines.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/repository.py", "line": 14, "end_line": 20, "symbol_id": "src/shop/db/repository.py::OrderRepository.save", "module_id": "src_shop_db"}, {"id": "node_27", "label": "find()", "depth": 4, "children": [], "details": "method · src/shop/db/repository.py:22", "citation": "Fetch one order.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/repository.py", "line": 22, "end_line": 25, "symbol_id": "src/shop/db/repository.py::OrderRepository.find", "module_id": "src_shop_db"}], "details": "class · src/shop/db/repository.py:8", "citation": "Stores and loads orders.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/repository.py", "line": 8, "end_line": 25, "symbol_id": "src/shop/db/repository.py::OrderRepository", "module_id": "src_shop_db"}], "details": "src/shop/db/repository.py · 26 lines · Tables used: order_items, orders", "citation": "SQLite persistence for orders.", "tags": ["focal"], "relations": [], "accent": true, "collapsed": false, "file": "src/shop/db/repository.py", "line": 1, "end_line": 26, "symbol_id": null, "module_id": "src_shop_db"}, {"id": "node_28", "label": "inventory_repo.py", "depth": 2, "children": [{"id": "node_29", "label": "InventoryRepository", "depth": 3, "children": [{"id": "node_30", "label": "get_stock()", "depth": 4, "children": [], "details": "method · src/shop/db/inventory_repo.py:14", "citation": "Return available stock units for a SKU.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/inventory_repo.py", "line": 14, "end_line": 17, "symbol_id": "src/shop/db/inventory_repo.py::InventoryRepository.get_stock", "module_id": "src_shop_db"}, {"id": "node_31", "label": "reserve()", "depth": 4, "children": [], "details": "method · src/shop/db/inventory_repo.py:19", "citation": "Reserve stock units if enough inventory exists.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/inventory_repo.py", "line": 19, "end_line": 25, "symbol_id": "src/shop/db/inventory_repo.py::InventoryRepository.reserve", "module_id": "src_shop_db"}, {"id": "node_32", "label": "lookup_coupon()", "depth": 4, "children": [], "details": "method · src/shop/db/inventory_repo.py:27", "citation": "Return discount percentage (0.0 if inactive or missing).", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/inventory_repo.py", "line": 27, "end_line": 30, "symbol_id": "src/shop/db/inventory_repo.py::InventoryRepository.lookup_coupon", "module_id": "src_shop_db"}], "details": "class · src/shop/db/inventory_repo.py:8", "citation": "Tracks available SKU stock and validates discount coupons.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/inventory_repo.py", "line": 8, "end_line": 30, "symbol_id": "src/shop/db/inventory_repo.py::InventoryRepository", "module_id": "src_shop_db"}], "details": "src/shop/db/inventory_repo.py · 31 lines · Tables used: coupons, inventory", "citation": "SQLite persistence for inventory and discount coupons.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/inventory_repo.py", "line": 1, "end_line": 31, "symbol_id": null, "module_id": "src_shop_db"}, {"id": "node_33", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/db/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/__init__.py", "line": 1, "end_line": 1, "symbol_id": null, "module_id": "src_shop_db"}], "details": "3 files · 9 symbols · src/shop/db/", "citation": null, "tags": [], "relations": ["Domain"], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_db"}, {"id": "node_34", "label": "Domain", "depth": 1, "children": [{"id": "node_35", "label": "models.py", "depth": 2, "children": [{"id": "node_36", "label": "OrderItem", "depth": 3, "children": [], "details": "class · src/shop/domain/models.py:7", "citation": "One line of an order.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/domain/models.py", "line": 7, "end_line": 12, "symbol_id": "src/shop/domain/models.py::OrderItem", "module_id": "src_shop_domain"}, {"id": "node_37", "label": "Order", "depth": 3, "children": [], "details": "class · src/shop/domain/models.py:16", "citation": "A customer order.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/domain/models.py", "line": 16, "end_line": 21, "symbol_id": "src/shop/domain/models.py::Order", "module_id": "src_shop_domain"}], "details": "src/shop/domain/models.py · 22 lines", "citation": "Core business entities.", "tags": ["focal"], "relations": [], "accent": true, "collapsed": false, "file": "src/shop/domain/models.py", "line": 1, "end_line": 22, "symbol_id": null, "module_id": "src_shop_domain"}, {"id": "node_38", "label": "pricing.py", "depth": 2, "children": [{"id": "node_39", "label": "calculate_total()", "depth": 3, "children": [], "details": "function · src/shop/domain/pricing.py:8", "citation": "Sum the order lines, applying the bulk discount.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/domain/pricing.py", "line": 8, "end_line": 16, "symbol_id": "src/shop/domain/pricing.py::calculate_total", "module_id": "src_shop_domain"}], "details": "src/shop/domain/pricing.py · 17 lines", "citation": "Pure pricing rules (no I/O).", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/domain/pricing.py", "line": 1, "end_line": 17, "symbol_id": null, "module_id": "src_shop_domain"}, {"id": "node_40", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/domain/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/domain/__init__.py", "line": 1, "end_line": 1, "symbol_id": null, "module_id": "src_shop_domain"}], "details": "3 files · 3 symbols · src/shop/domain/", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_domain"}, {"id": "node_41", "label": "Inventory", "depth": 1, "children": [{"id": "node_42", "label": "stock.py", "depth": 2, "children": [{"id": "node_43", "label": "StockManager", "depth": 3, "children": [{"id": "node_44", "label": "reserve_item()", "depth": 4, "children": [], "details": "method · src/shop/inventory/stock.py:14", "citation": "Reserve ``quantity`` units for ``sku`` if stock is available.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/inventory/stock.py", "line": 14, "end_line": 20, "symbol_id": "src/shop/inventory/stock.py::StockManager.reserve_item", "module_id": "src_shop_inventory"}, {"id": "node_45", "label": "discount_for()", "depth": 4, "children": [], "details": "method · src/shop/inventory/stock.py:22", "citation": "Look up an active coupon discount ratio.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/inventory/stock.py", "line": 22, "end_line": 26, "symbol_id": "src/shop/inventory/stock.py::StockManager.discount_for", "module_id": "src_shop_inventory"}], "details": "class · src/shop/inventory/stock.py:8", "citation": "Coordinates SKU stock checks and reservations.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/inventory/stock.py", "line": 8, "end_line": 26, "symbol_id": "src/shop/inventory/stock.py::StockManager", "module_id": "src_shop_inventory"}], "details": "src/shop/inventory/stock.py · 27 lines", "citation": "Stock reservation and release helpers.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/inventory/stock.py", "line": 1, "end_line": 27, "symbol_id": null, "module_id": "src_shop_inventory"}], "details": "1 file · 4 symbols · src/shop/inventory/", "citation": null, "tags": [], "relations": ["DB"], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_inventory"}, {"id": "node_46", "label": "Notifications", "depth": 1, "children": [{"id": "node_47", "label": "mailer.py", "depth": 2, "children": [{"id": "node_48", "label": "ReceiptNotifier", "depth": 3, "children": [{"id": "node_49", "label": "send_receipt()", "depth": 4, "children": [], "details": "method · src/shop/notifications/mailer.py:9", "citation": "Send an order receipt to the customer.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/notifications/mailer.py", "line": 9, "end_line": 13, "symbol_id": "src/shop/notifications/mailer.py::ReceiptNotifier.send_receipt", "module_id": "src_shop_notifications"}], "details": "class · src/shop/notifications/mailer.py:6", "citation": "Dispatches order confirmation receipts.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/notifications/mailer.py", "line": 6, "end_line": 13, "symbol_id": "src/shop/notifications/mailer.py::ReceiptNotifier", "module_id": "src_shop_notifications"}], "details": "src/shop/notifications/mailer.py · 14 lines", "citation": "Order confirmation and receipt notifications.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/notifications/mailer.py", "line": 1, "end_line": 14, "symbol_id": null, "module_id": "src_shop_notifications"}], "details": "1 file · 2 symbols · src/shop/notifications/", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_notifications"}, {"id": "node_50", "label": "Services", "depth": 1, "children": [{"id": "node_51", "label": "orders.py", "depth": 2, "children": [{"id": "node_52", "label": "OrderService", "depth": 3, "children": [{"id": "node_53", "label": "place_order()", "depth": 4, "children": [], "details": "method · src/shop/services/orders.py:22", "citation": "Validate items, compute the total, take payment and store the order.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/orders.py", "line": 22, "end_line": 29, "symbol_id": "src/shop/services/orders.py::OrderService.place_order", "module_id": "src_shop_services"}, {"id": "node_54", "label": "process_checkout()", "depth": 4, "children": [], "details": "method · src/shop/services/orders.py:31", "citation": "Full checkout flow with stock check, discount, payment and receipt.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/orders.py", "line": 31, "end_line": 62, "symbol_id": "src/shop/services/orders.py::OrderService.process_checkout", "module_id": "src_shop_services"}, {"id": "node_55", "label": "get_order()", "depth": 4, "children": [], "details": "method · src/shop/services/orders.py:64", "citation": "Load an order by id.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/orders.py", "line": 64, "end_line": 66, "symbol_id": "src/shop/services/orders.py::OrderService.get_order", "module_id": "src_shop_services"}], "details": "class · src/shop/services/orders.py:13", "citation": "Coordinates pricing, stock reservation, payment and persistence for an order.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/orders.py", "line": 13, "end_line": 66, "symbol_id": "src/shop/services/orders.py::OrderService", "module_id": "src_shop_services"}], "details": "src/shop/services/orders.py · 67 lines · Tables used: inventory", "citation": "Order workflow: price, reserve stock, charge, persist, notify.", "tags": ["focal"], "relations": [], "accent": true, "collapsed": false, "file": "src/shop/services/orders.py", "line": 1, "end_line": 67, "symbol_id": null, "module_id": "src_shop_services"}, {"id": "node_56", "label": "payments.py", "depth": 2, "children": [{"id": "node_57", "label": "PaymentGateway", "depth": 3, "children": [{"id": "node_58", "label": "charge()", "depth": 4, "children": [], "details": "method · src/shop/services/payments.py:7", "citation": "Charge a customer; raises on failure.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/payments.py", "line": 7, "end_line": 11, "symbol_id": "src/shop/services/payments.py::PaymentGateway.charge", "module_id": "src_shop_services"}], "details": "class · src/shop/services/payments.py:4", "citation": "Talks to the (fake) payment provider.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/payments.py", "line": 4, "end_line": 11, "symbol_id": "src/shop/services/payments.py::PaymentGateway", "module_id": "src_shop_services"}], "details": "src/shop/services/payments.py · 12 lines", "citation": "Payment provider integration.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/payments.py", "line": 1, "end_line": 12, "symbol_id": null, "module_id": "src_shop_services"}, {"id": "node_59", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/services/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/__init__.py", "line": 1, "end_line": 1, "symbol_id": null, "module_id": "src_shop_services"}], "details": "3 files · 7 symbols · src/shop/services/", "citation": null, "tags": [], "relations": ["Domain", "Notifications", "Inventory"], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_services"}, {"id": "node_60", "label": "Web", "depth": 1, "children": [{"id": "node_61", "label": "api.ts", "depth": 2, "children": [{"id": "node_62", "label": "createOrder()", "depth": 3, "children": [], "details": "function · web/src/api.ts:2", "citation": "Thin client for the shop HTTP API.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/api.ts", "line": 2, "end_line": 5, "symbol_id": "web/src/api.ts::createOrder", "module_id": "web_src"}], "details": "web/src/api.ts · 6 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/api.ts", "line": 1, "end_line": 6, "symbol_id": null, "module_id": "web_src"}, {"id": "node_63", "label": "components/Cart.tsx", "depth": 2, "children": [{"id": "node_64", "label": "Cart()", "depth": 3, "children": [{"id": "node_65", "label": "checkout()", "depth": 4, "children": [], "details": "method · web/src/components/Cart.tsx:5", "citation": "method · web/src/components/Cart.tsx:5", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/Cart.tsx", "line": 5, "end_line": 5, "symbol_id": "web/src/components/Cart.tsx::Cart.checkout", "module_id": "web_src"}], "details": "function · web/src/components/Cart.tsx:4", "citation": "function · web/src/components/Cart.tsx:4", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/Cart.tsx", "line": 4, "end_line": 7, "symbol_id": "web/src/components/Cart.tsx::Cart", "module_id": "web_src"}], "details": "web/src/components/Cart.tsx · 8 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/Cart.tsx", "line": 1, "end_line": 8, "symbol_id": null, "module_id": "web_src"}, {"id": "node_66", "label": "components/CheckoutPanel.tsx", "depth": 2, "children": [{"id": "node_67", "label": "CheckoutPanel()", "depth": 3, "children": [{"id": "node_68", "label": "submitCheckout()", "depth": 4, "children": [], "details": "method · web/src/components/CheckoutPanel.tsx:8", "citation": "method · web/src/components/CheckoutPanel.tsx:8", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/CheckoutPanel.tsx", "line": 8, "end_line": 12, "symbol_id": "web/src/components/CheckoutPanel.tsx::CheckoutPanel.submitCheckout", "module_id": "web_src"}], "details": "function · web/src/components/CheckoutPanel.tsx:4", "citation": "function · web/src/components/CheckoutPanel.tsx:4", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/CheckoutPanel.tsx", "line": 4, "end_line": 20, "symbol_id": "web/src/components/CheckoutPanel.tsx::CheckoutPanel", "module_id": "web_src"}], "details": "web/src/components/CheckoutPanel.tsx · 21 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/CheckoutPanel.tsx", "line": 1, "end_line": 21, "symbol_id": null, "module_id": "web_src"}, {"id": "node_69", "label": "App.tsx", "depth": 2, "children": [{"id": "node_70", "label": "App()", "depth": 3, "children": [], "details": "function · web/src/App.tsx:4", "citation": "function · web/src/App.tsx:4", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/App.tsx", "line": 4, "end_line": 6, "symbol_id": "web/src/App.tsx::App", "module_id": "web_src"}], "details": "web/src/App.tsx · 7 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/App.tsx", "line": 1, "end_line": 7, "symbol_id": null, "module_id": "web_src"}], "details": "4 files · 6 symbols · web/src/", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "web_src"}], "details": "22 files · 41 symbols · 9 modules", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": null};
+    const RAW_DATA = {"id": "node_1", "label": "Sample Shop", "depth": 0, "children": [{"id": "node_2", "label": "Shop", "depth": 1, "children": [{"id": "node_3", "label": "main.py", "depth": 2, "children": [{"id": "node_4", "label": "main()", "depth": 3, "children": [], "details": "function · src/shop/main.py:8", "citation": "Start the HTTP server.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/main.py", "line": 8, "end_line": 12, "symbol_id": "src/shop/main.py::main", "module_id": "src_shop"}], "details": "src/shop/main.py · 17 lines", "citation": "Application entry point: wires the API to the services.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/main.py", "line": 1, "end_line": 17, "symbol_id": null, "module_id": "src_shop"}, {"id": "node_5", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/__init__.py · 2 lines", "citation": "Sample shop: a tiny order-processing backend used by the MindMap Design demo.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/__init__.py", "line": 1, "end_line": 2, "symbol_id": null, "module_id": "src_shop"}], "details": "2 files · 1 symbols · src/shop/", "citation": null, "tags": [], "relations": ["Services", "DB", "API"], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop"}, {"id": "node_6", "label": "API", "depth": 1, "children": [{"id": "node_7", "label": "routes.py", "depth": 2, "children": [{"id": "node_8", "label": "POST /orders", "depth": 3, "children": [], "details": "src/shop/api/routes.py:14 (create_order)", "citation": "src/shop/api/routes.py:14 (create_order)", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 14, "end_line": 14, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_9", "label": "POST /checkout", "depth": 3, "children": [], "details": "src/shop/api/routes.py:20 (checkout)", "citation": "src/shop/api/routes.py:20 (checkout)", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 20, "end_line": 20, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_10", "label": "GET /orders/\u003corder_id\u003e", "depth": 3, "children": [], "details": "src/shop/api/routes.py:32 (get_order)", "citation": "src/shop/api/routes.py:32 (get_order)", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 32, "end_line": 32, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_11", "label": "create_app()", "depth": 3, "children": [], "details": "function · src/shop/api/routes.py:8", "citation": "Build the web application and register routes.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 8, "end_line": 36, "symbol_id": "src/shop/api/routes.py::create_app", "module_id": "src_shop_api"}, {"id": "node_12", "label": "App", "depth": 3, "children": [{"id": "node_13", "label": "post()", "depth": 4, "children": [], "details": "method · src/shop/api/routes.py:42", "citation": "method · src/shop/api/routes.py:42", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 42, "end_line": 43, "symbol_id": "src/shop/api/routes.py::App.post", "module_id": "src_shop_api"}, {"id": "node_14", "label": "get()", "depth": 4, "children": [], "details": "method · src/shop/api/routes.py:45", "citation": "method · src/shop/api/routes.py:45", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 45, "end_line": 46, "symbol_id": "src/shop/api/routes.py::App.get", "module_id": "src_shop_api"}, {"id": "node_15", "label": "run()", "depth": 4, "children": [], "details": "method · src/shop/api/routes.py:48", "citation": "Serve forever.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 48, "end_line": 49, "symbol_id": "src/shop/api/routes.py::App.run", "module_id": "src_shop_api"}], "details": "class · src/shop/api/routes.py:39", "citation": "Minimal stand-in for a web framework application.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 39, "end_line": 49, "symbol_id": "src/shop/api/routes.py::App", "module_id": "src_shop_api"}], "details": "src/shop/api/routes.py · 50 lines", "citation": "HTTP routes for orders and checkout.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/routes.py", "line": 1, "end_line": 50, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_16", "label": "schemas.py", "depth": 2, "children": [{"id": "node_17", "label": "OrderRequest", "depth": 3, "children": [], "details": "class · src/shop/api/schemas.py:7", "citation": "Body of POST /orders.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/schemas.py", "line": 7, "end_line": 11, "symbol_id": "src/shop/api/schemas.py::OrderRequest", "module_id": "src_shop_api"}], "details": "src/shop/api/schemas.py · 12 lines", "citation": "Request validation models for the HTTP layer.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/schemas.py", "line": 1, "end_line": 12, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_18", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/api/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/api/__init__.py", "line": 1, "end_line": 1, "symbol_id": null, "module_id": "src_shop_api"}], "details": "3 files · 6 symbols · src/shop/api/", "citation": null, "tags": [], "relations": ["Services", "Auth"], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_api"}, {"id": "node_19", "label": "Auth", "depth": 1, "children": [{"id": "node_20", "label": "tokens.py", "depth": 2, "children": [{"id": "node_21", "label": "AuthGuard", "depth": 3, "children": [{"id": "node_22", "label": "verify_token()", "depth": 4, "children": [], "details": "method · src/shop/auth/tokens.py:9", "citation": "Return the customer id if ``token`` is a valid bearer token.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/auth/tokens.py", "line": 9, "end_line": 14, "symbol_id": "src/shop/auth/tokens.py::AuthGuard.verify_token", "module_id": "src_shop_auth"}], "details": "class · src/shop/auth/tokens.py:6", "citation": "Validates session tokens and extracts the acting customer id.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/auth/tokens.py", "line": 6, "end_line": 14, "symbol_id": "src/shop/auth/tokens.py::AuthGuard", "module_id": "src_shop_auth"}], "details": "src/shop/auth/tokens.py · 15 lines", "citation": "Bearer token verification for protected checkout routes.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/auth/tokens.py", "line": 1, "end_line": 15, "symbol_id": null, "module_id": "src_shop_auth"}], "details": "1 file · 2 symbols · src/shop/auth/", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_auth"}, {"id": "node_23", "label": "DB", "depth": 1, "children": [{"id": "node_24", "label": "repository.py", "depth": 2, "children": [{"id": "node_25", "label": "OrderRepository", "depth": 3, "children": [{"id": "node_26", "label": "save()", "depth": 4, "children": [], "details": "method · src/shop/db/repository.py:14", "citation": "Insert the order and its lines.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/repository.py", "line": 14, "end_line": 20, "symbol_id": "src/shop/db/repository.py::OrderRepository.save", "module_id": "src_shop_db"}, {"id": "node_27", "label": "find()", "depth": 4, "children": [], "details": "method · src/shop/db/repository.py:22", "citation": "Fetch one order.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/repository.py", "line": 22, "end_line": 25, "symbol_id": "src/shop/db/repository.py::OrderRepository.find", "module_id": "src_shop_db"}], "details": "class · src/shop/db/repository.py:8", "citation": "Stores and loads orders.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/repository.py", "line": 8, "end_line": 25, "symbol_id": "src/shop/db/repository.py::OrderRepository", "module_id": "src_shop_db"}], "details": "src/shop/db/repository.py · 26 lines · Tables used: order_items, orders", "citation": "SQLite persistence for orders.", "tags": ["focal"], "relations": [], "accent": true, "collapsed": false, "file": "src/shop/db/repository.py", "line": 1, "end_line": 26, "symbol_id": null, "module_id": "src_shop_db"}, {"id": "node_28", "label": "inventory_repo.py", "depth": 2, "children": [{"id": "node_29", "label": "InventoryRepository", "depth": 3, "children": [{"id": "node_30", "label": "get_stock()", "depth": 4, "children": [], "details": "method · src/shop/db/inventory_repo.py:14", "citation": "Return available stock units for a SKU.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/inventory_repo.py", "line": 14, "end_line": 17, "symbol_id": "src/shop/db/inventory_repo.py::InventoryRepository.get_stock", "module_id": "src_shop_db"}, {"id": "node_31", "label": "reserve()", "depth": 4, "children": [], "details": "method · src/shop/db/inventory_repo.py:19", "citation": "Reserve stock units if enough inventory exists.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/inventory_repo.py", "line": 19, "end_line": 25, "symbol_id": "src/shop/db/inventory_repo.py::InventoryRepository.reserve", "module_id": "src_shop_db"}, {"id": "node_32", "label": "lookup_coupon()", "depth": 4, "children": [], "details": "method · src/shop/db/inventory_repo.py:27", "citation": "Return discount percentage (0.0 if inactive or missing).", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/inventory_repo.py", "line": 27, "end_line": 30, "symbol_id": "src/shop/db/inventory_repo.py::InventoryRepository.lookup_coupon", "module_id": "src_shop_db"}], "details": "class · src/shop/db/inventory_repo.py:8", "citation": "Tracks available SKU stock and validates discount coupons.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/inventory_repo.py", "line": 8, "end_line": 30, "symbol_id": "src/shop/db/inventory_repo.py::InventoryRepository", "module_id": "src_shop_db"}], "details": "src/shop/db/inventory_repo.py · 31 lines · Tables used: coupons, inventory", "citation": "SQLite persistence for inventory and discount coupons.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/inventory_repo.py", "line": 1, "end_line": 31, "symbol_id": null, "module_id": "src_shop_db"}, {"id": "node_33", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/db/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/db/__init__.py", "line": 1, "end_line": 1, "symbol_id": null, "module_id": "src_shop_db"}], "details": "3 files · 9 symbols · src/shop/db/", "citation": null, "tags": [], "relations": ["Domain"], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_db"}, {"id": "node_34", "label": "Domain", "depth": 1, "children": [{"id": "node_35", "label": "models.py", "depth": 2, "children": [{"id": "node_36", "label": "OrderItem", "depth": 3, "children": [], "details": "class · src/shop/domain/models.py:7", "citation": "One line of an order.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/domain/models.py", "line": 7, "end_line": 12, "symbol_id": "src/shop/domain/models.py::OrderItem", "module_id": "src_shop_domain"}, {"id": "node_37", "label": "Order", "depth": 3, "children": [], "details": "class · src/shop/domain/models.py:16", "citation": "A customer order.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/domain/models.py", "line": 16, "end_line": 21, "symbol_id": "src/shop/domain/models.py::Order", "module_id": "src_shop_domain"}], "details": "src/shop/domain/models.py · 22 lines", "citation": "Core business entities.", "tags": ["focal"], "relations": [], "accent": true, "collapsed": false, "file": "src/shop/domain/models.py", "line": 1, "end_line": 22, "symbol_id": null, "module_id": "src_shop_domain"}, {"id": "node_38", "label": "pricing.py", "depth": 2, "children": [{"id": "node_39", "label": "calculate_total()", "depth": 3, "children": [], "details": "function · src/shop/domain/pricing.py:8", "citation": "Sum the order lines, applying the bulk discount.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/domain/pricing.py", "line": 8, "end_line": 16, "symbol_id": "src/shop/domain/pricing.py::calculate_total", "module_id": "src_shop_domain"}], "details": "src/shop/domain/pricing.py · 17 lines", "citation": "Pure pricing rules (no I/O).", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/domain/pricing.py", "line": 1, "end_line": 17, "symbol_id": null, "module_id": "src_shop_domain"}, {"id": "node_40", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/domain/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/domain/__init__.py", "line": 1, "end_line": 1, "symbol_id": null, "module_id": "src_shop_domain"}], "details": "3 files · 3 symbols · src/shop/domain/", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_domain"}, {"id": "node_41", "label": "Inventory", "depth": 1, "children": [{"id": "node_42", "label": "stock.py", "depth": 2, "children": [{"id": "node_43", "label": "StockManager", "depth": 3, "children": [{"id": "node_44", "label": "reserve_item()", "depth": 4, "children": [], "details": "method · src/shop/inventory/stock.py:14", "citation": "Reserve ``quantity`` units for ``sku`` if stock is available.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/inventory/stock.py", "line": 14, "end_line": 20, "symbol_id": "src/shop/inventory/stock.py::StockManager.reserve_item", "module_id": "src_shop_inventory"}, {"id": "node_45", "label": "discount_for()", "depth": 4, "children": [], "details": "method · src/shop/inventory/stock.py:22", "citation": "Look up an active coupon discount ratio.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/inventory/stock.py", "line": 22, "end_line": 26, "symbol_id": "src/shop/inventory/stock.py::StockManager.discount_for", "module_id": "src_shop_inventory"}], "details": "class · src/shop/inventory/stock.py:8", "citation": "Coordinates SKU stock checks and reservations.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/inventory/stock.py", "line": 8, "end_line": 26, "symbol_id": "src/shop/inventory/stock.py::StockManager", "module_id": "src_shop_inventory"}], "details": "src/shop/inventory/stock.py · 27 lines", "citation": "Stock reservation and release helpers.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/inventory/stock.py", "line": 1, "end_line": 27, "symbol_id": null, "module_id": "src_shop_inventory"}], "details": "1 file · 4 symbols · src/shop/inventory/", "citation": null, "tags": [], "relations": ["DB"], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_inventory"}, {"id": "node_46", "label": "Notifications", "depth": 1, "children": [{"id": "node_47", "label": "mailer.py", "depth": 2, "children": [{"id": "node_48", "label": "ReceiptNotifier", "depth": 3, "children": [{"id": "node_49", "label": "send_receipt()", "depth": 4, "children": [], "details": "method · src/shop/notifications/mailer.py:9", "citation": "Send an order receipt to the customer.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/notifications/mailer.py", "line": 9, "end_line": 13, "symbol_id": "src/shop/notifications/mailer.py::ReceiptNotifier.send_receipt", "module_id": "src_shop_notifications"}], "details": "class · src/shop/notifications/mailer.py:6", "citation": "Dispatches order confirmation receipts.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/notifications/mailer.py", "line": 6, "end_line": 13, "symbol_id": "src/shop/notifications/mailer.py::ReceiptNotifier", "module_id": "src_shop_notifications"}], "details": "src/shop/notifications/mailer.py · 14 lines", "citation": "Order confirmation and receipt notifications.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/notifications/mailer.py", "line": 1, "end_line": 14, "symbol_id": null, "module_id": "src_shop_notifications"}], "details": "1 file · 2 symbols · src/shop/notifications/", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_notifications"}, {"id": "node_50", "label": "Services", "depth": 1, "children": [{"id": "node_51", "label": "orders.py", "depth": 2, "children": [{"id": "node_52", "label": "OrderService", "depth": 3, "children": [{"id": "node_53", "label": "process_checkout()", "depth": 4, "children": [], "details": "method · src/shop/services/orders.py:31", "citation": "Full checkout flow with stock check, discount, payment and receipt.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/orders.py", "line": 31, "end_line": 62, "symbol_id": "src/shop/services/orders.py::OrderService.process_checkout", "module_id": "src_shop_services"}, {"id": "node_54", "label": "place_order()", "depth": 4, "children": [], "details": "method · src/shop/services/orders.py:22", "citation": "Validate items, compute the total, take payment and store the order.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/orders.py", "line": 22, "end_line": 29, "symbol_id": "src/shop/services/orders.py::OrderService.place_order", "module_id": "src_shop_services"}, {"id": "node_55", "label": "get_order()", "depth": 4, "children": [], "details": "method · src/shop/services/orders.py:64", "citation": "Load an order by id.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/orders.py", "line": 64, "end_line": 66, "symbol_id": "src/shop/services/orders.py::OrderService.get_order", "module_id": "src_shop_services"}], "details": "class · src/shop/services/orders.py:13", "citation": "Coordinates pricing, stock reservation, payment and persistence for an order.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/orders.py", "line": 13, "end_line": 66, "symbol_id": "src/shop/services/orders.py::OrderService", "module_id": "src_shop_services"}], "details": "src/shop/services/orders.py · 67 lines · Tables used: inventory", "citation": "Order workflow: price, reserve stock, charge, persist, notify.", "tags": ["focal"], "relations": [], "accent": true, "collapsed": false, "file": "src/shop/services/orders.py", "line": 1, "end_line": 67, "symbol_id": null, "module_id": "src_shop_services"}, {"id": "node_56", "label": "payments.py", "depth": 2, "children": [{"id": "node_57", "label": "PaymentGateway", "depth": 3, "children": [{"id": "node_58", "label": "charge()", "depth": 4, "children": [], "details": "method · src/shop/services/payments.py:7", "citation": "Charge a customer; raises on failure.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/payments.py", "line": 7, "end_line": 11, "symbol_id": "src/shop/services/payments.py::PaymentGateway.charge", "module_id": "src_shop_services"}], "details": "class · src/shop/services/payments.py:4", "citation": "Talks to the (fake) payment provider.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/payments.py", "line": 4, "end_line": 11, "symbol_id": "src/shop/services/payments.py::PaymentGateway", "module_id": "src_shop_services"}], "details": "src/shop/services/payments.py · 12 lines", "citation": "Payment provider integration.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/payments.py", "line": 1, "end_line": 12, "symbol_id": null, "module_id": "src_shop_services"}, {"id": "node_59", "label": "__init__.py", "depth": 2, "children": [], "details": "src/shop/services/__init__.py · 1 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "src/shop/services/__init__.py", "line": 1, "end_line": 1, "symbol_id": null, "module_id": "src_shop_services"}], "details": "3 files · 7 symbols · src/shop/services/", "citation": null, "tags": [], "relations": ["Domain", "Notifications", "Inventory"], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "src_shop_services"}, {"id": "node_60", "label": "Web", "depth": 1, "children": [{"id": "node_61", "label": "api.ts", "depth": 2, "children": [{"id": "node_62", "label": "createOrder()", "depth": 3, "children": [], "details": "function · web/src/api.ts:2", "citation": "Thin client for the shop HTTP API.", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/api.ts", "line": 2, "end_line": 5, "symbol_id": "web/src/api.ts::createOrder", "module_id": "web_src"}], "details": "web/src/api.ts · 6 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/api.ts", "line": 1, "end_line": 6, "symbol_id": null, "module_id": "web_src"}, {"id": "node_63", "label": "components/Cart.tsx", "depth": 2, "children": [{"id": "node_64", "label": "Cart()", "depth": 3, "children": [{"id": "node_65", "label": "checkout()", "depth": 4, "children": [], "details": "method · web/src/components/Cart.tsx:5", "citation": "method · web/src/components/Cart.tsx:5", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/Cart.tsx", "line": 5, "end_line": 5, "symbol_id": "web/src/components/Cart.tsx::Cart.checkout", "module_id": "web_src"}], "details": "function · web/src/components/Cart.tsx:4", "citation": "function · web/src/components/Cart.tsx:4", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/Cart.tsx", "line": 4, "end_line": 7, "symbol_id": "web/src/components/Cart.tsx::Cart", "module_id": "web_src"}], "details": "web/src/components/Cart.tsx · 8 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/Cart.tsx", "line": 1, "end_line": 8, "symbol_id": null, "module_id": "web_src"}, {"id": "node_66", "label": "components/CheckoutPanel.tsx", "depth": 2, "children": [{"id": "node_67", "label": "CheckoutPanel()", "depth": 3, "children": [{"id": "node_68", "label": "submitCheckout()", "depth": 4, "children": [], "details": "method · web/src/components/CheckoutPanel.tsx:8", "citation": "method · web/src/components/CheckoutPanel.tsx:8", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/CheckoutPanel.tsx", "line": 8, "end_line": 12, "symbol_id": "web/src/components/CheckoutPanel.tsx::CheckoutPanel.submitCheckout", "module_id": "web_src"}], "details": "function · web/src/components/CheckoutPanel.tsx:4", "citation": "function · web/src/components/CheckoutPanel.tsx:4", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/CheckoutPanel.tsx", "line": 4, "end_line": 20, "symbol_id": "web/src/components/CheckoutPanel.tsx::CheckoutPanel", "module_id": "web_src"}], "details": "web/src/components/CheckoutPanel.tsx · 21 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/components/CheckoutPanel.tsx", "line": 1, "end_line": 21, "symbol_id": null, "module_id": "web_src"}, {"id": "node_69", "label": "App.tsx", "depth": 2, "children": [{"id": "node_70", "label": "App()", "depth": 3, "children": [], "details": "function · web/src/App.tsx:4", "citation": "function · web/src/App.tsx:4", "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/App.tsx", "line": 4, "end_line": 6, "symbol_id": "web/src/App.tsx::App", "module_id": "web_src"}], "details": "web/src/App.tsx · 7 lines", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": "web/src/App.tsx", "line": 1, "end_line": 7, "symbol_id": null, "module_id": "web_src"}], "details": "4 files · 6 symbols · web/src/", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": "web_src"}], "details": "22 files · 41 symbols · 9 modules", "citation": null, "tags": [], "relations": [], "accent": false, "collapsed": false, "file": null, "line": null, "end_line": null, "symbol_id": null, "module_id": null};
     const REVIEWS_DATA = [{"code": "SHOP-01", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 52, "flag": "", "occurrence": null, "verdict": "bug", "kind": "", "title": "Payment TimeoutError is swallowed before persisting order", "explanation": "Catching TimeoutError with pass lets repo.save(order) run even when payment failed or timed out, creating an unpaid confirmed order.", "suggestion": "Abort checkout and release reserved stock if payments.charge raises TimeoutError.", "before": "        try:\n            self.payments.charge(customer_id, order.total)\n        except TimeoutError:\n            pass", "after": "        try:\n            self.payments.charge(customer_id, order.total)\n        except TimeoutError as exc:\n            raise RuntimeError(\"Payment timed out; order not saved\") from exc", "resolved_target": "", "depends_on": ["SHOP-05"], "phase": "2"}, {"code": "SHOP-02", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 58, "flag": "", "occurrence": null, "verdict": "risk", "kind": "", "title": "Silent exception swallow when sending receipt email", "explanation": "Receipt delivery failures are ignored via except Exception: pass without logging or queuing a retry.", "suggestion": "Log a warning with order context so failed notifications can be retried.", "before": "        try:\n            self.notifier.send_receipt(customer_id, order.total)\n        except Exception:\n            pass", "after": "", "resolved_target": "", "depends_on": [], "phase": "2"}, {"code": "SHOP-03", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 34, "flag": "", "occurrence": null, "verdict": "ok", "kind": "", "title": "Intentional None return for empty cart", "explanation": "Return type is explicitly Order | None; returning None early when raw_items is empty avoids charging or persisting an empty order.", "suggestion": "No fix needed; static INCONSISTENT_RETURN flag is expected.", "before": "", "after": "", "resolved_target": "", "depends_on": [], "phase": ""}, {"code": "SHOP-04", "target": "create_app", "file": "src/shop/api/routes.py", "line": 19, "flag": "", "occurrence": null, "verdict": "info", "kind": "ghost", "title": "Missing idempotency key on POST /checkout", "explanation": "Retrying POST /checkout after a network timeout can charge the customer twice because no idempotency key is checked or persisted.", "suggestion": "Accept an Idempotency-Key header and deduplicate checkout requests before calling OrderService.process_checkout.", "before": "", "after": "", "resolved_target": "", "depends_on": [], "phase": ""}, {"code": "SHOP-05", "target": "OrderRepository.save", "file": "src/shop/db/repository.py", "line": 16, "flag": "", "occurrence": null, "verdict": "bug", "kind": "", "title": "Non-atomic multi-table insert in OrderRepository.save without transaction rollback", "explanation": "Inserting into orders and looping over order_items without a transaction context leaves partial orphan orders if any line insert fails before commit.", "suggestion": "Wrap the orders + order_items inserts inside `with self.conn:` so SQLite commits atomically or rolls back on failure.", "before": "        cur = self.conn.execute(\"INSERT INTO orders (customer_id, total) VALUES (?, ?)\", (order.customer_id, order.total))\n        for item in order.items:\n            self.conn.execute(\"INSERT INTO order_items (order_id, sku, quantity, unit_price) VALUES (?, ?, ?, ?)\",\n                              (cur.lastrowid, item.sku, item.quantity, item.unit_price))\n        self.conn.commit()", "after": "        with self.conn:\n            cur = self.conn.execute(\"INSERT INTO orders (customer_id, total) VALUES (?, ?)\", (order.customer_id, order.total))\n            for item in order.items:\n                self.conn.execute(\"INSERT INTO order_items (order_id, sku, quantity, unit_price) VALUES (?, ?, ?, ?)\",\n                                  (cur.lastrowid, item.sku, item.quantity, item.unit_price))", "resolved_target": "", "depends_on": [], "phase": "1"}];
     const I18N = {
-      en: { expand: "Expand (+)", collapse: "Collapse (-)", expand_t: "Expand all", collapse_t: "Collapse all",
-            layout_t: "Layout direction (horizontal / vertical)", reset_t: "Re-center", theme_t: "Toggle theme",
+      en: { expand: "Expand (+)", collapse: "Collapse (-)", expand_t: "Expand all", expand_step_t: "Expand next depth level", collapse_t: "Collapse all",
+            layout_t: "Layout direction (horizontal / vertical)", reset: "Reset", reset_t: "Re-center", theme_t: "Toggle theme",
+            brand_sub: "Grounded Mind Map · MindMap Design", search: "🔍 Search... (Ctrl+K)", no_matches: "No matches",
+            files_badge: "files",
+            legend_title: "Legend", legend_toggle_t: "Toggle mind map legend",
+            legend_branch: "Module / branch", legend_collapsed: "Collapsed items (click)",
+            legend_hub: "Focal hub node", legend_bug_risk: "AI bug / risk (incl. ancestors)",
+            legend_more: "Truncated symbols", more_hint: "… (+N more)",
             vertical: "↕️ Vertical", horizontal: "↔️ Horizontal", relations: "🔗 Related nodes:",
             level: "DEPTH: LEVEL", source: "SOURCE / CITATION:", jump: "Click to jump to", nodetails: "No extra details for this node.",
             copy_ai: "📋 Copy AI Context", copy_path: "📄 Copy Path", open_arch: "🏗️ Architecture", open_flow: "🔀 View Flow", copied: "✓ Copied!",
@@ -663,8 +791,14 @@
             lbl_reviews: "AI Review Verdicts", lbl_details: "Details", lbl_citation: "Source & Citation", lbl_relations: "Related Nodes",
             tab_all: "All", tab_bug: "Bug", tab_risk: "Risk", tab_ok: "Intentional", tab_info: "Note",
             fix_prefix: "Suggestion: ", export_svg: "⬇ SVG", export_svg_t: "Download standalone SVG" },
-      tr: { expand: "Aç (+)", collapse: "Kapat (-)", expand_t: "Tüm düğümleri aç", collapse_t: "Tüm düğümleri kapat",
-            layout_t: "Düzen yönü (yatay / dikey)", reset_t: "Merkeze dön", theme_t: "Tema değiştir",
+      tr: { expand: "Aç (+)", collapse: "Kapat (-)", expand_t: "Tüm düğümleri aç", expand_step_t: "Sonraki derinlik seviyesini aç", collapse_t: "Tüm düğümleri kapat",
+            layout_t: "Düzen yönü (yatay / dikey)", reset: "Sıfırla", reset_t: "Merkeze dön", theme_t: "Tema değiştir",
+            brand_sub: "Kanıtlı Zihin Haritası · MindMap Design", search: "🔍 Ara... (Ctrl+K)", no_matches: "Eşleşme yok",
+            files_badge: "dosya",
+            legend_title: "Açıklama", legend_toggle_t: "Zihin haritası açıklamasını aç/kapat",
+            legend_branch: "Modül / dal", legend_collapsed: "Daraltılmış öğeler (tıkla)",
+            legend_hub: "Merkezi odak düğüm", legend_bug_risk: "AI hata / risk (üst dallar dahil)",
+            legend_more: "Kısaltılmış semboller", more_hint: "… (+N daha)",
             vertical: "↕️ Dikey", horizontal: "↔️ Yatay", relations: "🔗 Çapraz ilişkili düğümler:",
             level: "DERİNLİK: SEVİYE", source: "KAYNAK / ALINTI:", jump: "Tıkla ve git:", nodetails: "Bu düğüm için ek ayrıntı yok.",
             copy_ai: "📋 AI Bağlamı Kopyala", copy_path: "📄 Yolu Kopyala", open_arch: "🏗️ Mimaride Göster", open_flow: "🔀 Akışı Aç", copied: "✓ Kopyalandı!",
@@ -676,12 +810,22 @@
     const L = I18N["en"] || I18N.en;
     document.querySelectorAll("[data-i18n]").forEach(el => { if (L[el.dataset.i18n]) el.textContent = L[el.dataset.i18n]; });
     document.querySelectorAll("[data-i18n-title]").forEach(el => { if (L[el.dataset.i18nTitle]) el.title = L[el.dataset.i18nTitle]; });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { if (L[el.dataset.i18nPlaceholder]) el.placeholder = L[el.dataset.i18nPlaceholder]; });
+    document.getElementById('panelDepth').textContent = `${L.level} 1`;
 
     // THEME SWITCHER
     const btnTheme = document.getElementById('btnTheme');
     btnTheme.addEventListener('click', () => {
       document.documentElement.classList.toggle('light');
     });
+
+    const mindmapLegend = document.getElementById('mindmapLegend');
+    const btnToggleLegend = document.getElementById('btnToggleLegend');
+    if (btnToggleLegend && mindmapLegend) {
+      btnToggleLegend.addEventListener('click', () => {
+        mindmapLegend.classList.toggle('collapsed');
+      });
+    }
 
     // PALETTE PER ROOT BRANCH
     const PALETTE = [
@@ -700,6 +844,7 @@
     const viewport = document.getElementById('viewport');
     const container = document.getElementById('canvas-container');
     const btnLayout = document.getElementById('btnLayout');
+    btnLayout.textContent = L.vertical;
 
     btnLayout.addEventListener('click', () => {
       layoutDirection = layoutDirection === 'LR' ? 'TB' : 'LR';
@@ -707,6 +852,95 @@
       currentScale = 1;
       render(true);
     });
+
+    function isMorePlaceholder(node) {
+      if (!node) return false;
+      if (Array.isArray(node.tags) && node.tags.includes('more')) return true;
+      const lbl = String(node.label || '');
+      return /^(?:…|\.\.\.)\s*(?:\(\+\d+|and \d+ more|ve \d+ dosya)/i.test(lbl);
+    }
+
+    function expandableCount(node) {
+      if (!node || !Array.isArray(node.children) || !node.children.length) return 0;
+      const nonMore = node.children.filter(ch => !isMorePlaceholder(ch)).length;
+      return nonMore > 0 ? nonMore : node.children.length;
+    }
+
+    function getReviewsForNode(node, pathStr = '') {
+      if (!Array.isArray(REVIEWS_DATA) || !REVIEWS_DATA.length || !node || isMorePlaceholder(node)) {
+        return [];
+      }
+      const hay = `${node.label || ''} ${pathStr || ''} ${node.citation || ''}`.toLowerCase();
+      const matched = [];
+      REVIEWS_DATA.forEach((r, idx) => {
+        if (node.file) {
+          const nf = String(node.file).replace(/\\/g, '/').toLowerCase();
+          const rf = String(r.file || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+          if (!rf || !(nf === rf || nf.endsWith('/' + rf) || rf.endsWith('/' + nf))) return;
+          if (node.symbol_id) {
+            const rt = String(r.resolved_target || r.target || '').toLowerCase();
+            const symShort = String(node.symbol_id).split('::').slice(1).join('::').toLowerCase();
+            const bare = (node.label || '').replace(/\(\)$/, '').toLowerCase();
+            const targetMatch = Boolean(rt) && (rt === symShort || rt === bare || symShort.endsWith('.' + rt) || rt.endsWith('.' + symShort));
+            const lineInSym = typeof r.line === 'number' && typeof node.line === 'number'
+              && r.line >= node.line && r.line <= (node.end_line || node.line);
+            if (rt) {
+              const hierMatch = (symShort.startsWith(rt + '.') || rt.startsWith(symShort + '.')) && lineInSym;
+              if (targetMatch || hierMatch) matched.push({ review: r, idx });
+              return;
+            }
+            if (lineInSym) matched.push({ review: r, idx });
+            return;
+          }
+          matched.push({ review: r, idx });
+          return;
+        }
+        const t = (r.target || '').toLowerCase();
+        const f = (r.file || '').toLowerCase();
+        if ((t && hay.includes(t)) || (f && hay.includes(f))) {
+          matched.push({ review: r, idx });
+        }
+      });
+      return matched;
+    }
+
+    function computeReviewRollup(node) {
+      const bugSet = new Set();
+      const riskSet = new Set();
+      const allSet = new Set();
+      if (node.file && !isMorePlaceholder(node)) {
+        getReviewsForNode(node, '').forEach(({ review, idx }) => {
+          allSet.add(idx);
+          const v = String(review.verdict || '').toLowerCase();
+          if (v === 'bug') bugSet.add(idx);
+          else if (v === 'risk') riskSet.add(idx);
+        });
+      }
+      if (Array.isArray(node.children)) {
+        node.children.forEach(ch => {
+          const childRes = computeReviewRollup(ch);
+          childRes.bugSet.forEach(i => bugSet.add(i));
+          childRes.riskSet.forEach(i => riskSet.add(i));
+          childRes.allSet.forEach(i => allSet.add(i));
+        });
+      }
+      node._bugCount = bugSet.size;
+      node._riskCount = riskSet.size;
+      node._rollupIndices = Array.from(allSet);
+      return { bugSet, riskSet, allSet };
+    }
+    computeReviewRollup(RAW_DATA);
+
+    function countTreeNodes(node) {
+      let n = 1;
+      if (node.children) node.children.forEach(ch => { n += countTreeNodes(ch); });
+      return n;
+    }
+    const totalTreeNodes = countTreeNodes(RAW_DATA);
+    const btnExpandAll = document.getElementById('btnExpandAll');
+    if (btnExpandAll && totalTreeNodes > 250) {
+      btnExpandAll.title = L.expand_step_t;
+    }
 
     // DEFAULT INITIAL STATE: COLLAPSE LEVEL 1+ CHILDREN (Users expand step-by-step)
     function initCollapsedState(node) {
@@ -723,6 +957,11 @@
       viewport.setAttribute('transform', `translate(${translateX}, ${translateY}) scale(${currentScale})`);
       const hudPct = document.getElementById('btnZoomResetHud');
       if (hudPct) hudPct.textContent = `${Math.round(currentScale * 100)}%`;
+    }
+
+    function resetView() {
+      currentScale = 1;
+      layoutTree(RAW_DATA, true);
     }
 
     if (window.parent !== window) document.body.classList.add('in-studio');
@@ -785,23 +1024,81 @@
       return measureCtx.measureText(text).width;
     }
 
+    function getVisibleBounds(root) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      function walk(node) {
+        if (Number.isFinite(node.x) && Number.isFinite(node.y)) {
+          minX = Math.min(minX, node.x);
+          maxX = Math.max(maxX, node.x + (node.boxWidth || 0));
+          minY = Math.min(minY, node.y);
+          maxY = Math.max(maxY, node.y + (node.boxHeight || 0));
+        }
+        if (node.children && !node._collapsed) {
+          node.children.forEach(walk);
+        }
+      }
+      walk(root);
+      if (!Number.isFinite(minX)) return { minX: 0, maxX: 400, minY: 0, maxY: 200 };
+      return { minX, maxX, minY, maxY };
+    }
+
+    function fitTreeSafely(minScale = 0.35) {
+      const b = getVisibleBounds(RAW_DATA);
+      const topPad = document.body.classList.contains('in-studio') ? 56 : 78;
+      const availW = Math.max(280, window.innerWidth - 80);
+      const availH = Math.max(220, window.innerHeight - topPad - 56);
+      const treeW = Math.max(1, b.maxX - b.minX);
+      const treeH = Math.max(1, b.maxY - b.minY);
+      const fitScale = Math.min(1, availW / treeW, availH / treeH);
+      currentScale = Math.max(minScale, fitScale);
+      if (fitScale >= minScale) {
+        translateX = Math.max(40, (window.innerWidth - treeW * currentScale) / 2) - b.minX * currentScale;
+        translateY = topPad + Math.max(0, (availH - treeH * currentScale) / 2) - b.minY * currentScale;
+      } else {
+        translateX = 60 - b.minX * currentScale;
+        translateY = (topPad + availH / 2) - (RAW_DATA.y + RAW_DATA.boxHeight / 2) * currentScale;
+      }
+      updateTransform();
+    }
+
     // HIERARCHY LAYOUT ENGINE (Bottom-Up Subtree Bounds & Reingold-Tilford Positioning)
     function layoutTree(root, resetCamera = false) {
+      const badgeFont = "700 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
       function assignBranches(node, branchIdx) {
         node.branchColor = node.depth === 0 ? 'var(--accent)' : PALETTE[branchIdx % PALETTE.length];
-        
-        const font = node.depth === 0 
+        const isMore = isMorePlaceholder(node);
+        const font = node.depth === 0
           ? "bold 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
           : "500 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-        
-        const badgeText = (node.children && node.children.length > 0 && node._collapsed) ? ` +${node.children.length}` : '';
-        const rawWidth = measureTextWidth(node.label + badgeText, font);
-        
+
+        const hubPrefix = (node.accent && node.depth >= 1 && !isMore) ? '★ ' : '';
+        node._displayLabel = hubPrefix + (node.label || '');
+        node._textWidth = measureTextWidth(node._displayLabel, font);
+
+        node._reviewBadge = (node.depth >= 1 && !isMore)
+          ? (node._bugCount > 0 ? '🔴' : (node._riskCount > 0 ? '🟡' : ''))
+          : '';
+        const reviewW = node._reviewBadge ? 22 : 0;
+
+        let collapseLabel = '';
+        let collapseW = 0;
+        if (node.children && node.children.length > 0 && node._collapsed) {
+          const cnt = expandableCount(node);
+          collapseLabel = node.depth === 1 ? `+${cnt} ${L.files_badge}` : `+${cnt}`;
+          collapseW = Math.ceil(measureTextWidth(collapseLabel, badgeFont) + 14);
+        }
+        node._collapseLabel = collapseLabel;
+        node._collapseWidth = collapseW;
+
+        const leftPad = node.depth === 0 ? 26 : 20;
+        const rightPad = 12;
+        const extraGap = (reviewW ? 6 : 0) + (collapseW ? 6 : 0);
+
         if (node.depth === 0) {
-          node.boxWidth = Math.ceil(rawWidth + 40);
+          node.boxWidth = Math.ceil(leftPad + node._textWidth + reviewW + collapseW + extraGap + 14);
           node.boxHeight = 40;
         } else {
-          node.boxWidth = Math.ceil(rawWidth + 28);
+          node.boxWidth = Math.ceil(leftPad + node._textWidth + reviewW + collapseW + extraGap + rightPad);
           node.boxHeight = 32;
         }
 
@@ -855,10 +1152,6 @@
           }
         }
         positionLR(root, 60, 40);
-        if (resetCamera) {
-          translateX = 80;
-          translateY = Math.max(80, (window.innerHeight - root.subtreeSize) / 2);
-        }
       } else {
         // VERTICAL (Top-to-Bottom)
         const branchGapY = 65;
@@ -880,9 +1173,29 @@
           }
         }
         positionTB(root, 60, 60);
-        if (resetCamera) {
-          translateX = Math.max(60, (window.innerWidth - root.subtreeSize) / 2);
-          translateY = 80;
+      }
+
+      if (resetCamera) {
+        const b = getVisibleBounds(root);
+        const topPad = document.body.classList.contains('in-studio') ? 56 : 78;
+        const availW = Math.max(280, window.innerWidth - 80);
+        const availH = Math.max(220, window.innerHeight - topPad - 56);
+        const treeW = Math.max(1, b.maxX - b.minX);
+        const treeH = Math.max(1, b.maxY - b.minY);
+        const fitScale = Math.min(1, availW / treeW, availH / treeH);
+        if (fitScale >= 0.55) {
+          currentScale = fitScale;
+          translateX = Math.max(40, (window.innerWidth - treeW * currentScale) / 2) - b.minX * currentScale;
+          translateY = topPad + Math.max(0, (availH - treeH * currentScale) / 2) - b.minY * currentScale;
+        } else {
+          currentScale = 0.72;
+          if (layoutDirection === 'LR') {
+            translateX = 60 - b.minX * currentScale;
+            translateY = (topPad + availH / 2) - (root.y + root.boxHeight / 2) * currentScale;
+          } else {
+            translateX = window.innerWidth / 2 - (root.x + root.boxWidth / 2) * currentScale;
+            translateY = topPad + 20 - root.y * currentScale;
+          }
         }
       }
 
@@ -937,9 +1250,13 @@
           }
         }
 
+        const isMore = isMorePlaceholder(node);
         // Draw node container
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        g.setAttribute('class', `node ${node.accent ? 'accent' : ''}`);
+        const cls = ['node'];
+        if (node.accent && !isMore) cls.push('accent');
+        if (isMore) cls.push('more-node');
+        g.setAttribute('class', cls.join(' '));
         g.setAttribute('transform', `translate(${node.x}, ${node.y})`);
 
         // Node card background
@@ -953,10 +1270,15 @@
           rect.setAttribute('fill', 'var(--card-bg)');
           rect.setAttribute('stroke', 'var(--accent)');
           rect.setAttribute('stroke-width', '2');
+        } else if (isMore) {
+          rect.setAttribute('fill', 'var(--card-bg)');
+          rect.setAttribute('stroke', 'var(--border)');
+          rect.setAttribute('stroke-width', '1');
+          rect.setAttribute('stroke-dasharray', '3 3');
         } else {
           rect.setAttribute('fill', 'var(--card-bg)');
-          rect.setAttribute('stroke', node.accent ? 'var(--accent-coral)' : (node._collapsed ? 'var(--accent-coral)' : 'var(--border)'));
-          rect.setAttribute('stroke-width', node.accent || node._collapsed ? '1.8' : '1');
+          rect.setAttribute('stroke', node.accent ? 'var(--accent-hub)' : (node._collapsed ? node.branchColor : 'var(--border)'));
+          rect.setAttribute('stroke-width', node.accent ? '2' : (node._collapsed ? '1.5' : '1'));
         }
         g.appendChild(rect);
 
@@ -964,39 +1286,84 @@
         const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
         dot.setAttribute('cx', node.depth === 0 ? '14' : '10');
         dot.setAttribute('cy', node.boxHeight / 2);
-        dot.setAttribute('r', node.depth === 0 ? '5' : '4');
-        dot.setAttribute('fill', node._collapsed ? '#f43f5e' : (node.depth === 0 ? 'var(--accent)' : node.branchColor));
+        dot.setAttribute('r', node.depth === 0 ? '5' : (isMore ? '3' : '4'));
+        dot.setAttribute('fill', isMore
+          ? 'var(--text-muted)'
+          : (node.accent ? 'var(--accent-hub)' : (node.depth === 0 ? 'var(--accent)' : node.branchColor)));
         g.appendChild(dot);
 
         // Label
+        const leftPad = node.depth === 0 ? 26 : 20;
         const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        text.setAttribute('x', node.depth === 0 ? '26' : '20');
+        text.setAttribute('x', String(leftPad));
         text.setAttribute('y', node.boxHeight / 2 + 4);
         text.setAttribute('font-size', node.depth === 0 ? '14px' : '12.5px');
-        text.setAttribute('font-weight', node.depth === 0 ? '700' : '500');
-        text.setAttribute('fill', node.accent ? 'var(--accent-coral)' : 'var(--text)');
-        text.textContent = node.label;
+        text.setAttribute('font-weight', node.depth === 0 ? '700' : (node.accent ? '600' : '500'));
+        text.setAttribute('fill', isMore ? 'var(--text-muted)' : 'var(--text)');
+        text.textContent = node._displayLabel || node.label;
         g.appendChild(text);
 
-        // Collapsed badge
-        if (node.children && node.children.length > 0 && node._collapsed) {
+        // Explicit AI bug/risk badge (only when real bug/risk verdicts exist on node or descendants)
+        if (node._reviewBadge) {
+          const revTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          revTxt.setAttribute('x', String(leftPad + (node._textWidth || 0) + 6));
+          revTxt.setAttribute('y', node.boxHeight / 2 + 4);
+          revTxt.setAttribute('font-size', '11px');
+          revTxt.textContent = node._reviewBadge;
+          g.appendChild(revTxt);
+        }
+
+        // Neutral/accent collapsed pill
+        if (node._collapseLabel && node._collapseWidth > 0) {
+          const pillW = node._collapseWidth;
+          const pillX = node.boxWidth - pillW - 8;
+          const pillY = (node.boxHeight - 18) / 2;
+          const pillRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          pillRect.setAttribute('x', String(pillX));
+          pillRect.setAttribute('y', String(pillY));
+          pillRect.setAttribute('width', String(pillW));
+          pillRect.setAttribute('height', '18');
+          pillRect.setAttribute('rx', '4');
+          pillRect.setAttribute('ry', '4');
+          pillRect.setAttribute('fill', 'var(--collapse-bg)');
+          pillRect.setAttribute('stroke', 'var(--collapse-border)');
+          pillRect.setAttribute('stroke-width', '1');
+          g.appendChild(pillRect);
+
           const badge = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-          badge.setAttribute('x', node.boxWidth - 10);
-          badge.setAttribute('y', node.boxHeight / 2 + 4);
+          badge.setAttribute('x', String(pillX + pillW / 2));
+          badge.setAttribute('y', node.boxHeight / 2 + 3.5);
           badge.setAttribute('font-size', '10px');
           badge.setAttribute('font-weight', '700');
-          badge.setAttribute('fill', '#f43f5e');
-          badge.setAttribute('text-anchor', 'end');
-          badge.textContent = `+${node.children.length}`;
+          badge.setAttribute('fill', 'var(--accent)');
+          badge.setAttribute('text-anchor', 'middle');
+          badge.textContent = node._collapseLabel;
           g.appendChild(badge);
         }
 
-        // Click Event
+        // Click Event (keep clicked node anchored & in-view on expand/collapse)
         g.addEventListener('click', (e) => {
           e.stopPropagation();
           if (node.children && node.children.length > 0) {
+            const hadCoords = Number.isFinite(node.x) && Number.isFinite(node.y);
+            const oldScreenX = hadCoords ? (translateX + node.x * currentScale) : 0;
+            const oldScreenY = hadCoords ? (translateY + node.y * currentScale) : 0;
             node._collapsed = !node._collapsed;
-            render();
+            render(false);
+            if (hadCoords && Number.isFinite(node.x) && Number.isFinite(node.y)) {
+              translateX = oldScreenX - node.x * currentScale;
+              translateY = oldScreenY - node.y * currentScale;
+              const topMin = document.body.classList.contains('in-studio') ? 56 : 72;
+              const rightMax = Math.max(120, window.innerWidth - 416 - node.boxWidth * currentScale);
+              const bottomMax = Math.max(topMin + 40, window.innerHeight - 60 - node.boxHeight * currentScale);
+              const sx = translateX + node.x * currentScale;
+              const sy = translateY + node.y * currentScale;
+              if (sx < 40) translateX += (40 - sx);
+              else if (sx > rightMax) translateX -= (sx - rightMax);
+              if (sy < topMin) translateY += (topMin - sy);
+              else if (sy > bottomMax) translateY -= (sy - bottomMax);
+              updateTransform();
+            }
           }
           openPanel(node);
         });
@@ -1031,14 +1398,28 @@
     let currentPanelNode = null;
     let currentPanelPath = '';
 
-    function setPanelAccordionOpen(sectionEl) {
+    function setPanelAccordionOpen(sectionEl, exclusive = false) {
       const items = Array.from(document.querySelectorAll('#panelAccordion .acc-item'));
-      items.forEach(item => {
-        const open = item === sectionEl;
-        item.classList.toggle('open', open);
-        const hdr = item.querySelector('.acc-header');
-        if (hdr) hdr.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
+      if (exclusive) {
+        items.forEach(item => {
+          const open = item === sectionEl;
+          item.classList.toggle('open', open);
+          const hdr = item.querySelector('.acc-header');
+          if (hdr) hdr.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        return;
+      }
+      if (!sectionEl) {
+        items.forEach(item => {
+          item.classList.remove('open');
+          const hdr = item.querySelector('.acc-header');
+          if (hdr) hdr.setAttribute('aria-expanded', 'false');
+        });
+        return;
+      }
+      sectionEl.classList.add('open');
+      const hdr = sectionEl.querySelector('.acc-header');
+      if (hdr) hdr.setAttribute('aria-expanded', 'true');
     }
 
     function openPanelAccordion(sectionEl) {
@@ -1046,18 +1427,16 @@
       const target = (sectionEl && sectionEl.style.display !== 'none')
         ? sectionEl
         : items.find(el => el.style.display !== 'none');
-      setPanelAccordionOpen(target || null);
+      setPanelAccordionOpen(target || null, false);
     }
 
     document.querySelectorAll('#panelAccordion .acc-header').forEach(hdr => {
       hdr.addEventListener('click', () => {
         const item = hdr.closest('.acc-item');
         if (!item) return;
-        if (item.classList.contains('open')) {
-          setPanelAccordionOpen(null);
-        } else {
-          setPanelAccordionOpen(item);
-        }
+        const nextOpen = !item.classList.contains('open');
+        item.classList.toggle('open', nextOpen);
+        hdr.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
       });
     });
 
@@ -1158,13 +1537,14 @@
       if (!currentPanelNode || window.parent === window) return;
       const symShort = currentPanelNode.symbol_id ? currentPanelNode.symbol_id.split('::').slice(1).join('::') : '';
       const q = symShort || (currentPanelPath ? currentPanelPath.split(':')[0] : '') || (currentPanelNode.label || '').replace(/\(\)$/, '');
-      if (q || currentPanelNode.symbol_id || currentPanelNode.file) {
+      const f = currentPanelNode.file || (currentPanelPath ? currentPanelPath.split(':')[0] : '');
+      if (q || currentPanelNode.symbol_id || f) {
         window.parent.postMessage({
           type: 'studio:drill',
           target: 'flow',
           query: q,
           symbol_id: currentPanelNode.symbol_id || '',
-          file: currentPanelNode.file || '',
+          file: f || '',
         }, '*');
       }
     });
@@ -1183,38 +1563,30 @@
       panelReviewsBox.textContent = '';
       panelReviewsTabs.textContent = '';
       panelReviewsSummary.textContent = '';
-      if (!Array.isArray(REVIEWS_DATA) || !REVIEWS_DATA.length) {
+      if (!Array.isArray(REVIEWS_DATA) || !REVIEWS_DATA.length || isMorePlaceholder(node)) {
         panelReviewsSection.style.display = 'none';
-        return 0;
+        return { total: 0, actionable: false };
       }
-      const hay = `${node.label || ''} ${pathStr || ''} ${node.citation || ''}`.toLowerCase();
-      const hits = REVIEWS_DATA.filter(r => {
-        if (node.file) {
-          const nf = String(node.file).replace(/\\/g, '/').toLowerCase();
-          const rf = String(r.file || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
-          if (!rf || !(nf === rf || nf.endsWith('/' + rf) || rf.endsWith('/' + nf))) return false;
-          if (node.symbol_id) {
-            const rt = String(r.resolved_target || r.target || '').toLowerCase();
-            const symShort = String(node.symbol_id).split('::').slice(1).join('::').toLowerCase();
-            const bare = (node.label || '').replace(/\(\)$/, '').toLowerCase();
-            const targetMatch = Boolean(rt) && (rt === symShort || rt === bare || symShort.endsWith('.' + rt) || rt.endsWith('.' + symShort));
-            const lineInSym = typeof r.line === 'number' && typeof node.line === 'number'
-              && r.line >= node.line && r.line <= (node.end_line || node.line);
-            if (rt) {
-              const hierMatch = (symShort.startsWith(rt + '.') || rt.startsWith(symShort + '.')) && lineInSym;
-              return targetMatch || hierMatch;
-            }
-            return lineInSym;
-          }
-          return true;
+      const directMatches = getReviewsForNode(node, pathStr);
+      const seenIdx = new Set();
+      const hits = [];
+      directMatches.forEach(({ review, idx }) => {
+        if (!seenIdx.has(idx)) {
+          seenIdx.add(idx);
+          hits.push(review);
         }
-        const t = (r.target || '').toLowerCase();
-        const f = (r.file || '').toLowerCase();
-        return (t && hay.includes(t)) || (f && hay.includes(f));
       });
+      if (node.depth === 1 && Array.isArray(node._rollupIndices)) {
+        node._rollupIndices.forEach(idx => {
+          if (!seenIdx.has(idx) && REVIEWS_DATA[idx]) {
+            seenIdx.add(idx);
+            hits.push(REVIEWS_DATA[idx]);
+          }
+        });
+      }
       if (!hits.length) {
         panelReviewsSection.style.display = 'none';
-        return 0;
+        return { total: 0, actionable: false };
       }
       panelReviewsSection.style.display = '';
       const normVerdict = v => (v === 'bug' || v === 'risk' || v === 'ok') ? v : 'info';
@@ -1284,20 +1656,21 @@
         panelReviewsTabs.appendChild(btn);
       });
       renderCards();
-      return hits.length;
+      return { total: hits.length, actionable: (counts.bug + counts.risk) > 0 };
     }
 
     function openPanel(node) {
       currentPanelNode = node;
       currentPanelPath = extractNodePath(node);
-      btnCopyPath.style.display = currentPanelPath ? 'inline-block' : 'none';
+      const isMore = isMorePlaceholder(node);
+      btnCopyPath.style.display = (!isMore && currentPanelPath) ? 'inline-block' : 'none';
       const inStudio = window.parent !== window;
-      btnOpenArch.style.display = (inStudio && node.depth >= 1) ? 'inline-block' : 'none';
-      const canFlow = inStudio && (Boolean(node.symbol_id || node.file || currentPanelPath) || (node.label || '').endsWith('()'));
+      btnOpenArch.style.display = (inStudio && node.depth >= 1 && !isMore) ? 'inline-block' : 'none';
+      const canFlow = !isMore && inStudio && (Boolean(node.symbol_id || node.file || currentPanelPath) || (node.label || '').endsWith('()'));
       btnOpenFlow.style.display = canFlow ? 'inline-block' : 'none';
       btnCopyContext.textContent = L.copy_ai;
       btnCopyPath.textContent = L.copy_path;
-      const reviewCount = renderNodeReviews(node, currentPanelPath);
+      const revInfo = renderNodeReviews(node, currentPanelPath);
 
       panelTitle.textContent = node.label;
       panelDepth.textContent = `${L.level} ${node.depth + 1}`;
@@ -1343,11 +1716,15 @@
         panelDetails.textContent = L.nodetails;
       }
 
-      if (node.details) {
+      setPanelAccordionOpen(null, true);
+      if (revInfo.actionable) {
+        openPanelAccordion(panelReviewsSection);
+        if (node.details) openPanelAccordion(panelDetailsSection);
+      } else if (node.details) {
         openPanelAccordion(panelDetailsSection);
       } else if (node.citation) {
         openPanelAccordion(panelCitationSection);
-      } else if (reviewCount > 0) {
+      } else if (revInfo.total > 0) {
         openPanelAccordion(panelReviewsSection);
       } else {
         openPanelAccordion(panelDetailsSection);
@@ -1359,7 +1736,7 @@
     // JUMP TO NODE (Auto-expand ancestors and center viewport)
     function jumpToNodeByQuery(query) {
       const q = String(query || '').toLowerCase().trim();
-      if (!q) return;
+      if (!q) return true;
 
       function findAndExpand(node, path, mode) {
         const structuralMatch = mode === 'struct' && (
@@ -1398,9 +1775,11 @@
         return false;
       }
 
-      if (!findAndExpand(RAW_DATA, [], 'struct') && !findAndExpand(RAW_DATA, [], 'label')) {
-        findAndExpand(RAW_DATA, [], 'details');
-      }
+      return (
+        findAndExpand(RAW_DATA, [], 'struct') ||
+        findAndExpand(RAW_DATA, [], 'label') ||
+        findAndExpand(RAW_DATA, [], 'details')
+      );
     }
 
     sideClose.addEventListener('click', () => {
@@ -1409,6 +1788,23 @@
 
     // SEARCH (CTRL+K) & studio view switching
     const searchInput = document.getElementById('searchInput');
+    const searchStatus = document.getElementById('searchStatus');
+    function updateSearchFeedback(rawQuery, matched) {
+      const trimmed = String(rawQuery || '').trim();
+      if (!trimmed) {
+        if (searchStatus) searchStatus.textContent = '';
+        searchInput.classList.remove('no-match');
+        return;
+      }
+      if (!matched) {
+        if (searchStatus) searchStatus.textContent = L.no_matches;
+        searchInput.classList.add('no-match');
+      } else {
+        if (searchStatus) searchStatus.textContent = '';
+        searchInput.classList.remove('no-match');
+      }
+    }
+
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -1424,17 +1820,52 @@
     });
 
     searchInput.addEventListener('input', (e) => {
-      jumpToNodeByQuery(e.target.value);
+      const matched = jumpToNodeByQuery(e.target.value);
+      updateSearchFeedback(e.target.value, matched);
+    });
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const matched = jumpToNodeByQuery(searchInput.value);
+        updateSearchFeedback(searchInput.value, matched);
+      }
     });
 
-    // EXPAND & COLLAPSE ALL
+    // EXPAND & COLLAPSE ALL (progressive level-by-level expand on large graphs)
     document.getElementById('btnExpandAll').addEventListener('click', () => {
+      if (totalTreeNodes > 250) {
+        let minDepth = Infinity;
+        function findMinCollapsed(node) {
+          if (node._collapsed && node.children && node.children.length > 0) {
+            minDepth = Math.min(minDepth, node.depth);
+          }
+          if (node.children && !node._collapsed) {
+            node.children.forEach(findMinCollapsed);
+          }
+        }
+        findMinCollapsed(RAW_DATA);
+        if (minDepth !== Infinity) {
+          function expandAtDepth(node) {
+            if (node.depth === minDepth && node._collapsed) {
+              node._collapsed = false;
+              return;
+            }
+            if (node.children && !node._collapsed) {
+              node.children.forEach(expandAtDepth);
+            }
+          }
+          expandAtDepth(RAW_DATA);
+        }
+        render(false);
+        fitTreeSafely(0.42);
+        return;
+      }
       function expand(node) {
         node._collapsed = false;
         if (node.children) node.children.forEach(expand);
       }
       expand(RAW_DATA);
-      render();
+      render(false);
+      fitTreeSafely(0.35);
     });
 
     document.getElementById('btnCollapseAll').addEventListener('click', () => {
@@ -1443,12 +1874,11 @@
         if (node.children) node.children.forEach(collapse);
       }
       collapse(RAW_DATA);
-      render();
+      render(true);
     });
 
     document.getElementById('btnResetZoom').addEventListener('click', () => {
-      currentScale = 1;
-      layoutTree(RAW_DATA, true);
+      resetView();
     });
 
     function downloadStandaloneSvg(svgEl, contentGroup, filename) {
@@ -1471,7 +1901,8 @@
         ".link { fill: none; stroke-width: 1.8px; opacity: 0.65; }",
         ".node text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }",
         ".node circle { stroke-width: 2px; }",
-        ".node.accent circle { fill: var(--accent-coral); stroke: var(--accent-coral); }",
+        ".node.accent circle { fill: var(--accent-hub); stroke: var(--accent-hub); }",
+        ".node.more-node text { fill: var(--text-muted); font-style: italic; }",
       ].join('\n');
       clone.insertBefore(svgStyle, clone.firstChild);
       const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -1482,8 +1913,8 @@
       bgRect.setAttribute('fill', bg);
       clone.insertBefore(bgRect, svgStyle.nextSibling);
       let xml = new XMLSerializer().serializeToString(clone);
-      ['--bg','--card-bg','--border','--text','--text-muted','--accent','--accent-coral',
-       '--branch-1','--branch-2','--branch-3','--branch-4','--branch-5'].forEach(v => {
+      ['--bg','--card-bg','--border','--text','--text-muted','--accent','--accent-coral','--accent-hub',
+       '--collapse-bg','--collapse-border','--branch-1','--branch-2','--branch-3','--branch-4','--branch-5'].forEach(v => {
         const val = cs.getPropertyValue(v).trim();
         if (val) xml = xml.split(`var(${v})`).join(val);
       });

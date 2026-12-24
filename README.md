@@ -31,7 +31,7 @@ Open `mindmap-out/index.html` in your browser (`1` Mind Map · `2` Architecture 
 
 1. **Understand a codebase offline:** `mindmap build . -o mindmap-out --docs --cache` generates the unified 3-tab Studio (`index.html`), module-first Markdown docs, and `code_graph.json` (`code_graph.json` is always written; `--cache` enables incremental re-use via `scan_cache.json` + git-blob content hashing, and `--no-html` refreshes `code_graph.json` / `docs/` in sub-seconds).
 2. **Check blast radius before editing:** `mindmap query callers <Symbol>` / `tests_for` / `trace` (or `mindmap_query` via MCP) maps impact before you touch code.
-3. **Audit architecture & hunt bugs with AI:** `mindmap audit` detects SPOFs, bottlenecks, and blind spots; `mindmap flow` / `static_findings.md` surface zero-token **maintainability signals** (`HIGH_COMPLEXITY`, `DEEP_NESTING`) and **unverified bug-risk candidates** (`SWALLOWED_EXCEPTION`, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`); actual domain/logic bug verification happens in the **AI review layer** (`mindmap_review_context` → `reviews.json` → `mindmap build --reviews reviews.json --report ...`); `mindmap diff-arch` catches cycle/complexity regressions.
+3. **Audit architecture & hunt bugs with AI:** `mindmap audit` detects SPOFs, bottlenecks, and blind spots; `mindmap flow` / `static_findings.md` surface zero-token **maintainability signals** (`HIGH_COMPLEXITY`, `DEEP_NESTING`) and **unverified bug-risk candidates** (`SWALLOWED_EXCEPTION`, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`); actual domain/logic bug verification happens in the **AI review layer** (`mindmap_review_context` → `reviews.json` → `mindmap build --reviews reviews.json --report audit_report.md --plan --strict-reviews`); `mindmap diff-arch` catches cycle/complexity regressions.
 
 ## What it does
 
@@ -39,11 +39,11 @@ Point it at any code base and get an offline **3-tab HTML studio** (`index.html`
 
 | Output | What you see |
 | :-- | :-- |
-| `index.html` | Unified 3-tab studio (`1` Mind Map · `2` Architecture Map · `3` Flow Map) with cross-view drill-down and shared theme |
-| `mindmap.html` | `project → modules → files → classes / functions`, foldable, searchable (Ctrl+K), docstrings shown as grounded citations + **Copy AI Context** |
-| `architecture.html` | modules placed in layers (presentation / application / domain / data / tooling) with dependency arrows, click-for-details drawer and a guided *dependency tour* |
-| `mindmap flow <file.py>` | Visustin-style control-flow flowchart + synchronized source code + static signals (unverified bug-risk candidates ranked ahead of maintainability hotspots) + **Copy AI Bug-Hunt Prompt** |
-| `static_findings.md` | **Every** static signal in the project split into **Bug-risk candidates** vs **Maintainability signals** (Flow Map shows the top 20 functions, prioritizing bug-risk candidates first). *Unverified candidates* — actual bug confirmation belongs to the AI review layer (`reviews.json` / `audit_report.md`) |
+| `index.html` | Unified 3-tab studio (`1` Mind Map · `2` Architecture Map · `3` Flow Map) with `?` quick-guide/legend, clickable `1–3` shortcuts, cross-view drill-down, and shared Dark/Light theme |
+| `mindmap.html` | `project → modules → files → classes / functions`, foldable (progressive expand on large repos), searchable (`Ctrl+K`), `★` hub & `🔴`/`🟡` AI review rollup badges, grounded citations + **Copy AI Context** |
+| `architecture.html` | layered modules (with parent-path disambiguation on large repos), dependency & SQL/API bridge arrows, Color Legend, `Overlays ▾` & **Diagnostics Mode** gauges, details drawer, and guided *Dependency* & *Fix Order* tours |
+| `mindmap flow <file.py>` | 3-pane VS Code-style Flow Map (`Core→UI` File Queue with `HUB / SERVICE / LEAF` roles + `Flagged \| All` outline, Visustin CFG with click-to-focus camera, upstream Core Dependency banner, AI verdicts & synchronized code) + **Copy AI Bug-Hunt Prompt** |
+| `static_findings.md` | **Every** static signal in the project split into **Bug-risk candidates** vs **Maintainability signals** (Flow Map embeds the top 20 unique Python files, prioritizing flagged/bug-risk candidates first). *Unverified candidates* — actual bug confirmation belongs to the AI review layer (`reviews.json` / `audit_report.md`) |
 
 It also renders **any Markdown outline** (research notes, whitepapers, plans) as a mind map.
 

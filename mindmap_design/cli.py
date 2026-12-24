@@ -198,8 +198,8 @@ def cmd_build(args: argparse.Namespace) -> int:
         print(f"Using hand-written outline: {mindmap_source}")
     else:
         outline_path = render_out_dir / "mindmap.md"
-        outline_path.write_text(build_outline(graph, render_modules, cfg), encoding="utf-8")
-        mindmap_source = build_mindmap_tree(graph, render_modules, cfg)
+        outline_path.write_text(build_outline(graph, render_modules, cfg, reviews=reviews), encoding="utf-8")
+        mindmap_source = build_mindmap_tree(graph, render_modules, cfg, reviews=reviews)
     mindmap = build_mindmap(mindmap_source, render_out_dir / "mindmap.html", title=render_title, lang=cfg.lang, reviews=reviews)
     print(f"Mind map            -> {mindmap}")
 
