@@ -32,7 +32,11 @@ def rpc(method, params=None, mid=1):
 
 class McpServerTests(unittest.TestCase):
     def test_initialize_and_list(self):
-        self.assertEqual(rpc("initialize")["result"]["serverInfo"]["name"], "mindmap-design")
+        init_res = rpc("initialize")["result"]
+        self.assertEqual(init_res["serverInfo"]["name"], "mindmap-design")
+        self.assertTrue(init_res.get("instructions", "").strip(), "initialize must publish server instructions")
+        for tool_name in ("mindmap_build", "mindmap_query", "mindmap_flow", "mindmap_findings", "mindmap_review_context", "mindmap_diff", "mindmap_audit"):
+            self.assertIn(tool_name, init_res["instructions"])
         names = {t["name"] for t in rpc("tools/list")["result"]["tools"]}
         self.assertEqual(
             names,
@@ -103,6 +107,8 @@ class McpServerTests(unittest.TestCase):
     def test_protocol_version_negotiation(self):
         r1 = rpc("initialize", {"protocolVersion": "2025-03-26"})
         self.assertEqual(r1["result"]["protocolVersion"], "2025-03-26")
+        r_latest = rpc("initialize", {"protocolVersion": "2025-11-25"})
+        self.assertEqual(r_latest["result"]["protocolVersion"], "2025-11-25")
         r2 = rpc("initialize", {"protocolVersion": "1999-01-01"})
         self.assertEqual(r2["result"]["protocolVersion"], "2024-11-05")
 
@@ -210,6 +216,11 @@ class McpServerTests(unittest.TestCase):
                     prop.get("description", "").strip(),
                     f"{name}.{prop_name} missing description",
                 )
+            for out_name, out_prop in tool["outputSchema"]["properties"].items():
+                self.assertTrue(
+                    out_prop.get("description", "").strip(),
+                    f"{name}.outputSchema.{out_name} missing description",
+                )
 
         self.assertFalse(tools["mindmap_build"]["annotations"]["readOnlyHint"])
         self.assertTrue(tools["mindmap_query"]["annotations"]["readOnlyHint"])
@@ -235,6 +246,7 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(find_props["limit"]["minimum"], 1)
         self.assertEqual(find_props["limit"]["maximum"], 200)
         self.assertIs(find_props["unreviewed_only"]["default"], False)
+        self.assertEqual(find_props["lang"]["default"], "en")
 
         query_props = tools["mindmap_query"]["inputSchema"]["properties"]
         self.assertEqual(query_props["project"]["default"], ".")

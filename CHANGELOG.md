@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.5.4] - 2026-12-25
+
+### Added
+
+- **MCP `initialize.instructions` & `2025-11-25` protocol negotiation (`mcp_server.py`):** published `SERVER_INSTRUCTIONS` describing inter-tool routing across all 7 MCP tools and added `"2025-11-25"` to `SUPPORTED_PROTOCOL_VERSIONS`.
+- **Complete `outputSchema` property descriptions (`mcp_server.py`):** documented all 49 `outputSchema.properties` fields across the 7 MCP tools while keeping the serialized `TOOLS` payload within the 12,000-character (`< 3k`-token) budget and every `inputSchema` flat and `< 5KB`.
+- **CodeQL & Dependabot pip security automation (`.github/workflows/codeql.yml`, `.github/dependabot.yml`):** added automated Python + GitHub Actions CodeQL code scanning and `pip` Dependabot ecosystem updates.
+
+### Changed
+
+- **MCP tool routing descriptions & `mindmap_findings.lang` default (`mcp_server.py`):** added explicit sibling-tool routing guidance and `mindmap_build` artifact overwrite / `README.md` preservation disclosure, removed redundant `"Read-only"` prose prefixes, and added `"default": "en"` to `mindmap_findings`'s `lang` input property.
+
 ## [2.5.3] - 2026-12-24
 
 ### Added
