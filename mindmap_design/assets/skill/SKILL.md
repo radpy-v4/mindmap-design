@@ -43,8 +43,10 @@ All three views share one offline HTML studio (`index.html`), support 3-way dril
 ## 3. Quick CLI & MCP Reference
 
 ```bash
-# 1. Full or scoped project scan (3-tab index.html + standalone HTMLs + 4-file module docs + code_graph.json)
-mindmap build <project> -o mindmap-out --docs --cache [--scope <module|glob>] [--lang tr] [--reviews reviews.json|reviews/] [--strict-reviews]
+# 1. Full or scoped project scan (3-tab index.html + standalone HTMLs + 4-file module docs + code_graph.json + static_findings.md)
+mindmap build <project> -o mindmap-out --docs --cache [--scope <module|glob>] [--lang tr]
+# 1b. Embed AI verdicts & remediation plan (run ONLY after AI generates reviews.json)
+mindmap build <project> -o mindmap-out --docs --cache --reviews reviews.json --strict-reviews --report mindmap-out/audit_report.md --plan
 
 # 2. Instant impact, search, overview & relationship queries
 mindmap query overview [-p <project>]

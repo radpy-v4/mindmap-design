@@ -710,9 +710,10 @@ def build_unified(input_path: str | Path | MindMapNode, spec: dict[str, Any], ou
     if flow_data and flow_data.get("functions"):
         flow_html, _ = render_flow_html(flow_data, title=title, reviews=reviews)
     resolved_title = str(title or spec.get("system_name") or mm_title or "MindMap Design")
-    html = _fill(_asset("unified_template.html"), r"__(TITLE|LANG|MINDMAP_HTML_JSON|ARCHMAP_HTML_JSON|FLOW_HTML_JSON)__", {
+    html = _fill(_asset("unified_template.html"), r"__(TITLE|LANG|HAS_REVIEWS|MINDMAP_HTML_JSON|ARCHMAP_HTML_JSON|FLOW_HTML_JSON)__", {
         "TITLE": escape(resolved_title, quote=True),
         "LANG": _lang(lang or str(spec.get("lang", "en"))),
+        "HAS_REVIEWS": "true" if reviews else "false",
         "MINDMAP_HTML_JSON": safe_json(mindmap_html),
         "ARCHMAP_HTML_JSON": safe_json(archmap_html),
         "FLOW_HTML_JSON": safe_json(flow_html),

@@ -29,9 +29,11 @@ Open `mindmap-out/index.html` in your browser (`1` Mind Map · `2` Architecture 
 
 ## 3 Core Workflows
 
+> New to `mindmap-design`? See the [Step-by-Step Usage Guide (`docs/workflow.md`)](docs/workflow.md) for the exact run order (`build` → AI `reviews.json` → `--reviews --plan` → daily `query`/`diff` loop).
+
 1. **Understand a codebase offline:** `mindmap build . -o mindmap-out --docs --cache` generates the unified 3-tab Studio (`index.html`), module-first Markdown docs, and `code_graph.json` (`code_graph.json` is always written; `--cache` enables incremental re-use via `scan_cache.json` + git-blob content hashing, and `--no-html` refreshes `code_graph.json` / `docs/` in sub-seconds).
 2. **Check blast radius before editing:** `mindmap query callers <Symbol>` / `tests_for` / `trace` (or `mindmap_query` via MCP) maps impact before you touch code.
-3. **Audit architecture & hunt bugs with AI:** `mindmap audit` detects SPOFs, bottlenecks, and blind spots; `mindmap flow` / `static_findings.md` surface zero-token **maintainability signals** (`HIGH_COMPLEXITY`, `DEEP_NESTING`) and **unverified bug-risk candidates** (`SWALLOWED_EXCEPTION`, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`); actual domain/logic bug verification happens in the **AI review layer** (`mindmap_review_context` → `reviews.json` → `mindmap build --reviews reviews.json --report audit_report.md --plan --strict-reviews`); `mindmap diff-arch` catches cycle/complexity regressions.
+3. **Audit architecture & hunt bugs with AI (3-step flow):** `mindmap audit` detects SPOFs, bottlenecks, and blind spots; **(1)** `mindmap build . -o mindmap-out --docs --cache` surfaces zero-token **maintainability signals** (`HIGH_COMPLEXITY`, `DEEP_NESTING`) and **unverified bug-risk candidates** (`SWALLOWED_EXCEPTION`, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`) in `static_findings.md`; **(2)** the AI review layer (`mindmap_review_context`) verifies actual code lines and writes `reviews.json`; **(3)** *only after the AI generates `reviews.json`*, run `mindmap build --reviews reviews.json --report audit_report.md --plan --strict-reviews` to embed verdicts into HTML and build the remediation plan (`mindmap diff-arch` catches cycle/complexity regressions).
 
 ## What it does
 
@@ -161,7 +163,7 @@ Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`,
 
 | Command | Purpose |
 | :-- | :-- |
-| `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--no-html] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--plan] [--hotspots N] [--lang tr]` | scan → `code_graph.json` (always written) + `index.html` (unified) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4-file docs). `--cache` reuses unchanged files via `scan_cache.json` + content hash; `--no-html` refreshes `code_graph.json` (+ `docs/`) without HTML/flow; `--scope` writes slices under `scopes/`; `--reviews` merges a file or `reviews/` folder read-only (`--plan` adds topological remediation plan to `--report`) |
+| `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--no-html] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--plan] [--hotspots N] [--lang tr]` | scan → `code_graph.json` (always written) + `index.html` (unified) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4-file docs). `--cache` reuses unchanged files via `scan_cache.json` + content hash; `--no-html` refreshes `code_graph.json` (+ `docs/`) without HTML/flow; `--scope` writes slices under `scopes/`; `--reviews` *(run after an AI agent generates `reviews.json`)* merges a file or `reviews/` folder read-only (`--plan` adds topological remediation plan to `--report`) |
 | `mindmap merge outline.md spec.json [--flow file.py] -o studio.html` | combine Mind Map + Architecture Map (+ optional Flow Map) into one unified HTML |
 | `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
 | `mindmap report reviews.json -o report.md [-p dir] [--plan]` | structured Markdown audit report (summary table + optional topological Mermaid/impact-matrix remediation plan + findings + code fixes) |

@@ -219,6 +219,39 @@
     .studio-toast.show {
       display: flex;
     }
+    .studio-review-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 16px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .studio-review-banner.show {
+      display: flex;
+    }
+    .studio-review-banner code {
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+    }
+    .studio-review-banner-close {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1;
+      padding: 2px 4px;
+      flex-shrink: 0;
+    }
+    .studio-review-banner-close:hover {
+      color: var(--text);
+    }
     .stage {
       position: relative;
       flex: 1;
@@ -288,6 +321,11 @@
     <button type="button" class="studio-toast-close" id="btnCloseStudioToast" aria-label="Dismiss">✕</button>
   </div>
 
+  <div class="studio-review-banner" id="studioReviewBanner" role="note">
+    <span id="studioReviewBannerText" data-i18n="review_banner">AI reviews not embedded yet: 1) static_findings (done) -> 2) AI writes reviews.json -> 3) mindmap build --reviews reviews.json --strict-reviews --plan</span>
+    <button type="button" class="studio-review-banner-close" id="btnCloseReviewBanner" aria-label="Dismiss">✕</button>
+  </div>
+
   <main class="stage">
     <iframe id="frameMindmap" class="is-active" title="Mind Map"></iframe>
     <iframe id="frameArchmap" class="is-hidden" title="Architecture Map"></iframe>
@@ -315,6 +353,7 @@
         help_tab2: "🏗️ Architecture Map — Inspect layers, dependencies, SPOF/bottlenecks, and guided Fix Order.",
         help_tab3: "🔀 Flow Map — Trace Python function branches, static signals, and AI bug verdicts (P toggles code).",
         help_badges: "+N / +N files = collapsed items (click node to expand) · 🔴 / 🟡 = AI bug / risk (rolled up to ancestors) · Keys 1-3 switch tabs.",
+        review_banner: "AI reviews not embedded yet: 1) static_findings (done) → 2) AI verifies candidates & writes reviews.json → 3) mindmap build --reviews reviews.json --strict-reviews --plan",
         no_flow_toast: "Flow Map is unavailable because this project has no Python functions."
       },
       tr: {
@@ -336,6 +375,7 @@
         help_tab2: "🏗️ Mimari Harita — Katmanları, bağımlılıkları, SPOF/darboğaz teşhisini ve Düzeltme Sırasını görün.",
         help_tab3: "🔀 Kod Akışı — Python fonksiyon dallarını, statik uyarıları ve AI hata kararlarını izleyin (Kod paneli: P).",
         help_badges: "+N / +N dosya = gizli alt öğeler (açmak için düğüme tıklayın) · 🔴 / 🟡 = AI hata / risk (üst dallara taşınır) · 1-3 tuşları sekmeleri değiştirir.",
+        review_banner: "AI incelemesi henüz gömülmedi: 1) static_findings (tamam) → 2) AI adayları doğrulayıp reviews.json yazar → 3) mindmap build --reviews reviews.json --strict-reviews --plan",
         no_flow_toast: "Bu projede Python fonksiyonu bulunmadığı için Kod Akışı sekmesi kullanılamıyor."
       }
     };
@@ -350,6 +390,18 @@
     const MINDMAP_HTML = __MINDMAP_HTML_JSON__;
     const ARCHMAP_HTML = __ARCHMAP_HTML_JSON__;
     const FLOW_HTML = __FLOW_HTML_JSON__;
+    const HAS_REVIEWS = __HAS_REVIEWS__;
+
+    const studioReviewBanner = document.getElementById("studioReviewBanner");
+    const btnCloseReviewBanner = document.getElementById("btnCloseReviewBanner");
+    if (studioReviewBanner && !HAS_REVIEWS) {
+      studioReviewBanner.classList.add("show");
+    }
+    if (btnCloseReviewBanner && studioReviewBanner) {
+      btnCloseReviewBanner.addEventListener("click", () => {
+        studioReviewBanner.classList.remove("show");
+      });
+    }
 
     const frameMindmap = document.getElementById("frameMindmap");
     const frameArchmap = document.getElementById("frameArchmap");

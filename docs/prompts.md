@@ -18,36 +18,43 @@ Copy-paste prompts that reliably produce the **exact output you want** (includin
 ## English Prompts
 
 ### 1. Codebase Exploration & Docs
+
 ```text
 Map this repository with mindmap-design: run mindmap_build with docs/cache enabled and summarize the main modules, circular dependencies, and top 3 complexity hotspots. Link the generated mindmap-out/index.html.
 ```
 
 ### 2. Bug-Hunt / Bottleneck Review + Remediation Plan & HTML
+
 ```text
 Review <file_or_module> for logic bugs, swallowed exceptions, mutable defaults, and bottlenecks using mindmap-design. Verify every static flag against actual source lines via mindmap_review_context, write grounded findings (with verbatim "before" snippets) to mindmap-out/reviews.json, and run mindmap_build with reviews="mindmap-out/reviews.json", strict_reviews=true, plan=true, and report="mindmap-out/audit_report.md" so all HTML views and the topological remediation plan are generated.
 ```
 
 ### 3. Impact Analysis Before Editing (Read-Only, Fast)
+
 ```text
 Before changing <Symbol>, use mindmap_query (callers, trace depth=3, tests_for) to show the blast radius, affected callers, and related tests. Do not modify files or rebuild HTML yet.
 ```
 
 ### 4. Focused Single-Module Slice (`--scope`)
+
 ```text
 Run a scoped mindmap-design audit on "<module_slug_or_glob>" (e.g. "src/shop/services/*"): keep the full code_graph.json at the root, write reviews to mindmap-out/reviews/<slug>.json, and generate the sliced HTML studio + audit_report.md.
 ```
 
 ### 5. Architectural Regression Check (`diff-arch`)
+
 ```text
 Compare mindmap-out-before and mindmap-out-after using `mindmap diff-arch` and report any new circular dependencies, added cross-module edges, or complexity/risk regressions.
 ```
 
 ### 6. Structural Architecture Audit (`mindmap_audit`)
+
 ```text
 Run mindmap_audit with preset="strict_audit" on this repository and report any single points of failure (SPOFs), high-centrality bottlenecks, untested hub files, and swallowed-exception hotspots.
 ```
 
 ### 7. Pre-Commit Git Diff Impact (`mindmap_diff`)
+
 ```text
 Run mindmap_diff (base="HEAD") to map my uncommitted git changes onto affected symbols, upstream callers, modules, and the exact tests I should run before committing.
 ```
@@ -57,36 +64,43 @@ Run mindmap_diff (base="HEAD") to map my uncommitted git changes onto affected s
 ## Türkçe Prompt Örnekleri
 
 ### 1. Proje Keşfi & Dokümantasyon
+
 ```text
 Bu repoyu mindmap-design ile haritala: mindmap_build (lang="tr") çalıştır; ana modülleri, döngüsel bağımlılıkları ve en karmaşık 3 sıcak noktayı özetle. Üretilen mindmap-out/index.html dosyasının bağlantısını paylaş.
 ```
 
 ### 2. Hata / Darboğaz İncelemesi + Düzeltme Planı & Etkileşimli HTML
+
 ```text
 <dosya_veya_modül> içindeki olası mantık hatalarını, yutulmuş istisnaları, değiştirilebilir varsayılan argümanları ve darboğazları mindmap-design ile araştır. Her statik bayrağı mindmap_review_context ile gerçek kaynak kod satırlarından doğrula, bulguları ("before" kod kesitleriyle) mindmap-out/reviews.json dosyasına yaz ve mindmap_build (lang="tr", reviews="mindmap-out/reviews.json", strict_reviews=true, plan=true, report="mindmap-out/audit_report.md") çalıştırarak tüm HTML görünümlerini ve topolojik düzeltme planını üret.
 ```
 
 ### 3. Değişiklik Öncesi Etki Analizi (Salt-Okunur, Hızlı)
+
 ```text
 <Sembol> üzerinde değişiklik yapmadan önce mindmap_query (callers, trace depth=3, tests_for) ile etki alanını, etkilenen çağıranları ve ilgili test dosyalarını listele. Şimdilik dosya değiştirme veya HTML üretme.
 ```
 
 ### 4. Tek Modül / Klasör Odaklı İnceleme (`--scope`)
+
 ```text
 "<modul_slug_veya_glob>" (ör. "app/services/nobet/*") için kapsamlı (scoped) mindmap-design denetimi yap: kök code_graph.json korunsun, bulguları mindmap-out/reviews/<slug>.json dosyasına yaz ve scope HTML stüdyosu ile audit_report.md çıktısını üret.
 ```
 
 ### 5. Mimari Sağlık Farkı (`diff-arch`)
+
 ```text
 `mindmap diff-arch` ile önceki ve güncel mindmap-out çıktılarını karşılaştır; yeni döngüsel bağımlılıkları, eklenen modül kenarlarını ve karmaşıklık/risk artışlarını özetle.
 ```
 
 ### 6. Yapısal Mimari Denetim (`mindmap_audit`)
+
 ```text
 Bu repo üzerinde mindmap_audit (preset="strict_audit", lang="tr") çalıştır; tek hata noktalarını (SPOF), yüksek merkezilikli darboğazları, test edilmemiş hub dosyalarını ve yutulmuş istisna odaklarını raporla.
 ```
 
 ### 7. Commit Öncesi Değişiklik Etki Analizi (`mindmap_diff`)
+
 ```text
 mindmap_diff (base="HEAD", lang="tr") çalıştırarak son git değişikliklerimin etkilediği sembolleri, çağıran fonksiyonları, etkilenen modülleri ve commit öncesi çalıştırmam gereken testleri listele.
 ```

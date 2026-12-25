@@ -410,6 +410,10 @@ STATIC_TEXT = {
                  "function was reviewed - not that this exact flag was confirmed."),
         "scope": ("{n} flag(s) in {f} function(s) ({t} functions analyzed). The Flow Map shows only the top {k} "
                   "functions; this file lists every flag."),
+        "no_reviews_flow": ("**Next step (no AI reviews embedded yet):** `static_findings` (1. zero-token scan, done) "
+                            "-> **2. AI review** (agent verifies candidates & writes `reviews.json`) "
+                            "-> **3. Embed & plan** (`mindmap build . -o mindmap-out --reviews reviews.json "
+                            "--strict-reviews --report mindmap-out/audit_report.md --plan`)."),
         "none": "_No static flags detected._",
         "by_code": "Summary by flag",
         "col_code": "Flag", "col_sev": "Severity", "col_count": "Count", "col_meaning": "Meaning",
@@ -448,6 +452,10 @@ STATIC_TEXT = {
                  "incelendiğini gösterir; bu bayrağın tam olarak doğrulandığı anlamına gelmez."),
         "scope": ("{f} fonksiyonda {n} bayrak ({t} fonksiyon analiz edildi). Kod Akışı haritası yalnızca ilk {k} "
                   "fonksiyonu gösterir; bu dosya tüm bayrakları listeler."),
+        "no_reviews_flow": ("**Sonraki adım (henüz AI incelemesi gömülmedi):** `static_findings` (1. tokensiz tarama, tamam) "
+                            "-> **2. AI incelemesi** (ajan adayları doğrulayıp `reviews.json` yazar) "
+                            "-> **3. Göm & planla** (`mindmap build . -o mindmap-out --lang tr --reviews reviews.json "
+                            "--strict-reviews --report mindmap-out/audit_report.md --plan`)."),
         "none": "_Statik bayrak bulunamadı._",
         "by_code": "Bayrağa göre özet",
         "col_code": "Bayrak", "col_sev": "Önem", "col_count": "Adet", "col_meaning": "Anlamı",
@@ -600,6 +608,8 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
         return _CODE_ORDER.index(f["code"]) if f["code"] in _CODE_ORDER else len(_CODE_ORDER)
 
     lines = [f"# {t['title'].format(title=str(title or 'Project'))}", "", f"> {t['note']}", ""]
+    if not reviews:
+        lines.extend([f"> {t['no_reviews_flow']}", ""])
     lines.append(t["scope"].format(n=len(findings), f=flagged_functions, t=total_functions, k=shown))
     lines.append("")
     if not findings:
