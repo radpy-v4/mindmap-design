@@ -249,7 +249,7 @@ _JS_ROUTE_OPEN = re.compile(r"\b(?:router|app|server)\.(?:get|post|put|delete|pa
 _JS_ROUTER_USE = re.compile(r"""\b(?:app|server|router)\.use\s*\(\s*["']([^"']+)["']""")
 _JS_IMPORT_BIND = re.compile(r"""^\s*import\s+([A-Za-z_$][\w$]*)(?:\s*,\s*\{[^}]*\})?\s+from\s+['"]([^'"]+)['"]""", re.M)
 _JS_REQUIRE_BIND = re.compile(r"""\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*require\(\s*['"]([^'"]+)['"]\s*\)""")
-_JS_MOUNT_ROUTER = re.compile(r"""\b(?:app|server|router)\.use\s*\(\s*['"]([^'"]+)['"]\s*,\s*(?:[^,()\n]+,\s*)*([A-Za-z_$][\w$]*)\s*\)""")
+_JS_MOUNT_ROUTER = re.compile(r"""\b(?:app|server|router)\.use\s*\(\s*['"]([^'"]+)['"]\s*,\s*(?:[^\s,()][^,()\n]*,\s*)*([A-Za-z_$][\w$]*)\s*\)""")
 _JS_FETCH = re.compile(r"""\bfetch\s*\(\s*["'](/[^"']*)["'](?:\s*,\s*\{[^}]*?\bmethod\s*:\s*["']([A-Za-z]+)["'])?""")
 _JS_AXIOS = re.compile(r"""\baxios\.(get|post|put|delete|patch)\s*\(\s*["'](/[^"']*)["']""")
 _JS_STRING = re.compile(r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`""")
