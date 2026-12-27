@@ -8,17 +8,14 @@ Run: ``python -m mindmap_design.mcp_server``. Tools: ``mindmap_build``, ``mindma
 from __future__ import annotations
 
 import argparse
-import contextlib
-import io
 import json
 import os
-import re
 import sys
 from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .cli import main as cli_main
+from .cli import build_project
 from .config import load_config
 from .diagnostics import format_audit_result, load_audit_findings, run_audit
 from .docs import format_findings, query_findings
@@ -599,20 +596,6 @@ def _truncate_text(text: str, max_chars: int = MAX_OUTPUT_CHARS) -> str:
     return text[:cut].rstrip() + f"\n... [truncated: {omitted} chars omitted]"
 
 
-def _run_cli(argv: list[str], max_chars: int = MAX_OUTPUT_CHARS) -> str:
-    """Run the CLI in-process, capturing stdout/stderr so the JSON-RPC stream stays clean."""
-    out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        try:
-            code = cli_main(argv)
-        except SystemExit as exc:  # argparse errors
-            code = exc.code if isinstance(exc.code, int) else 1
-    text = (out.getvalue() + err.getvalue()).strip()
-    if code:
-        raise RuntimeError(text or f"command failed with exit code {code}")
-    return _truncate_text(text, max_chars) or "ok"
-
-
 def _resolve_confined(value: str, root: Path | str | None = None) -> str:
     """Resolve ``value`` inside ``root``, ``MINDMAP_MCP_ROOT``, or CWD (set ``*`` to disable)."""
     if root is not None:
@@ -702,54 +685,64 @@ def _validate_clamped_limit(raw: Any, default: int) -> int:
     return max(1, min(200, int(raw)))
 
 
-_SCAN_SUMMARY_RE = re.compile(r"Scanned (\d+) files, (\d+) symbols, (\d+) modules")
-
-
 def _call_build(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
     project = _resolve_project(str(args.get("project") or "."), workspace_root)
     output = _resolve_relative_confined(str(args.get("output") or "mindmap-out"), project, workspace_root)
-    argv = ["build", project, "-o", output, "--docs", "--cache"]
+    proj_path = Path(project)
+    cfg = load_config(proj_path)
     if args.get("lang") is not None:
-        argv.extend(["--lang", _validate_lang(args["lang"])])
-    if args.get("hotspots") is not None:
-        argv.extend(["--hotspots", str(_validate_int_range(args["hotspots"], "hotspots", 1))])
-    if args.get("reviews"):
-        reviews_path = _resolve_relative_confined(str(args["reviews"]), project, workspace_root)
-        argv.extend(["--reviews", reviews_path])
+        cfg.lang = _validate_lang(args["lang"])
+    hotspots = _validate_int_range(args["hotspots"], "hotspots", 1) if args.get("hotspots") is not None else None
+    reviews_path = _resolve_relative_confined(str(args["reviews"]), project, workspace_root) if args.get("reviews") else None
     if args.get("report"):
         if not args.get("reviews"):
             raise ValueError(
                 f"'report' requires 'reviews' to be provided; "
                 f"{_format_allowed_keys(_TOOL_ALLOWED_KEYS['mindmap_build'])}"
             )
-        report_path = _resolve_relative_confined(str(args["report"]), project, workspace_root)
-        argv.extend(["--report", report_path])
+        report_path: str | None = _resolve_relative_confined(str(args["report"]), project, workspace_root)
+    else:
+        report_path = None
+    scope_val: str | None = None
     if args.get("scope") is not None:
         scope_val = str(args["scope"]).strip()
         if not scope_val:
             raise ValueError("'scope' must not be empty")
-        argv.extend(["--scope", scope_val])
-    if args.get("refresh_readmes") is not None and _validate_bool(args["refresh_readmes"], "refresh_readmes"):
-        argv.append("--refresh-readmes")
+    refresh_readmes = bool(args.get("refresh_readmes") is not None and _validate_bool(args["refresh_readmes"], "refresh_readmes"))
     if args.get("include_tests") is not None and _validate_bool(args["include_tests"], "include_tests"):
-        argv.append("--include-tests")
-    if args.get("strict_reviews") is not None and _validate_bool(args["strict_reviews"], "strict_reviews"):
-        argv.append("--strict-reviews")
-    if args.get("no_html") is not None and _validate_bool(args["no_html"], "no_html"):
-        argv.append("--no-html")
-    if args.get("plan") is not None and _validate_bool(args["plan"], "plan"):
-        argv.append("--plan")
-    text = _run_cli(argv)
+        cfg.include_tests = True
+    strict_reviews = bool(args.get("strict_reviews") is not None and _validate_bool(args["strict_reviews"], "strict_reviews"))
+    no_html = bool(args.get("no_html") is not None and _validate_bool(args["no_html"], "no_html"))
+    plan = bool(args.get("plan") is not None and _validate_bool(args["plan"], "plan"))
+
+    res = build_project(
+        proj_path,
+        cfg,
+        Path(output).resolve(),
+        scope_arg=scope_val,
+        use_cache=True,
+        docs=True,
+        refresh_readmes=refresh_readmes,
+        reviews_arg=reviews_path,
+        strict_reviews=strict_reviews,
+        no_html=no_html,
+        hotspots=hotspots,
+        report_arg=report_path,
+        plan=plan,
+    )
+    combined_lines = [*res.lines, *res.warnings]
+    raw_text = "\n".join(combined_lines).strip()
+    if res.failed:
+        raise RuntimeError(res.error or raw_text or "build failed")
+    text = _truncate_text(raw_text) or "ok"
     structured: dict[str, Any] = {
         "status": "ok",
         "output": output,
         "summary": text,
         "truncated": text.endswith("chars omitted]"),
+        "files_scanned": res.files_scanned,
+        "modules": res.modules_count,
     }
-    m = _SCAN_SUMMARY_RE.search(text)
-    if m:
-        structured["files_scanned"] = int(m.group(1))
-        structured["modules"] = int(m.group(3))
     return text, structured
 
 

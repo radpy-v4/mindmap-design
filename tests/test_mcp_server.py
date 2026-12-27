@@ -1,3 +1,4 @@
+import contextlib
 import io
 import json
 import os
@@ -10,6 +11,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from mindmap_design.cli import main as cli_main  # noqa: E402
 from mindmap_design.mcp_server import (  # noqa: E402
     _FORBIDDEN_SCHEMA_COMBINATORS,
     _QUERY_MODE_ALLOWED_KEYS,
@@ -17,13 +19,23 @@ from mindmap_design.mcp_server import (  # noqa: E402
     MAX_TOOL_INPUT_SCHEMA_BYTES,
     TOOLS,
     _bound_structured,
-    _run_cli,
+    _truncate_text,
     handle,
     serve,
 )
 from mindmap_design.query import QUERY_KINDS  # noqa: E402
 
 SAMPLE = ROOT / "examples" / "sample-shop"
+
+
+def _run_cli(argv: list[str], max_chars: int = MAX_OUTPUT_CHARS) -> str:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = cli_main(argv)
+    text = (out.getvalue() + err.getvalue()).strip()
+    if code:
+        raise RuntimeError(text or f"command failed with exit code {code}")
+    return _truncate_text(text, max_chars) or "ok"
 
 
 def rpc(method, params=None, mid=1):
@@ -813,6 +825,27 @@ class McpServerTests(unittest.TestCase):
             with self.assertRaises(RuntimeError) as ctx:
                 _run_cli(["build", str(proj), "-o", str(proj / "mindmap-out"), "--no-html", "--fail-on-arch-violations"])
             self.assertIn("Arch violations", str(ctx.exception))
+
+    def test_r2_mindmap_build_uses_build_result_without_regex(self):
+        from mindmap_design.cli import BuildResult
+
+        fake = BuildResult(
+            files_scanned=17,
+            symbols_count=42,
+            modules_count=4,
+            edges_count=9,
+            lines=["Custom localized summary without English numbers"],
+        )
+        with mock.patch("mindmap_design.mcp_server.build_project", return_value=fake):
+            res = rpc("tools/call", {
+                "name": "mindmap_build",
+                "arguments": {"project": str(SAMPLE), "output": "custom-out"},
+            })
+        self.assertFalse(res["result"]["isError"], res)
+        sc = res["result"]["structuredContent"]
+        self.assertEqual(sc["files_scanned"], 17)
+        self.assertEqual(sc["modules"], 4)
+        self.assertIn("Custom localized summary", sc["summary"])
 
 
 def _assert_matches_schema(tc: unittest.TestCase, value: object, schema: dict) -> None:

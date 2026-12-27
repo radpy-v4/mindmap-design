@@ -344,6 +344,20 @@ class QueryV232Tests(unittest.TestCase):
             self.assertEqual(bs["untested_hubs"], [])
             self.assertEqual(bs["tested_hub_ratio"], 1.0)
 
+    def test_r4_caller_resolution_precision_golden(self):
+        from mindmap_design.config import Config
+        from mindmap_design.scanner import CodeGraph
+        from tests.synthetic_fixture import generate_synthetic_project
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "syn"
+            generate_synthetic_project(proj)
+            g = CodeGraph(Config(root=proj)).scan()
+            self.assertEqual(g.stats["exact_calls"], 2692)
+            self.assertLessEqual(g.stats["name_only_calls"], 1)
+            self.assertEqual(g.stats["ambiguous_calls"], 0)
+            self.assertEqual(g.stats["unresolved_calls"], 906)
+
 
 if __name__ == "__main__":
     unittest.main()

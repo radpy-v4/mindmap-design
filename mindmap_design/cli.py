@@ -5,13 +5,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
 from . import __version__
 from .autospec import build_arch_spec
-from .config import CONFIG_NAMES, ConfigError, load_config
+from .config import CONFIG_NAMES, Config, ConfigError, load_config
 from .diagnostics import format_audit_result, load_audit_findings, run_audit
 from .docs import write_docs, write_review_report, write_static_findings, write_static_findings_json
 from .flow import analyze_project, analyze_python_file
@@ -115,122 +116,122 @@ def _graph_dict(graph: CodeGraph) -> dict[str, Any]:
     }
 
 
-def cmd_build(args: argparse.Namespace) -> int:
-    root, cfg = _project(args)
-    root_out_dir = Path(args.output).resolve()
-    root_out_dir.mkdir(parents=True, exist_ok=True)
-    scope_arg = getattr(args, "scope", None)
-    use_cache = bool(args.cache or scope_arg)
+@dataclass
+class BuildResult:
+    """Structured result of ``build_project`` shared by CLI and MCP."""
 
-    # --cache only controls incremental re-use (scan_cache.json); code_graph.json is always written
-    cache_path = (root_out_dir / "code_graph.json") if use_cache else None
-    graph = CodeGraph(cfg).scan(cache_path=cache_path)
-    if not graph.files:
-        print(f"error: no source files found in {root} (extensions: {', '.join(sorted(cfg.extensions))})", file=sys.stderr)
-        return 1
-    for warning in unmatched_patterns(graph, cfg):
-        print(f"warning: {warning}", file=sys.stderr)
-    all_modules = build_modules(graph, cfg)
-    if not cfg.modules:
-        for warning in flat_mega_warnings(all_modules, cfg.max_auto_module_files):
-            print(f"warning: {warning}", file=sys.stderr)
-    cache_note = f" (cached: {graph.cache_hits})" if graph.cache_hits > 0 else ""
-    if graph.hash_hits:
-        cache_note = f" (cached: {graph.cache_hits}, {graph.hash_hits} via content hash)"
-    unparsed_files = graph.stats.get("unparsed_files") or []
-    unparsed_n = len(unparsed_files)
-    unparsed_note = f", {unparsed_n} unparsed" if unparsed_n else ""
-    print(f"Scanned {len(graph.files)} files, {sum(len(f['symbols']) for f in graph.files.values())} symbols, "
-          f"{len(all_modules)} modules, {len(graph.edges)} file dependencies{cache_note}{unparsed_note}")
-    if unparsed_files:
-        more_unparsed = f" (+{unparsed_n - 5} more)" if unparsed_n > 5 else ""
-        print(f"Unparsed files: {', '.join(unparsed_files[:5])}{more_unparsed}")
-    if graph.skipped_noise_dirs:
-        shown_dirs = sorted(graph.skipped_noise_dirs)
-        more = f" (+{len(shown_dirs) - 5} more)" if len(shown_dirs) > 5 else ""
-        print(f"Skipped sample/fixture dirs: {', '.join(shown_dirs[:5])}{more} "
-              f"(add to \"unexclude_dirs\" in {CONFIG_NAMES[0]} to include)")
+    files_scanned: int = 0
+    symbols_count: int = 0
+    modules_count: int = 0
+    edges_count: int = 0
+    code_graph_path: Path | None = None
+    output_dir: Path | None = None
+    warnings: list[str] = field(default_factory=list)
+    unparsed_files: list[str] = field(default_factory=list)
+    arch_violations: list[dict[str, Any]] = field(default_factory=list)
+    file_cycles: int = 0
+    module_cycles: int = 0
+    lines: list[str] = field(default_factory=list)
+    failed: bool = False
+    error: str = ""
 
-    if scope_arg:
-        scope_dir_name, render_modules, scoped_files, scope_label = resolve_scope(scope_arg, graph, all_modules, cfg)
-        render_out_dir = root_out_dir / "scopes" / scope_dir_name
-        render_out_dir.mkdir(parents=True, exist_ok=True)
-        render_title = f"{cfg.display_name} — {scope_label}"
-        flow_files = [rel for rel in sorted(scoped_files) if rel in graph.files]
-        print(f"Scoped output       -> {render_out_dir} ({len(flow_files)} file(s) in '{scope_label}')")
-    else:
-        render_modules = all_modules
-        render_out_dir = root_out_dir
-        render_title = cfg.display_name
-        flow_files = [rel for rel, info in graph.files.items() if cfg.include_tests or info.get("role") != "test"]
 
-    reviews = load_reviews(getattr(args, "reviews", None))
-    if not _run_review_validation(reviews, graph.files, root, strict=getattr(args, "strict_reviews", False)):
-        return 1
+def _emit_arch_violations(arch_violations: list[dict[str, Any]], lines: list[str]) -> None:
+    if not arch_violations:
+        return
+    sample = ", ".join(f"{v['src_file']}:{v['line']}" for v in arch_violations[:3])
+    more = f" (+{len(arch_violations) - 3} more)" if len(arch_violations) > 3 else ""
+    lines.append(f"Arch violations     -> {len(arch_violations)} violation(s) ({sample}{more})")
 
-    if getattr(args, "no_html", False):
-        # Fast refresh: code graph (+ docs / report / arch rule checks) only, no HTML or flow analysis.
-        arch_violations = check_arch_rules(
-            graph, all_modules, cfg, active_files=set(flow_files) if scope_arg else None
+
+def _write_docs_and_graph(
+    graph: CodeGraph,
+    render_modules: list[dict[str, Any]],
+    all_modules: list[dict[str, Any]],
+    cfg: Config,
+    root_out_dir: Path,
+    render_out_dir: Path,
+    *,
+    docs: bool,
+    refresh_readmes: bool,
+    use_cache: bool,
+    lines: list[str],
+) -> Path:
+    if docs:
+        written = write_docs(
+            graph, render_modules, cfg, render_out_dir / "docs",
+            refresh_readmes=refresh_readmes, all_modules=all_modules,
         )
-        if arch_violations:
-            sample = ", ".join(f"{v['src_file']}:{v['line']}" for v in arch_violations[:3])
-            more = f" (+{len(arch_violations) - 3} more)" if len(arch_violations) > 3 else ""
-            print(f"Arch violations     -> {len(arch_violations)} violation(s) ({sample}{more})")
-        if args.docs:
-            written = write_docs(
-                graph, render_modules, cfg, render_out_dir / "docs",
-                refresh_readmes=args.refresh_readmes, all_modules=all_modules,
-            )
-            print(f"Markdown docs       -> {render_out_dir / 'docs'} ({len(written)} files)")
-        graph.save(root_out_dir / "code_graph.json", scan_cache=use_cache)
-        print(f"Code graph          -> {root_out_dir / 'code_graph.json'}")
-        if getattr(args, "report", None):
-            plan_obj = (
-                build_remediation_plan(reviews, _graph_dict(graph), all_modules, cfg, lang=cfg.lang)
-                if getattr(args, "plan", False) else None
-            )
-            rep = write_review_report(reviews, args.report, title=render_title, lang=cfg.lang, remediation_plan=plan_obj)
-            print(f"Audit report        -> {rep.resolve()}")
-        if getattr(args, "fail_on_arch_violations", False) and arch_violations:
-            return 1
-        return 0
+        lines.append(f"Markdown docs       -> {render_out_dir / 'docs'} ({len(written)} files)")
+    graph_path = root_out_dir / "code_graph.json"
+    graph.save(graph_path, scan_cache=use_cache)
+    lines.append(f"Code graph          -> {graph_path}")
+    return graph_path
 
-    # 1. Mind map IR (direct MindMapNode in code mode; hand-written Markdown outline when configured)
+
+def _write_report(
+    reviews: list[dict[str, Any]],
+    report_arg: str | None,
+    gdict: dict[str, Any],
+    all_modules: list[dict[str, Any]],
+    cfg: Config,
+    *,
+    title: str,
+    want_plan: bool,
+    lines: list[str],
+) -> None:
+    if not report_arg:
+        return
+    plan_obj = build_remediation_plan(reviews, gdict, all_modules, cfg, lang=cfg.lang) if want_plan else None
+    rep = write_review_report(reviews, report_arg, title=title, lang=cfg.lang, remediation_plan=plan_obj)
+    lines.append(f"Audit report        -> {rep.resolve()}")
+
+
+def _render_html_studio(
+    root: Path,
+    cfg: Config,
+    graph: CodeGraph,
+    gdict: dict[str, Any],
+    all_modules: list[dict[str, Any]],
+    render_modules: list[dict[str, Any]],
+    render_out_dir: Path,
+    render_title: str,
+    flow_files: list[str],
+    reviews: list[dict[str, Any]],
+    arch_violations: list[dict[str, Any]],
+    *,
+    scope_arg: str | None,
+    max_hotspots: int,
+    lines: list[str],
+) -> tuple[int, int]:
     if cfg.outline_markdown and not scope_arg:
-        mindmap_source = root / cfg.outline_markdown
-        print(f"Using hand-written outline: {mindmap_source}")
+        mindmap_source: Any = root / cfg.outline_markdown
+        lines.append(f"Using hand-written outline: {mindmap_source}")
     else:
         outline_path = render_out_dir / "mindmap.md"
         outline_path.write_text(build_outline(graph, render_modules, cfg, reviews=reviews), encoding="utf-8")
         mindmap_source = build_mindmap_tree(graph, render_modules, cfg, reviews=reviews)
     mindmap = build_mindmap(mindmap_source, render_out_dir / "mindmap.html", title=render_title, lang=cfg.lang, reviews=reviews)
-    print(f"Mind map            -> {mindmap}")
+    lines.append(f"Mind map            -> {mindmap}")
 
-    # 2. Architecture map (auto-generated, or a hand-written spec)
     if cfg.architecture_spec and not scope_arg:
         spec = json.loads((root / cfg.architecture_spec).read_text(encoding="utf-8"))
-        print(f"Using hand-written architecture spec: {root / cfg.architecture_spec}")
+        lines.append(f"Using hand-written architecture spec: {root / cfg.architecture_spec}")
     else:
         spec = build_arch_spec(graph, render_modules, cfg, all_modules=all_modules, reviews=reviews)
     archmap = build_archmap(spec, render_out_dir / "architecture.html", title=f"{render_title} — Architecture", reviews=reviews)
-    print(f"Architecture map    -> {archmap}")
-    max_hotspots = args.hotspots or cfg.max_hotspots
-    gdict = _graph_dict(graph)
+    lines.append(f"Architecture map    -> {archmap}")
+
     flow_data, static_findings = analyze_project(
         root, flow_files, max_functions=max_hotspots, lang=cfg.lang, reviews=reviews, graph_data=gdict
     )
     cycles = detect_cycles(graph, render_modules, active_files=set(flow_files), include_tests=cfg.include_tests)
-    has_cycles = bool(cycles["file_cycles"] or cycles["module_cycles"])
-    arch_violations = check_arch_rules(
-        graph, all_modules, cfg, active_files=set(flow_files) if scope_arg else None
-    )
+    file_cycles = len(cycles["file_cycles"])
+    module_cycles = len(cycles["module_cycles"])
+    has_cycles = bool(file_cycles or module_cycles)
     if has_cycles:
-        print(f"Import cycles       -> {len(cycles['file_cycles'])} file cycle(s), {len(cycles['module_cycles'])} module cycle(s)")
-    if arch_violations:
-        sample = ", ".join(f"{v['src_file']}:{v['line']}" for v in arch_violations[:3])
-        more = f" (+{len(arch_violations) - 3} more)" if len(arch_violations) > 3 else ""
-        print(f"Arch violations     -> {len(arch_violations)} violation(s) ({sample}{more})")
+        lines.append(f"Import cycles       -> {file_cycles} file cycle(s), {module_cycles} module cycle(s)")
+    _emit_arch_violations(arch_violations, lines)
     if flow_data["total_functions"] or has_cycles or arch_violations:
         findings_path = write_static_findings(
             static_findings, render_out_dir / "static_findings.md", title=render_title, lang=cfg.lang, reviews=reviews,
@@ -257,28 +258,167 @@ def cmd_build(args: argparse.Namespace) -> int:
                 arch_violations=arch_violations,
             )
         flow_data["findings_file"] = findings_path.name
-        print(f"Static findings     -> {findings_path} ({len(static_findings)} unverified flag(s) in "
-              f"{flow_data['flagged_functions']} function(s))")
-    unified = build_unified(mindmap_source, spec, render_out_dir / "index.html", title=render_title, lang=cfg.lang,
-                            flow_data=flow_data, reviews=reviews)
-    print(f"Unified studio      -> {unified}")
+        lines.append(
+            f"Static findings     -> {findings_path} ({len(static_findings)} unverified flag(s) in "
+            f"{flow_data['flagged_functions']} function(s))"
+        )
+    unified = build_unified(
+        mindmap_source, spec, render_out_dir / "index.html",
+        title=render_title, lang=cfg.lang, flow_data=flow_data, reviews=reviews,
+    )
+    lines.append(f"Unified studio      -> {unified}")
+    return file_cycles, module_cycles
 
-    if args.docs:
-        written = write_docs(
-            graph, render_modules, cfg, render_out_dir / "docs",
-            refresh_readmes=args.refresh_readmes, all_modules=all_modules,
+
+def build_project(
+    root: Path,
+    cfg: Config,
+    root_out_dir: Path,
+    *,
+    scope_arg: str | None = None,
+    use_cache: bool = False,
+    docs: bool = False,
+    refresh_readmes: bool = False,
+    reviews_arg: str | None = None,
+    strict_reviews: bool = False,
+    no_html: bool = False,
+    hotspots: int | None = None,
+    report_arg: str | None = None,
+    plan: bool = False,
+) -> BuildResult:
+    """Scan ``root``, build modules/HTML/docs/graph, and return a structured ``BuildResult``."""
+    root_out_dir.mkdir(parents=True, exist_ok=True)
+    effective_cache = bool(use_cache or scope_arg)
+    cache_path = (root_out_dir / "code_graph.json") if effective_cache else None
+    graph = CodeGraph(cfg).scan(cache_path=cache_path)
+    if not graph.files:
+        return BuildResult(
+            output_dir=root_out_dir,
+            failed=True,
+            error=f"error: no source files found in {root} (extensions: {', '.join(sorted(cfg.extensions))})",
         )
-        print(f"Markdown docs       -> {render_out_dir / 'docs'} ({len(written)} files)")
-    graph.save(root_out_dir / "code_graph.json", scan_cache=use_cache)
-    print(f"Code graph          -> {root_out_dir / 'code_graph.json'}")
-    if getattr(args, "report", None):
-        plan_obj = (
-            build_remediation_plan(reviews, gdict, all_modules, cfg, lang=cfg.lang)
-            if getattr(args, "plan", False) else None
+
+    warnings = [f"warning: {w}" for w in unmatched_patterns(graph, cfg)]
+    all_modules = build_modules(graph, cfg)
+    if not cfg.modules:
+        warnings.extend(f"warning: {w}" for w in flat_mega_warnings(all_modules, cfg.max_auto_module_files))
+
+    cache_note = f" (cached: {graph.cache_hits})" if graph.cache_hits > 0 else ""
+    if graph.hash_hits:
+        cache_note = f" (cached: {graph.cache_hits}, {graph.hash_hits} via content hash)"
+    unparsed_files = list(graph.stats.get("unparsed_files") or [])
+    unparsed_n = len(unparsed_files)
+    unparsed_note = f", {unparsed_n} unparsed" if unparsed_n else ""
+    symbols_count = sum(len(f["symbols"]) for f in graph.files.values())
+    lines = [
+        f"Scanned {len(graph.files)} files, {symbols_count} symbols, "
+        f"{len(all_modules)} modules, {len(graph.edges)} file dependencies{cache_note}{unparsed_note}"
+    ]
+    if unparsed_files:
+        more_unparsed = f" (+{unparsed_n - 5} more)" if unparsed_n > 5 else ""
+        lines.append(f"Unparsed files: {', '.join(unparsed_files[:5])}{more_unparsed}")
+    if graph.skipped_noise_dirs:
+        shown_dirs = sorted(graph.skipped_noise_dirs)
+        more = f" (+{len(shown_dirs) - 5} more)" if len(shown_dirs) > 5 else ""
+        lines.append(
+            f"Skipped sample/fixture dirs: {', '.join(shown_dirs[:5])}{more} "
+            f"(add to \"unexclude_dirs\" in {CONFIG_NAMES[0]} to include)"
         )
-        rep = write_review_report(reviews, args.report, title=render_title, lang=cfg.lang, remediation_plan=plan_obj)
-        print(f"Audit report        -> {rep.resolve()}")
-    if getattr(args, "fail_on_arch_violations", False) and arch_violations:
+
+    if scope_arg:
+        scope_dir_name, render_modules, scoped_files, scope_label = resolve_scope(scope_arg, graph, all_modules, cfg)
+        render_out_dir = root_out_dir / "scopes" / scope_dir_name
+        render_out_dir.mkdir(parents=True, exist_ok=True)
+        render_title = f"{cfg.display_name} — {scope_label}"
+        flow_files = [rel for rel in sorted(scoped_files) if rel in graph.files]
+        lines.append(f"Scoped output       -> {render_out_dir} ({len(flow_files)} file(s) in '{scope_label}')")
+    else:
+        render_modules = all_modules
+        render_out_dir = root_out_dir
+        render_title = cfg.display_name
+        flow_files = [rel for rel, info in graph.files.items() if cfg.include_tests or info.get("role") != "test"]
+
+    reviews = load_reviews(reviews_arg)
+    if reviews:
+        vres = validate_reviews(reviews, graph.files, root, strict=strict_reviews, require_before=strict_reviews)
+        rv_msgs = format_review_validation(vres, strict=strict_reviews)
+        warnings.extend(rv_msgs)
+        if strict_reviews and not vres["ok"]:
+            return BuildResult(
+                files_scanned=len(graph.files),
+                symbols_count=symbols_count,
+                modules_count=len(all_modules),
+                edges_count=len(graph.edges),
+                output_dir=root_out_dir,
+                warnings=warnings,
+                unparsed_files=unparsed_files,
+                lines=lines,
+                failed=True,
+                error="\n".join(rv_msgs) or "strict review validation failed",
+            )
+
+    arch_violations = check_arch_rules(
+        graph, all_modules, cfg, active_files=set(flow_files) if scope_arg else None
+    )
+    gdict = _graph_dict(graph)
+    file_cycles, module_cycles = 0, 0
+    if no_html:
+        _emit_arch_violations(arch_violations, lines)
+    else:
+        file_cycles, module_cycles = _render_html_studio(
+            root, cfg, graph, gdict, all_modules, render_modules, render_out_dir,
+            render_title, flow_files, reviews, arch_violations,
+            scope_arg=scope_arg, max_hotspots=hotspots or cfg.max_hotspots, lines=lines,
+        )
+
+    graph_path = _write_docs_and_graph(
+        graph, render_modules, all_modules, cfg, root_out_dir, render_out_dir,
+        docs=docs, refresh_readmes=refresh_readmes, use_cache=effective_cache, lines=lines,
+    )
+    _write_report(reviews, report_arg, gdict, all_modules, cfg, title=render_title, want_plan=plan, lines=lines)
+
+    return BuildResult(
+        files_scanned=len(graph.files),
+        symbols_count=symbols_count,
+        modules_count=len(all_modules),
+        edges_count=len(graph.edges),
+        code_graph_path=graph_path,
+        output_dir=root_out_dir,
+        warnings=warnings,
+        unparsed_files=unparsed_files,
+        arch_violations=arch_violations,
+        file_cycles=file_cycles,
+        module_cycles=module_cycles,
+        lines=lines,
+    )
+
+
+def cmd_build(args: argparse.Namespace) -> int:
+    root, cfg = _project(args)
+    res = build_project(
+        root,
+        cfg,
+        Path(args.output).resolve(),
+        scope_arg=getattr(args, "scope", None),
+        use_cache=bool(args.cache),
+        docs=bool(args.docs),
+        refresh_readmes=bool(args.refresh_readmes),
+        reviews_arg=getattr(args, "reviews", None),
+        strict_reviews=bool(getattr(args, "strict_reviews", False)),
+        no_html=bool(getattr(args, "no_html", False)),
+        hotspots=getattr(args, "hotspots", None),
+        report_arg=getattr(args, "report", None),
+        plan=bool(getattr(args, "plan", False)),
+    )
+    for w in res.warnings:
+        print(w, file=sys.stderr)
+    for line in res.lines:
+        print(line)
+    if res.failed:
+        if res.error and res.error not in res.warnings:
+            print(res.error, file=sys.stderr)
+        return 1
+    if getattr(args, "fail_on_arch_violations", False) and res.arch_violations:
         return 1
     return 0
 
