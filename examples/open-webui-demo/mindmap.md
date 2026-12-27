@@ -2,52 +2,21 @@
 
 605 files · 7572 symbols · 36 modules
 
-## Open Webui Main
-8 files · 6 symbols · open-webui-main/
-[Related: Scripts]
-- vite.config.ts
-  open-webui-main/vite.config.ts · 102 lines
-- contribution_stats.py
-  open-webui-main/contribution_stats.py · 73 lines
-  - is_text_file()
-    > function · line 8
-  - should_skip_file()
-    > function · line 20
-  - get_tracked_files()
-    > function · line 31
-  - main()
-    > function · line 42
-- svelte.config.js
-  open-webui-main/svelte.config.js · 54 lines
-- tailwind.config.js
-  open-webui-main/tailwind.config.js · 44 lines
-- i18next-parser.config.ts
-  open-webui-main/i18next-parser.config.ts · 34 lines
-- .eslintrc.cjs
-  open-webui-main/.eslintrc.cjs · 32 lines
-- hatch_build.py
-  open-webui-main/hatch_build.py · 25 lines
-  - CustomBuildHook
-    > class · line 10
-    - initialize()
-- postcss.config.js
-  open-webui-main/postcss.config.js · 6 lines
-
-## Open Webui Main / Backend
-1 file · 1 symbols · open-webui-main/backend/
+## Backend
+1 file · 1 symbols · backend/
 - lock-licenses.py
-  open-webui-main/backend/lock-licenses.py · 56 lines
+  backend/lock-licenses.py · 56 lines
   > Writes requirements-licenses.json: each package pinned in requirements.lock with its license from PyPI.
   - notice()
     > function · line 29
 
-## Open Webui Main / Backend
-5 files · 67 symbols · open-webui-main/backend/
+## Backend
+5 files · 67 symbols · backend/
 [Related: Models]
-[Related: Open Webui Main / Backend / Open Webui]
+[Related: Backend / Open Webui]
 [Related: Open Webui / Utils]
 - open_webui/internal/db.py #focal
-  open-webui-main/backend/open_webui/internal/db.py · 596 lines
+  backend/open_webui/internal/db.py · 596 lines
   - extract_ssl_params_from_url()
     > Strip SSL query-string parameters from a PostgreSQL URL.
   - JSONField
@@ -79,7 +48,7 @@
     > Async session generator for FastAPI Depends().
   - … (+12 more)
 - open_webui/storage/provider.py
-  open-webui-main/backend/open_webui/storage/provider.py · 366 lines
+  backend/open_webui/storage/provider.py · 366 lines
   - StorageProvider
     > class · line 45
     - get_file()
@@ -132,13 +101,13 @@
   - get_storage_provider()
     > function · line 346
 - open_webui/migrations/util.py
-  open-webui-main/backend/open_webui/migrations/util.py · 21 lines
+  backend/open_webui/migrations/util.py · 21 lines
   - get_existing_tables()
     > Return table names already present in the database.
   - get_revision_id()
     > Generate a short random revision identifier.
 - open_webui/migrations/env.py
-  open-webui-main/backend/open_webui/migrations/env.py · 117 lines
+  backend/open_webui/migrations/env.py · 117 lines
   - run_migrations_offline()
     > Execute Alembic migrations in offline mode (outputs raw SQL DDL).
   - run_migrations_online()
@@ -146,15 +115,15 @@
   - _get_engine_connectable()
     > Build the database engine based on target URL and authentication credentials.
 - open_webui/static/loader.js
-  open-webui-main/backend/open_webui/static/loader.js · 1 lines
+  backend/open_webui/static/loader.js · 1 lines
 
-## Open Webui Main / Backend / Open Webui
-8 files · 146 symbols · open-webui-main/backend/open_webui/
+## Backend / Open Webui
+8 files · 146 symbols · backend/open_webui/
 [Related: Open Webui / Utils]
 [Related: Routers]
 [Related: Models]
 - env.py #focal
-  open-webui-main/backend/open_webui/env.py · 1347 lines
+  backend/open_webui/env.py · 1347 lines
   - JSONFormatter
     > Format log records as single-line JSON objects for structured logging.
     - format()
@@ -167,7 +136,7 @@
   - _int_env()
     > function · line 1212
 - config.py
-  open-webui-main/backend/open_webui/config.py · 3639 lines
+  backend/open_webui/config.py · 3639 lines
   - load_oauth_providers()
     > function · line 2937
   - EndpointFilter
@@ -192,7 +161,7 @@
   - _resolve_ollama_base_url()
     > If the default Ollama port (11434) is unreachable, try the fallback port (12434).
 - constants.py
-  open-webui-main/backend/open_webui/constants.py · 152 lines
+  backend/open_webui/constants.py · 152 lines
   - MESSAGES
     > class · line 26
   - WEBHOOK_MESSAGES
@@ -204,7 +173,7 @@
   - _error_message()
     > function · line 16
 - events.py
-  open-webui-main/backend/open_webui/events.py · 1452 lines
+  backend/open_webui/events.py · 1452 lines
   - EventDefinition
     > class · line 44
     - defaults()
@@ -237,7 +206,7 @@
     > function · line 912
   - … (+19 more)
 - runs.py
-  open-webui-main/backend/open_webui/runs.py · 404 lines
+  backend/open_webui/runs.py · 404 lines
   - get_response_streams_by_chat_id()
     > function · line 300
   - redis_run_command_listener()
@@ -264,7 +233,7 @@
     > Save a snapshot and return its byte size; zero means it needs to be retried.
   - … (+7 more)
 - __init__.py
-  open-webui-main/backend/open_webui/__init__.py · 139 lines
+  backend/open_webui/__init__.py · 139 lines
   - version_callback()
     > function · line 19
   - main()
@@ -276,7 +245,7 @@
   - reset()
     > Issue a one-time recovery ticket after the operator verifies the user's identity.
 - main.py
-  open-webui-main/backend/open_webui/main.py · 3362 lines
+  backend/open_webui/main.py · 3362 lines
   - GET /api/models
   - GET /api/v1/models
   - GET /api/models/base
@@ -312,7 +281,7 @@
     > function · line 872
   - … (+42 more)
 - functions.py
-  open-webui-main/backend/open_webui/functions.py · 338 lines
+  backend/open_webui/functions.py · 338 lines
   - generate_function_chat_completion()
     > function · line 153
   - get_function_module_by_id()
@@ -320,13 +289,13 @@
   - get_function_models()
     > function · line 71
 
-## Open Webui Main / Backend / Open Webui
-5 files · 139 symbols · open-webui-main/backend/open_webui/
+## Backend / Open Webui
+5 files · 139 symbols · backend/open_webui/
 [Related: Models]
-[Related: Open Webui Main / Backend / Open Webui]
+[Related: Backend / Open Webui]
 [Related: Open Webui / Utils]
 - retrieval/utils.py
-  open-webui-main/backend/open_webui/retrieval/utils.py · 1979 lines
+  backend/open_webui/retrieval/utils.py · 1979 lines
   - RerankCompressor
     > class · line 1921
     - acompress_documents()
@@ -354,7 +323,7 @@
     > function · line 582
   - … (+33 more)
 - retrieval/external.py
-  open-webui-main/backend/open_webui/retrieval/external.py · 698 lines
+  backend/open_webui/retrieval/external.py · 698 lines
   - get_vector_store_ids()
     > Store IDs a text-search source covers; older sources keep a single ID in `name`.
   - list_openai_vector_stores()
@@ -381,7 +350,7 @@
     > function · line 82
   - … (+14 more)
 - utils/runtimes/__init__.py
-  open-webui-main/backend/open_webui/utils/runtimes/__init__.py · 627 lines
+  backend/open_webui/utils/runtimes/__init__.py · 627 lines
   - _Stream
     > class · line 468
     - read()
@@ -414,7 +383,7 @@
     > function · line 133
   - … (+24 more)
 - utils/videos/connections.py
-  open-webui-main/backend/open_webui/utils/videos/connections.py · 259 lines
+  backend/open_webui/utils/videos/connections.py · 259 lines
   > Video connections: the configured backends that built-in video generation runs on.
   - get_video_connection_provider()
     > The API a connection speaks: the admin's choice, else OpenRouter when the URL is OpenRouter's.
@@ -431,7 +400,7 @@
   - resolve_video_model()
     > Pick the connection and model to run a request on.
 - retrieval/splitters.py
-  open-webui-main/backend/open_webui/retrieval/splitters.py · 203 lines
+  backend/open_webui/retrieval/splitters.py · 203 lines
   > Text splitters matching the langchain-text-splitters behaviour Open WebUI used before dropping LangChain.
   - TextSplitter
     > class · line 12
@@ -450,13 +419,13 @@
     - split_text()
     - _aggregate_lines()
 
-## Open Webui Main / Backend / Open Webui
-9 files · 202 symbols · open-webui-main/backend/open_webui/
+## Backend / Open Webui
+9 files · 202 symbols · backend/open_webui/
 [Related: Open Webui / Utils]
 [Related: Models]
 [Related: Routers]
 - utils/images/connections.py
-  open-webui-main/backend/open_webui/utils/images/connections.py · 565 lines
+  backend/open_webui/utils/images/connections.py · 565 lines
   > Image connections: the configured backends that built-in image generation and editing run on.
   - get_image_model_ref()
     > function · line 47
@@ -484,7 +453,7 @@
     > function · line 64
   - … (+4 more)
 - utils/mcp/client.py
-  open-webui-main/backend/open_webui/utils/mcp/client.py · 395 lines
+  backend/open_webui/utils/mcp/client.py · 395 lines
   - OAuthTokenAuth
     > Resolve current credentials per request and recover from a rejected token.
     - async_auth_flow()
@@ -504,7 +473,7 @@
   - tool_visible_to()
     > function · line 390
 - utils/mcp/apps.py
-  open-webui-main/backend/open_webui/utils/mcp/apps.py · 80 lines
+  backend/open_webui/utils/mcp/apps.py · 80 lines
   > MCP app result data and sandbox policy.
   - MCPAppResult
     > class · line 16
@@ -519,7 +488,7 @@
   - app_csp()
     > function · line 47
 - tools/builtin.py
-  open-webui-main/backend/open_webui/tools/builtin.py · 5812 lines
+  backend/open_webui/tools/builtin.py · 5812 lines
   > Built-in tools for Open WebUI.
   - TodoItem
     > class · line 4374
@@ -547,7 +516,7 @@
     > Fetch and extract the main text content from a web page URL.
   - … (+72 more)
 - tools/knowledge_fs.py
-  open-webui-main/backend/open_webui/tools/knowledge_fs.py · 1247 lines
+  backend/open_webui/tools/knowledge_fs.py · 1247 lines
   > Knowledge Base Filesystem Interface.
   - MatchBudgetExceeded
     > A tool call spent its whole matching budget, so the caller reports it.
@@ -575,7 +544,7 @@
     > Extract a numeric flag like -20 from tokens. Returns (number, remaining).
   - … (+26 more)
 - utils/images/comfyui.py
-  open-webui-main/backend/open_webui/utils/images/comfyui.py · 378 lines
+  backend/open_webui/utils/images/comfyui.py · 378 lines
   - ComfyUINodeInput
     > class · line 143
   - ComfyUIWorkflow
@@ -602,12 +571,12 @@
     > function · line 261
   - … (+6 more)
 - tools/visualizations.py
-  open-webui-main/backend/open_webui/tools/visualizations.py · 72 lines
+  backend/open_webui/tools/visualizations.py · 72 lines
   > The visualization tool validates source; only the isolated browser frame executes it.
   - render_visualization()
     > Render an interactive visualization inline in chat.
 - utils/mcp/tether.py
-  open-webui-main/backend/open_webui/utils/mcp/tether.py · 188 lines
+  backend/open_webui/utils/mcp/tether.py · 188 lines
   > MCP transports over Tether. Commands, endpoints and credentials stay on the device.
   - Target
     > class · line 16
@@ -629,16 +598,16 @@
   - tether_transport()
     > function · line 173
 - tools/__init__.py
-  open-webui-main/backend/open_webui/tools/__init__.py · 7 lines
+  backend/open_webui/tools/__init__.py · 7 lines
   > Open WebUI Tools Package.
 
-## Open Webui Main / Backend / Open Webui
-17 files · 366 symbols · open-webui-main/backend/open_webui/
+## Backend / Open Webui
+17 files · 366 symbols · backend/open_webui/
 [Related: Models]
 [Related: Open Webui / Utils]
-[Related: Open Webui Main / Backend / Open Webui]
+[Related: Backend / Open Webui]
 - socket/main.py
-  open-webui-main/backend/open_webui/socket/main.py · 2218 lines
+  backend/open_webui/socket/main.py · 2218 lines
   - JSONOnlyPacket
     > Packet class for JSON-serializable payloads only, skipping python-socketio's per-emit binary scan.
     - reconstruct_binary()
@@ -667,7 +636,7 @@
     > function · line 498
   - … (+53 more)
 - utils/machines/__init__.py
-  open-webui-main/backend/open_webui/utils/machines/__init__.py · 1162 lines
+  backend/open_webui/utils/machines/__init__.py · 1162 lines
   > Shared routing helpers for admin-configured terminal servers.
   - MachineError
     > class · line 97
@@ -695,7 +664,7 @@
     > function · line 126
   - … (+42 more)
 - utils/machines/managed.py
-  open-webui-main/backend/open_webui/utils/machines/managed.py · 649 lines
+  backend/open_webui/utils/machines/managed.py · 649 lines
   > Machines Open WebUI installs Open Terminal on itself: over SSH, or on this computer.
   - Tunnel
     > The socket Open WebUI talks to: the local end of an SSH tunnel, or (conn None) Open Terminal's own socket.
@@ -739,7 +708,7 @@
     > function · line 122
   - … (+17 more)
 - socket/utils.py
-  open-webui-main/backend/open_webui/socket/utils.py · 464 lines
+  backend/open_webui/socket/utils.py · 464 lines
   > Redis-backed distributed data structures for WebSocket state management.
   - RedisLock
     > Distributed lock backed by a Redis SET with NX/EX semantics.
@@ -782,7 +751,7 @@
     - remove_user()
     - … (+4 more)
 - socket/apps.py
-  open-webui-main/backend/open_webui/socket/apps.py · 447 lines
+  backend/open_webui/socket/apps.py · 447 lines
   > Outbound app sockets. Each WebUI worker owns its own authenticated connections.
   - JSON
     > class · line 37
@@ -814,7 +783,7 @@
   - execute_request()
     > function · line 243
 - utils/machines/ssh.py
-  open-webui-main/backend/open_webui/utils/machines/ssh.py · 276 lines
+  backend/open_webui/utils/machines/ssh.py · 276 lines
   > SSH machines: keys, host-key pinning, running scripts and opening tunnels over SSH.
   - _Process
     > class · line 214
@@ -849,7 +818,7 @@
     > Make sure Open Terminal runs, then expose its socket at `path` here. Returns (conn, server).
   - … (+4 more)
 - utils/machines/tunnel.py
-  open-webui-main/backend/open_webui/utils/machines/tunnel.py · 248 lines
+  backend/open_webui/utils/machines/tunnel.py · 248 lines
   > A tunnel to a machine, so programs on it reach Open WebUI at a local address.
   - Tunnel
     > class · line 55
@@ -864,7 +833,7 @@
   - get_tunnel()
     > The open tunnel to the chat's machine, opening one if needed; None when the machine has none.
 - utils/machines/local.py
-  open-webui-main/backend/open_webui/utils/machines/local.py · 119 lines
+  backend/open_webui/utils/machines/local.py · 119 lines
   > Local machines: Open Terminal on the server Open WebUI runs on (experimental, opt-in).
   - _Process
     > class · line 52
@@ -882,7 +851,7 @@
   - default_start_dir()
     > Where sessions start, like Open WebUI Computer: your project, not Open WebUI's own files.
 - socket/comments.py
-  open-webui-main/backend/open_webui/socket/comments.py · 94 lines
+  backend/open_webui/socket/comments.py · 94 lines
   > Small, authorized subscriptions on the existing Socket.IO server.
   - comment_room()
     > function · line 12
@@ -893,7 +862,7 @@
   - revalidate_comment_subscription()
     > function · line 66
 - socket/encryption.py
-  open-webui-main/backend/open_webui/socket/encryption.py · 440 lines
+  backend/open_webui/socket/encryption.py · 440 lines
   > Volatile packet relay. Only account bindings and liveness enter coordination storage.
   - Rejected
     > class · line 32
@@ -918,7 +887,7 @@
   - packet()
     > function · line 41
 - utils/telemetry/metrics.py
-  open-webui-main/backend/open_webui/utils/telemetry/metrics.py · 256 lines
+  backend/open_webui/utils/telemetry/metrics.py · 256 lines
   > OpenTelemetry metrics bootstrap for Open WebUI.
   - setup_metrics()
     > Attach OTel metrics middleware to *app* and initialise provider.
@@ -931,7 +900,7 @@
   - _build_meter_provider()
     > Return a configured MeterProvider.
 - utils/telemetry/instrumentors.py
-  open-webui-main/backend/open_webui/utils/telemetry/instrumentors.py · 203 lines
+  backend/open_webui/utils/telemetry/instrumentors.py · 203 lines
   - Instrumentor
     > Instrument OT
     - instrumentation_dependencies()
@@ -956,7 +925,7 @@
   - aiohttp_response_hook()
     > Aiohttp Response Hook
 - socket/redis_room_channels.py
-  open-webui-main/backend/open_webui/socket/redis_room_channels.py · 166 lines
+  backend/open_webui/socket/redis_room_channels.py · 166 lines
   > Per-room redis channels let instances skip the decode and packet encode for rooms with no local members.
   - AsyncRedisRoomChannelManager
     > class · line 9
@@ -970,27 +939,27 @@
     - _sync_rooms()
     - … (+3 more)
 - utils/telemetry/setup.py
-  open-webui-main/backend/open_webui/utils/telemetry/setup.py · 58 lines
+  backend/open_webui/utils/telemetry/setup.py · 58 lines
   - setup()
     > function · line 27
 - utils/telemetry/logs.py
-  open-webui-main/backend/open_webui/utils/telemetry/logs.py · 55 lines
+  backend/open_webui/utils/telemetry/logs.py · 55 lines
   - setup_logging()
     > function · line 25
 - utils/telemetry/constants.py
-  open-webui-main/backend/open_webui/utils/telemetry/constants.py · 50 lines
+  backend/open_webui/utils/telemetry/constants.py · 50 lines
   - SpanAttributes
     > Span attribute keys used by the telemetry instrumentors.
 - utils/telemetry/__init__.py
-  open-webui-main/backend/open_webui/utils/telemetry/__init__.py · 1 lines
+  backend/open_webui/utils/telemetry/__init__.py · 1 lines
 
-## Open Webui Main / Backend / Open Webui
-35 files · 221 symbols · open-webui-main/backend/open_webui/
+## Backend / Open Webui
+35 files · 221 symbols · backend/open_webui/
 [Related: Models]
 [Related: Open Webui / Utils]
-[Related: Open Webui Main / Backend / Open Webui]
+[Related: Backend / Open Webui]
 - utils/access_control/__init__.py
-  open-webui-main/backend/open_webui/utils/access_control/__init__.py · 471 lines
+  backend/open_webui/utils/access_control/__init__.py · 471 lines
   - fill_missing_permissions()
     > Recursively fills in missing properties in the permissions dictionary
   - combine_permissions()
@@ -1016,7 +985,7 @@
   - check_model_access()
     > Enforce per-model read access for the given user.
 - utils/access_control/folders.py
-  open-webui-main/backend/open_webui/utils/access_control/folders.py · 84 lines
+  backend/open_webui/utils/access_control/folders.py · 84 lines
   - has_folder_access()
     > Check if user has access to folder directly or via ancestor inheritance.
   - has_folder_write_access()
@@ -1028,7 +997,7 @@
   - has_folder_move_access()
     > Only the owner may reorganize another user's chat or note within the same folder tree.
 - retrieval/loaders/base.py
-  open-webui-main/backend/open_webui/retrieval/loaders/base.py · 26 lines
+  backend/open_webui/retrieval/loaders/base.py · 26 lines
   - Document
     > class · line 8
   - BaseLoader
@@ -1038,7 +1007,7 @@
     - alazy_load()
     - aload()
 - utils/access_control/files.py
-  open-webui-main/backend/open_webui/utils/access_control/files.py · 289 lines
+  backend/open_webui/utils/access_control/files.py · 289 lines
   - get_note_file_ids()
     > function · line 27
   - has_access_to_note_files()
@@ -1052,11 +1021,11 @@
   - get_owner_accessible_folder_files()
     > Return the folder entries its owner can still delegate.
 - utils/access_control/notes.py
-  open-webui-main/backend/open_webui/utils/access_control/notes.py · 19 lines
+  backend/open_webui/utils/access_control/notes.py · 19 lines
   - has_note_access()
     > Owner, a direct grant, or the same permission on the note's folder.
 - utils/access_control/tasks.py
-  open-webui-main/backend/open_webui/utils/access_control/tasks.py · 53 lines
+  backend/open_webui/utils/access_control/tasks.py · 53 lines
   - has_task_access()
     > A task is open to whoever has the same access to its folder.
   - folder_user_ids()
@@ -1064,15 +1033,15 @@
   - unassign_tasks_without_access()
     > Tasks keep only assignees who can still edit their folder.
 - utils/access_control/canvases.py
-  open-webui-main/backend/open_webui/utils/access_control/canvases.py · 19 lines
+  backend/open_webui/utils/access_control/canvases.py · 19 lines
   - has_canvas_access()
     > Owner, a direct grant, or the same permission on the canvas's folder.
 - utils/access_control/artifacts.py
-  open-webui-main/backend/open_webui/utils/access_control/artifacts.py · 19 lines
+  backend/open_webui/utils/access_control/artifacts.py · 19 lines
   - has_artifact_access()
     > Owner, a direct grant, or the same permission on the artifact's folder.
 - utils/agents/session.py
-  open-webui-main/backend/open_webui/utils/agents/session.py · 120 lines
+  backend/open_webui/utils/agents/session.py · 120 lines
   > Read native conversation state from signed, server-persisted chat messages.
   - model_id()
     > function · line 13
@@ -1089,19 +1058,19 @@
   - _find()
     > The nearest saved native conversation above `message_id`.
 - utils/agents/discovery.py
-  open-webui-main/backend/open_webui/utils/agents/discovery.py · 80 lines
+  backend/open_webui/utils/agents/discovery.py · 80 lines
   > Models exposed by the selected Open Terminal environment.
   - model_controls()
     > function · line 9
   - get_models()
     > function · line 36
 - utils/agents/__init__.py
-  open-webui-main/backend/open_webui/utils/agents/__init__.py · 9 lines
+  backend/open_webui/utils/agents/__init__.py · 9 lines
   > Native coding agent support for Open Terminal environments.
   - reasoning_effort()
     > function · line 4
 - retrieval/loaders/main.py
-  open-webui-main/backend/open_webui/retrieval/loaders/main.py · 798 lines
+  backend/open_webui/retrieval/loaders/main.py · 798 lines
   - ExcelLoader
     > class · line 110
     - load()
@@ -1128,7 +1097,7 @@
   - get_csv_summary()
     > function · line 140
 - utils/agents/acp.py
-  open-webui-main/backend/open_webui/utils/agents/acp.py · 266 lines
+  backend/open_webui/utils/agents/acp.py · 266 lines
   > ACP v1 over the terminal's native JSONL carrier.
   - Client
     > class · line 10
@@ -1141,7 +1110,7 @@
   - run()
     > function · line 93
 - retrieval/loaders/youtube.py
-  open-webui-main/backend/open_webui/retrieval/loaders/youtube.py · 199 lines
+  backend/open_webui/retrieval/loaders/youtube.py · 199 lines
   - YoutubeTranscriptError
     > A YouTube transcript could not be retrieved.
   - _YoutubeProxySession
@@ -1158,18 +1127,18 @@
   - _parse_video_id()
     > Parse a YouTube URL and return the video ID if valid, otherwise None.
 - utils/access_control/automations.py
-  open-webui-main/backend/open_webui/utils/access_control/automations.py · 35 lines
+  backend/open_webui/utils/access_control/automations.py · 35 lines
   - has_automation_access()
     > Owner, admin, a direct grant, or the same permission on the automation's folder.
   - can_manage_automation()
     > Sharing and deleting.
 - retrieval/models/base_reranker.py
-  open-webui-main/backend/open_webui/retrieval/models/base_reranker.py · 9 lines
+  backend/open_webui/retrieval/models/base_reranker.py · 9 lines
   - BaseReranker
     > class · line 5
     - predict()
 - retrieval/loaders/mineru.py
-  open-webui-main/backend/open_webui/retrieval/loaders/mineru.py · 795 lines
+  backend/open_webui/retrieval/loaders/mineru.py · 795 lines
   - MinerULoader
     > MinerU document parser loader supporting both Cloud API and Local API modes.
     - load()
@@ -1194,7 +1163,7 @@
   - split_pages()
     > Split the markdown where each page's first matching text begins, or keep it whole.
 - retrieval/loaders/mistral.py
-  open-webui-main/backend/open_webui/retrieval/loaders/mistral.py · 416 lines
+  backend/open_webui/retrieval/loaders/mistral.py · 416 lines
   - MistralLoader
     > Enhanced Mistral OCR loader.
     - load()
@@ -1215,7 +1184,7 @@
       > Sends the signed URL to the OCR endpoint for processing.
     - … (+3 more)
 - retrieval/loaders/local.py
-  open-webui-main/backend/open_webui/retrieval/loaders/local.py · 368 lines
+  backend/open_webui/retrieval/loaders/local.py · 368 lines
   - TextLoader
     > class · line 17
     - load()
@@ -1250,7 +1219,7 @@
     > function · line 178
   - … (+3 more)
 - utils/agents/output.py
-  open-webui-main/backend/open_webui/utils/agents/output.py · 325 lines
+  backend/open_webui/utils/agents/output.py · 325 lines
   > Persist native agent output and approvals using WebUI chat messages.
   - Output
     > Use WebUI's persisted output cards; each item keeps the provider's own event in provider_data.
@@ -1269,7 +1238,7 @@
     - text()
     - … (+2 more)
 - utils/agents/runner.py
-  open-webui-main/backend/open_webui/utils/agents/runner.py · 302 lines
+  backend/open_webui/utils/agents/runner.py · 302 lines
   > Run native agent turns with terminal attachments and saved conversation state.
   - provider_runner()
     > function · line 57
@@ -1278,13 +1247,13 @@
   - run()
     > function · line 121
 - retrieval/loaders/datalab_marker.py
-  open-webui-main/backend/open_webui/retrieval/loaders/datalab_marker.py · 247 lines
+  backend/open_webui/retrieval/loaders/datalab_marker.py · 247 lines
   - DatalabMarkerLoader
     > class · line 16
     - load()
     - _get_mime_type()
 - utils/agents/codex.py
-  open-webui-main/backend/open_webui/utils/agents/codex.py · 204 lines
+  backend/open_webui/utils/agents/codex.py · 204 lines
   > Codex app-server client, adapted from Computer's native JSON-RPC runner.
   - CodexAppServer
     > class · line 8
@@ -1296,7 +1265,7 @@
   - run()
     > function · line 65
 - utils/agents/transport.py
-  open-webui-main/backend/open_webui/utils/agents/transport.py · 188 lines
+  backend/open_webui/utils/agents/transport.py · 188 lines
   > Reconnectable carrier for native agent JSONL, through direct terminals or Tether.
   - MachineTransport
     > class · line 15
@@ -1310,12 +1279,12 @@
     - end_input()
     - … (+2 more)
 - utils/agents/claude_code.py
-  open-webui-main/backend/open_webui/utils/agents/claude_code.py · 184 lines
+  backend/open_webui/utils/agents/claude_code.py · 184 lines
   > Claude's native stream-json/control protocol; message handling adapted from Computer.
   - run()
     > function · line 11
 - retrieval/loaders/pdf.py
-  open-webui-main/backend/open_webui/retrieval/loaders/pdf.py · 172 lines
+  backend/open_webui/retrieval/loaders/pdf.py · 172 lines
   - _LimitExceeded
     > class · line 13
   - PDFLoader
@@ -1327,23 +1296,23 @@
     - _merge_image_text()
     - _extract_images()
 - utils/agents/pi.py
-  open-webui-main/backend/open_webui/utils/agents/pi.py · 147 lines
+  backend/open_webui/utils/agents/pi.py · 147 lines
   > Pi RPC turns; agent_settled, rather than agent_end, marks completion.
   - run()
     > function · line 11
 - retrieval/loaders/paddleocr_vl.py
-  open-webui-main/backend/open_webui/retrieval/loaders/paddleocr_vl.py · 128 lines
+  backend/open_webui/retrieval/loaders/paddleocr_vl.py · 128 lines
   - PaddleOCRVLLoader
     > Loader that uses PaddleOCR-vl API to extract text from PDF/images.
     - load()
 - retrieval/loaders/microsoft_web_iq.py
-  open-webui-main/backend/open_webui/retrieval/loaders/microsoft_web_iq.py · 109 lines
+  backend/open_webui/retrieval/loaders/microsoft_web_iq.py · 109 lines
   - MicrosoftWebIQLoader
     > class · line 16
     - lazy_load()
     - _browse_url()
 - retrieval/models/decisions.py
-  open-webui-main/backend/open_webui/retrieval/models/decisions.py · 99 lines
+  backend/open_webui/retrieval/models/decisions.py · 99 lines
   - DecisionsReranker
     > class · line 20
     - post()
@@ -1355,11 +1324,11 @@
 - … and 5 more files
 
 ## Versions
-91 files · 214 symbols · open-webui-main/backend/open_webui/migrations/versions/
-[Related: Open Webui Main / Backend]
+91 files · 214 symbols · backend/open_webui/migrations/versions/
+[Related: Backend]
 [Related: Components]
 - 3ff2c63645b8_reshape_config_to_per_key_rows.py
-  open-webui-main/backend/open_webui/migrations/versions/3ff2c63645b8_reshape_config_to_per_key_rows.py · 585 lines
+  backend/open_webui/migrations/versions/3ff2c63645b8_reshape_config_to_per_key_rows.py · 585 lines
   > reshape config to per key rows
   - upgrade()
     > Reshape config from single-row JSON blob to per-key rows.
@@ -1368,7 +1337,7 @@
   - _walk_blob()
     > Recursively walk a nested config blob, preserving known config values.
 - 5e7a2c9d4b13_move_chat_history_to_chat_message.py
-  open-webui-main/backend/open_webui/migrations/versions/5e7a2c9d4b13_move_chat_history_to_chat_message.py · 375 lines
+  backend/open_webui/migrations/versions/5e7a2c9d4b13_move_chat_history_to_chat_message.py · 375 lines
   > Keep chat messages only in chat_message rows
   - upgrade()
     > function · line 308
@@ -1396,21 +1365,21 @@
     > function · line 267
   - … (+2 more)
 - f1e2d3c4b5a6_add_access_grant_table.py
-  open-webui-main/backend/open_webui/migrations/versions/f1e2d3c4b5a6_add_access_grant_table.py · 349 lines
+  backend/open_webui/migrations/versions/f1e2d3c4b5a6_add_access_grant_table.py · 349 lines
   > Add access_grant table
   - upgrade()
     > function · line 28
   - downgrade()
     > function · line 226
 - 374d2f66af06_add_prompt_history_table.py
-  open-webui-main/backend/open_webui/migrations/versions/374d2f66af06_add_prompt_history_table.py · 263 lines
+  backend/open_webui/migrations/versions/374d2f66af06_add_prompt_history_table.py · 263 lines
   > Add prompt history table
   - upgrade()
     > function · line 21
   - downgrade()
     > function · line 186
 - b10670c03dd5_update_user_table.py
-  open-webui-main/backend/open_webui/migrations/versions/b10670c03dd5_update_user_table.py · 260 lines
+  backend/open_webui/migrations/versions/b10670c03dd5_update_user_table.py · 260 lines
   > Update user table
   - upgrade()
     > function · line 140
@@ -1423,7 +1392,7 @@
   - _convert_column_to_text()
     > function · line 110
 - 8452d01d26d7_add_chat_message_table.py
-  open-webui-main/backend/open_webui/migrations/versions/8452d01d26d7_add_chat_message_table.py · 227 lines
+  backend/open_webui/migrations/versions/8452d01d26d7_add_chat_message_table.py · 227 lines
   > Add chat_message table
   - upgrade()
     > function · line 58
@@ -1432,34 +1401,34 @@
   - _flush_batch()
     > Insert a batch of messages, falling back to row-by-row on error.
 - 9a1b2c3d4e5f_add_current_message_id_to_chat.py
-  open-webui-main/backend/open_webui/migrations/versions/9a1b2c3d4e5f_add_current_message_id_to_chat.py · 220 lines
+  backend/open_webui/migrations/versions/9a1b2c3d4e5f_add_current_message_id_to_chat.py · 220 lines
   > add current_message_id to chat
   - upgrade()
     > function · line 23
   - downgrade()
     > function · line 218
 - 7e5b5dc7342b_init.py
-  open-webui-main/backend/open_webui/migrations/versions/7e5b5dc7342b_init.py · 193 lines
+  backend/open_webui/migrations/versions/7e5b5dc7342b_init.py · 193 lines
   - upgrade()
     > function · line 182
   - downgrade()
     > function · line 190
 - c1d2e3f4a5b6_add_shared_chat_table.py
-  open-webui-main/backend/open_webui/migrations/versions/c1d2e3f4a5b6_add_shared_chat_table.py · 188 lines
+  backend/open_webui/migrations/versions/c1d2e3f4a5b6_add_shared_chat_table.py · 188 lines
   > Add shared_chat table and migrate existing shares
   - upgrade()
     > function · line 62
   - downgrade()
     > function · line 157
 - 3e0e00844bb0_add_knowledge_file_table.py
-  open-webui-main/backend/open_webui/migrations/versions/3e0e00844bb0_add_knowledge_file_table.py · 168 lines
+  backend/open_webui/migrations/versions/3e0e00844bb0_add_knowledge_file_table.py · 168 lines
   > Add knowledge_file table
   - upgrade()
     > function · line 26
   - downgrade()
     > function · line 131
 - b7d4f1a2c960_add_resource_tag.py
-  open-webui-main/backend/open_webui/migrations/versions/b7d4f1a2c960_add_resource_tag.py · 150 lines
+  backend/open_webui/migrations/versions/b7d4f1a2c960_add_resource_tag.py · 150 lines
   > Add resource_tag, one table linking tags to chats and notes in place of meta.tags, and note.folder_id.
   - upgrade()
     > function · line 80
@@ -1472,21 +1441,21 @@
   - _set_meta()
     > Write a batch of {id: meta}.
 - 37f288994c47_add_group_member_table.py
-  open-webui-main/backend/open_webui/migrations/versions/37f288994c47_add_group_member_table.py · 145 lines
+  backend/open_webui/migrations/versions/37f288994c47_add_group_member_table.py · 145 lines
   > add_group_member_table
   - upgrade()
     > function · line 24
   - downgrade()
     > function · line 111
 - 1af9b942657b_migrate_tags.py
-  open-webui-main/backend/open_webui/migrations/versions/1af9b942657b_migrate_tags.py · 144 lines
+  backend/open_webui/migrations/versions/1af9b942657b_migrate_tags.py · 144 lines
   > Migrate tags
   - upgrade()
     > function · line 22
   - downgrade()
     > function · line 142
 - 56359461a091_add_calendar_tables.py
-  open-webui-main/backend/open_webui/migrations/versions/56359461a091_add_calendar_tables.py · 111 lines
+  backend/open_webui/migrations/versions/56359461a091_add_calendar_tables.py · 111 lines
   > add calendar tables
   - upgrade()
     > function · line 27
@@ -1495,35 +1464,35 @@
   - _index_exists()
     > Check if an index already exists on the given table.
 - 2f1211949ecc_update_message_and_channel_member_table.py
-  open-webui-main/backend/open_webui/migrations/versions/2f1211949ecc_update_message_and_channel_member_table.py · 108 lines
+  backend/open_webui/migrations/versions/2f1211949ecc_update_message_and_channel_member_table.py · 108 lines
   > Update messages and channel member table
   - upgrade()
     > function · line 22
   - downgrade()
     > function · line 95
 - 242a2047eae0_update_chat_table.py
-  open-webui-main/backend/open_webui/migrations/versions/242a2047eae0_update_chat_table.py · 105 lines
+  backend/open_webui/migrations/versions/242a2047eae0_update_chat_table.py · 105 lines
   > Update chat table
   - upgrade()
     > function · line 21
   - downgrade()
     > function · line 78
 - d8f2a6c41e7b_add_tasks.py
-  open-webui-main/backend/open_webui/migrations/versions/d8f2a6c41e7b_add_tasks.py · 92 lines
+  backend/open_webui/migrations/versions/d8f2a6c41e7b_add_tasks.py · 92 lines
   > add tasks
   - upgrade()
     > function · line 25
   - downgrade()
     > function · line 81
 - 4de81c2a3af1_add_pinned_note_table.py
-  open-webui-main/backend/open_webui/migrations/versions/4de81c2a3af1_add_pinned_note_table.py · 89 lines
+  backend/open_webui/migrations/versions/4de81c2a3af1_add_pinned_note_table.py · 89 lines
   > add pinned_note table
   - upgrade()
     > function · line 29
   - downgrade()
     > function · line 73
 - 68fed817af47_automation_triggers_and_actions.py
-  open-webui-main/backend/open_webui/migrations/versions/68fed817af47_automation_triggers_and_actions.py · 88 lines
+  backend/open_webui/migrations/versions/68fed817af47_automation_triggers_and_actions.py · 88 lines
   > automation triggers and actions
   - to_new()
     > function · line 26
@@ -1534,21 +1503,21 @@
   - downgrade()
     > function · line 76
 - 90ef40d4714e_update_channel_and_channel_members_table.py
-  open-webui-main/backend/open_webui/migrations/versions/90ef40d4714e_update_channel_and_channel_members_table.py · 88 lines
+  backend/open_webui/migrations/versions/90ef40d4714e_update_channel_and_channel_members_table.py · 88 lines
   > Update channel and channel members table
   - upgrade()
     > function · line 22
   - downgrade()
     > function · line 72
 - 6a39f3d8e55c_add_knowledge_table.py
-  open-webui-main/backend/open_webui/migrations/versions/6a39f3d8e55c_add_knowledge_table.py · 86 lines
+  backend/open_webui/migrations/versions/6a39f3d8e55c_add_knowledge_table.py · 86 lines
   > Add knowledge table
   - upgrade()
     > function · line 21
   - downgrade()
     > function · line 84
 - f0bd01a18a3d_add_unique_normalized_user_email_index.py
-  open-webui-main/backend/open_webui/migrations/versions/f0bd01a18a3d_add_unique_normalized_user_email_index.py · 85 lines
+  backend/open_webui/migrations/versions/f0bd01a18a3d_add_unique_normalized_user_email_index.py · 85 lines
   > add unique normalized user email index
   - upgrade()
     > function · line 59
@@ -1561,35 +1530,35 @@
   - _create_index()
     > function · line 48
 - 4ace53fd72c8_update_folder_table_datetime.py
-  open-webui-main/backend/open_webui/migrations/versions/4ace53fd72c8_update_folder_table_datetime.py · 84 lines
+  backend/open_webui/migrations/versions/4ace53fd72c8_update_folder_table_datetime.py · 84 lines
   > Update folder table and change DateTime to BigInteger for timestamp fields
   - upgrade()
     > function · line 18
   - downgrade()
     > function · line 62
 - 3ab32c4b8f59_update_tags.py
-  open-webui-main/backend/open_webui/migrations/versions/3ab32c4b8f59_update_tags.py · 79 lines
+  backend/open_webui/migrations/versions/3ab32c4b8f59_update_tags.py · 79 lines
   > Update tags
   - upgrade()
     > function · line 22
   - downgrade()
     > function · line 63
 - 96798982c779_add_team_tables.py
-  open-webui-main/backend/open_webui/migrations/versions/96798982c779_add_team_tables.py · 78 lines
+  backend/open_webui/migrations/versions/96798982c779_add_team_tables.py · 78 lines
   > add team tables
   - upgrade()
     > function · line 25
   - downgrade()
     > function · line 73
 - c29facfe716b_update_file_table_path.py
-  open-webui-main/backend/open_webui/migrations/versions/c29facfe716b_update_file_table_path.py · 77 lines
+  backend/open_webui/migrations/versions/c29facfe716b_update_file_table_path.py · 77 lines
   > Update file table path
   - upgrade()
     > function · line 22
   - downgrade()
     > function · line 70
 - d4e5f6a7b8c9_add_automation_tables.py
-  open-webui-main/backend/open_webui/migrations/versions/d4e5f6a7b8c9_add_automation_tables.py · 76 lines
+  backend/open_webui/migrations/versions/d4e5f6a7b8c9_add_automation_tables.py · 76 lines
   > add automation tables
   - upgrade()
     > function · line 25
@@ -1598,21 +1567,21 @@
   - _index_exists()
     > Check if an index already exists on the given table (works for both SQLite and PostgreSQL).
 - 461111b60977_add_missing_primary_keys_to_legacy_.py
-  open-webui-main/backend/open_webui/migrations/versions/461111b60977_add_missing_primary_keys_to_legacy_.py · 75 lines
+  backend/open_webui/migrations/versions/461111b60977_add_missing_primary_keys_to_legacy_.py · 75 lines
   > add missing primary keys to legacy peewee tables
   - upgrade()
     > function · line 40
   - downgrade()
     > function · line 72
 - 3c9b0ca343fd_add_knowledge_directory_table.py
-  open-webui-main/backend/open_webui/migrations/versions/3c9b0ca343fd_add_knowledge_directory_table.py · 73 lines
+  backend/open_webui/migrations/versions/3c9b0ca343fd_add_knowledge_directory_table.py · 73 lines
   > add knowledge_directory table
   - upgrade()
     > function · line 21
   - downgrade()
     > function · line 62
 - 3781e22d8b01_update_message_table.py
-  open-webui-main/backend/open_webui/migrations/versions/3781e22d8b01_update_message_table.py · 71 lines
+  backend/open_webui/migrations/versions/3781e22d8b01_update_message_table.py · 71 lines
   > Update message & channel tables
   - upgrade()
     > function · line 18
@@ -1621,12 +1590,12 @@
 - … and 61 more files
 
 ## Models
-44 files · 1329 symbols · open-webui-main/backend/open_webui/models/
-[Related: Open Webui Main / Backend]
+44 files · 1329 symbols · backend/open_webui/models/
+[Related: Backend]
 [Related: Open Webui / Utils]
 [Related: Components]
 - users.py
-  open-webui-main/backend/open_webui/models/users.py · 1024 lines
+  backend/open_webui/models/users.py · 1024 lines
   > User models, Pydantic schemas, and database access layer.
   - InterfaceTitleSettings
     > class · line 44
@@ -1660,7 +1629,7 @@
     > class · line 303
   - … (+15 more)
 - config.py
-  open-webui-main/backend/open_webui/models/config.py · 408 lines
+  backend/open_webui/models/config.py · 408 lines
   > Database-backed configuration with per-key storage.
   - Config
     > Per-key config storage. Each row is one config key.
@@ -1685,7 +1654,7 @@
   - _json_value()
     > function · line 99
 - access_grants.py
-  open-webui-main/backend/open_webui/models/access_grants.py · 864 lines
+  backend/open_webui/models/access_grants.py · 864 lines
   - AccessGrant
     > class · line 24
   - AccessGrantModel
@@ -1730,7 +1699,7 @@
     > Remove no-auth anyone grants from the list.
   - … (+2 more)
 - groups.py
-  open-webui-main/backend/open_webui/models/groups.py · 742 lines
+  backend/open_webui/models/groups.py · 742 lines
   - Group
     > class · line 36
   - GroupModel
@@ -1768,7 +1737,7 @@
     - … (+15 more)
   - … (+9 more)
 - chats.py
-  open-webui-main/backend/open_webui/models/chats.py · 3239 lines
+  backend/open_webui/models/chats.py · 3239 lines
   > Chat models, forms, and database operations.
   - Chat
     > class · line 195
@@ -1798,7 +1767,7 @@
     > class · line 384
   - … (+18 more)
 - folders.py
-  open-webui-main/backend/open_webui/models/folders.py · 484 lines
+  backend/open_webui/models/folders.py · 484 lines
   - Folder
     > class · line 20
   - FolderModel
@@ -1827,7 +1796,7 @@
   - folder_status_ids()
     > The statuses this folder defines in meta.statuses, in order. Chats may also have none (null).
 - files.py
-  open-webui-main/backend/open_webui/models/files.py · 564 lines
+  backend/open_webui/models/files.py · 564 lines
   > File upload models, forms, and database operations.
   - File
     > class · line 18
@@ -1861,7 +1830,7 @@
     - check_access_by_user_id()
     - … (+18 more)
 - models.py
-  open-webui-main/backend/open_webui/models/models.py · 845 lines
+  backend/open_webui/models/models.py · 845 lines
   - ModelControlOption
     > class · line 92
   - ModelControl
@@ -1894,7 +1863,7 @@
     > class · line 245
   - … (+8 more)
 - notifications.py
-  open-webui-main/backend/open_webui/models/notifications.py · 194 lines
+  backend/open_webui/models/notifications.py · 194 lines
   > Persistent, per-recipient inbox activity. Writers never commit the caller's transaction.
   - Notification
     > class · line 14
@@ -1919,7 +1888,7 @@
   - delete_user_notifications()
     > function · line 191
 - chat_messages.py
-  open-webui-main/backend/open_webui/models/chat_messages.py · 1308 lines
+  backend/open_webui/models/chat_messages.py · 1308 lines
   - ChatMessage
     > class · line 272
   - ChatMessageModel
@@ -1958,7 +1927,7 @@
   - _user_tool_statements()
     > function · line 204
 - knowledge.py
-  open-webui-main/backend/open_webui/models/knowledge.py · 1277 lines
+  backend/open_webui/models/knowledge.py · 1277 lines
   - Knowledge
     > class · line 49
   - KnowledgeDirectory
@@ -1985,7 +1954,7 @@
     > class · line 169
   - … (+4 more)
 - channels.py
-  open-webui-main/backend/open_webui/models/channels.py · 1106 lines
+  backend/open_webui/models/channels.py · 1106 lines
   - Channel
     > class · line 40
   - ChannelModel
@@ -2013,7 +1982,7 @@
     - check_profile_image_url()
   - … (+1 more)
 - comments.py
-  open-webui-main/backend/open_webui/models/comments.py · 170 lines
+  backend/open_webui/models/comments.py · 170 lines
   > Resource discussions. All operations use the caller's transaction.
   - Comment
     > class · line 15
@@ -2039,7 +2008,7 @@
   - cleanup_comments_for_deleted_user()
     > Remove reactions and clear authorship, preserving comment text and threads.
 - auths.py
-  open-webui-main/backend/open_webui/models/auths.py · 462 lines
+  backend/open_webui/models/auths.py · 462 lines
   > Auth credential models and data-access layer.
   - Auth
     > Maps a user ID to an email/password pair.
@@ -2067,7 +2036,7 @@
     > class · line 112
   - … (+19 more)
 - notes.py
-  open-webui-main/backend/open_webui/models/notes.py · 1325 lines
+  backend/open_webui/models/notes.py · 1325 lines
   - NotePageConflict
     > class · line 40
   - NotePageOperation
@@ -2107,7 +2076,7 @@
     - … (+18 more)
   - … (+18 more)
 - tools.py
-  open-webui-main/backend/open_webui/models/tools.py · 481 lines
+  backend/open_webui/models/tools.py · 481 lines
   > Tool models, forms, and database operations.
   - Tool
     > class · line 28
@@ -2142,7 +2111,7 @@
     - get_tools_by_user_id()
     - … (+11 more)
 - tags.py
-  open-webui-main/backend/open_webui/models/tags.py · 307 lines
+  backend/open_webui/models/tags.py · 307 lines
   > Tag models and database operations.
   - Tag
     > class · line 34
@@ -2177,7 +2146,7 @@
   - delete_unused_tags()
     > Delete the user's *tag_ids* that no resource carries any more. The caller commits.
 - messages.py
-  open-webui-main/backend/open_webui/models/messages.py · 850 lines
+  backend/open_webui/models/messages.py · 850 lines
   - MessageReaction
     > class · line 33
   - MessageReactionModel
@@ -2215,7 +2184,7 @@
     - get_messages_by_parent_id()
     - … (+17 more)
 - tasks.py
-  open-webui-main/backend/open_webui/models/tasks.py · 658 lines
+  backend/open_webui/models/tasks.py · 658 lines
   - Task
     > class · line 98
   - TaskHistory
@@ -2261,7 +2230,7 @@
     > function · line 89
   - … (+4 more)
 - functions.py
-  open-webui-main/backend/open_webui/models/functions.py · 503 lines
+  backend/open_webui/models/functions.py · 503 lines
   > Function (filter/action/pipe) models, forms, and database operations.
   - Function
     > class · line 22
@@ -2292,7 +2261,7 @@
     - get_global_filter_functions()
     - … (+14 more)
 - auth_sessions.py
-  open-webui-main/backend/open_webui/models/auth_sessions.py · 127 lines
+  backend/open_webui/models/auth_sessions.py · 127 lines
   > Renewable human sessions. Pending browser logins become the same session row.
   - AuthSession
     > class · line 11
@@ -2309,7 +2278,7 @@
   - session_deadline()
     > function · line 40
 - teams.py
-  open-webui-main/backend/open_webui/models/teams.py · 767 lines
+  backend/open_webui/models/teams.py · 767 lines
   - Team
     > class · line 32
   - TeamModel
@@ -2353,7 +2322,7 @@
     - … (+12 more)
   - … (+10 more)
 - automations.py
-  open-webui-main/backend/open_webui/models/automations.py · 754 lines
+  backend/open_webui/models/automations.py · 754 lines
   - Automation
     > class · line 22
   - AutomationRun
@@ -2380,7 +2349,7 @@
     > class · line 180
   - … (+11 more)
 - canvases.py
-  open-webui-main/backend/open_webui/models/canvases.py · 339 lines
+  backend/open_webui/models/canvases.py · 339 lines
   - Canvas
     > class · line 87
   - CanvasModel
@@ -2412,7 +2381,7 @@
   - canvas_preview()
     > What a list tile draws: boxes by position, size and color, arrows from center to center, strokes as lines.
 - skills.py
-  open-webui-main/backend/open_webui/models/skills.py · 555 lines
+  backend/open_webui/models/skills.py · 555 lines
   - Skill
     > class · line 25
   - SkillMeta
@@ -2439,7 +2408,7 @@
     > class · line 127
   - … (+3 more)
 - artifacts.py
-  open-webui-main/backend/open_webui/models/artifacts.py · 386 lines
+  backend/open_webui/models/artifacts.py · 386 lines
   - Artifact
     > class · line 14
   - ArtifactModel
@@ -2470,7 +2439,7 @@
   - get_artifact_snapshot()
     > function · line 91
 - calendar.py
-  open-webui-main/backend/open_webui/models/calendar.py · 991 lines
+  backend/open_webui/models/calendar.py · 991 lines
   - Calendar
     > class · line 37
   - CalendarEvent
@@ -2497,7 +2466,7 @@
     > class · line 249
   - … (+7 more)
 - oauth_sessions.py
-  open-webui-main/backend/open_webui/models/oauth_sessions.py · 341 lines
+  backend/open_webui/models/oauth_sessions.py · 341 lines
   - OAuthSession
     > class · line 21
   - OAuthSessionModel
@@ -2524,7 +2493,7 @@
       > Delete all OAuth sessions for a user
     - … (+4 more)
 - shared_chats.py
-  open-webui-main/backend/open_webui/models/shared_chats.py · 244 lines
+  backend/open_webui/models/shared_chats.py · 244 lines
   - ShareChatForm
     > class · line 17
   - SharedChat
@@ -2552,7 +2521,7 @@
       > Delete all shared chats for a given original chat.
     - … (+1 more)
 - pins.py
-  open-webui-main/backend/open_webui/models/pins.py · 120 lines
+  backend/open_webui/models/pins.py · 120 lines
   - ResourcePin
     > class · line 13
   - PinModel
@@ -2570,12 +2539,12 @@
 - … and 14 more files
 
 ## Vector
-20 files · 359 symbols · open-webui-main/backend/open_webui/retrieval/vector/
-[Related: Open Webui Main / Backend / Open Webui]
+20 files · 359 symbols · backend/open_webui/retrieval/vector/
+[Related: Backend / Open Webui]
 [Related: Open Webui / Utils]
 [Related: Routers]
 - main.py
-  open-webui-main/backend/open_webui/retrieval/vector/main.py · 106 lines
+  backend/open_webui/retrieval/vector/main.py · 106 lines
   - VectorItem
     > class · line 7
   - GetResult
@@ -2602,7 +2571,7 @@
       > Retrieve all vectors from a collection.
     - … (+3 more)
 - utils.py
-  open-webui-main/backend/open_webui/retrieval/vector/utils.py · 149 lines
+  backend/open_webui/retrieval/vector/utils.py · 149 lines
   - filter_metadata()
     > function · line 22
   - process_metadata()
@@ -2616,7 +2585,7 @@
   - merge_hybrid_search_results()
     > function · line 91
 - async_client.py
-  open-webui-main/backend/open_webui/retrieval/vector/async_client.py · 149 lines
+  backend/open_webui/retrieval/vector/async_client.py · 149 lines
   > Async facade over the synchronous VECTOR_DB_CLIENT.
   - AsyncVectorDBClient
     > Awaitable mirror of `VectorDBBase` that off-loads each call to a thread.
@@ -2631,7 +2600,7 @@
     - hybrid_search()
     - … (+5 more)
 - factory.py
-  open-webui-main/backend/open_webui/retrieval/vector/factory.py · 124 lines
+  backend/open_webui/retrieval/vector/factory.py · 124 lines
   - Vector
     > class · line 14
     - get_vector()
@@ -2639,7 +2608,7 @@
   - get_vector_db_client()
     > Initialize slim's remote client on first use so chat can start without it.
 - dbs/pgvector.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/pgvector.py · 812 lines
+  backend/open_webui/retrieval/vector/dbs/pgvector.py · 812 lines
   - DocumentChunk
     > class · line 73
   - PgvectorClient
@@ -2659,7 +2628,7 @@
   - pgcrypto_decrypt()
     > function · line 69
 - dbs/milvus.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/milvus.py · 699 lines
+  backend/open_webui/retrieval/vector/dbs/milvus.py · 699 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - MilvusClient
     > class · line 244
@@ -2696,7 +2665,7 @@
     > Finishes or clears an interrupted run, then maps each collection left to migrate to its dimension.
   - … (+3 more)
 - dbs/oracle23ai.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/oracle23ai.py · 868 lines
+  backend/open_webui/retrieval/vector/dbs/oracle23ai.py · 868 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - Oracle23aiClient
     > Oracle Vector Database Client for vector similarity search using Oracle Database 23ai.
@@ -2720,7 +2689,7 @@
   - _metadata_where()
     > function · line 66
 - dbs/valkey.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/valkey.py · 776 lines
+  backend/open_webui/retrieval/vector/dbs/valkey.py · 776 lines
   - ValkeyClient
     > class · line 151
     - close()
@@ -2744,7 +2713,7 @@
   - _decode()
     > Decode bytes to str; pass through str unchanged.
 - dbs/s3vector.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/s3vector.py · 744 lines
+  backend/open_webui/retrieval/vector/dbs/s3vector.py · 744 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - S3VectorClient
     > AWS S3 Vector integration for Open WebUI Knowledge.
@@ -2765,7 +2734,7 @@
       > Retrieve all vectors from a collection.
     - … (+5 more)
 - dbs/mariadb_vector.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/mariadb_vector.py · 589 lines
+  backend/open_webui/retrieval/vector/dbs/mariadb_vector.py · 589 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - MariaDBVectorClient
     > MariaDB + MariaDB Vector backend using DBAPI cursor parameter binding.
@@ -2791,7 +2760,7 @@
   - _safe_json()
     > Normalize a potentially JSON-like value into a Python dict.
 - dbs/pinecone.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/pinecone.py · 529 lines
+  backend/open_webui/retrieval/vector/dbs/pinecone.py · 529 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - PineconeClient
     > class · line 46
@@ -2813,7 +2782,7 @@
       > Query vectors by metadata filter.
     - … (+11 more)
 - dbs/milvus_multitenancy.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/milvus_multitenancy.py · 424 lines
+  backend/open_webui/retrieval/vector/dbs/milvus_multitenancy.py · 424 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - MilvusClient
     > class · line 76
@@ -2833,7 +2802,7 @@
   - _escape_milvus_string()
     > function · line 70
 - dbs/opengauss.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/opengauss.py · 407 lines
+  backend/open_webui/retrieval/vector/dbs/opengauss.py · 407 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - OpenGaussDialect
     > class · line 36
@@ -2854,7 +2823,7 @@
   - _metadata_clause()
     > function · line 89
 - dbs/qdrant_multitenancy.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/qdrant_multitenancy.py · 400 lines
+  backend/open_webui/retrieval/vector/dbs/qdrant_multitenancy.py · 400 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - QdrantClient
     > class · line 48
@@ -2880,7 +2849,7 @@
   - _metadata_filter()
     > function · line 43
 - dbs/weaviate.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/weaviate.py · 347 lines
+  backend/open_webui/retrieval/vector/dbs/weaviate.py · 347 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - WeaviateClient
     > class · line 71
@@ -2898,7 +2867,7 @@
   - _metadata_filter()
     > function · line 57
 - dbs/elasticsearch.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/elasticsearch.py · 320 lines
+  backend/open_webui/retrieval/vector/dbs/elasticsearch.py · 320 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - ElasticsearchClient
     > Important:
@@ -2914,7 +2883,7 @@
   - _metadata_filter()
     > function · line 29
 - dbs/qdrant.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/qdrant.py · 278 lines
+  backend/open_webui/retrieval/vector/dbs/qdrant.py · 278 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - QdrantClient
     > class · line 41
@@ -2930,7 +2899,7 @@
   - _metadata_filter()
     > function · line 36
 - dbs/opensearch.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/opensearch.py · 270 lines
+  backend/open_webui/retrieval/vector/dbs/opensearch.py · 270 lines
   > NOTE: This vector database integration is community-supported and maintained on a best-effort basis.
   - OpenSearchClient
     > class · line 31
@@ -2946,7 +2915,7 @@
   - _metadata_filter()
     > function · line 25
 - dbs/chroma.py
-  open-webui-main/backend/open_webui/retrieval/vector/dbs/chroma.py · 213 lines
+  backend/open_webui/retrieval/vector/dbs/chroma.py · 213 lines
   - ChromaClient
     > class · line 34
     - has_collection()
@@ -2959,23 +2928,23 @@
     - upsert()
     - … (+2 more)
 - type.py
-  open-webui-main/backend/open_webui/retrieval/vector/type.py · 18 lines
+  backend/open_webui/retrieval/vector/type.py · 18 lines
   - VectorType
     > class · line 4
 
 ## Web
-34 files · 114 symbols · open-webui-main/backend/open_webui/retrieval/web/
+34 files · 114 symbols · backend/open_webui/retrieval/web/
 [Related: Open Webui / Utils]
 [Related: Routers]
-[Related: Open Webui Main / Backend / Open Webui]
+[Related: Backend / Open Webui]
 - main.py
-  open-webui-main/backend/open_webui/retrieval/web/main.py · 51 lines
+  backend/open_webui/retrieval/web/main.py · 51 lines
   - SearchResult
     > class · line 47
   - get_filtered_results()
     > function · line 11
 - utils.py
-  open-webui-main/backend/open_webui/retrieval/web/utils.py · 1281 lines
+  backend/open_webui/retrieval/web/utils.py · 1281 lines
   - _SafeHTTPConn
     > class · line 224
   - _SafeHTTPSConn
@@ -3026,11 +2995,11 @@
     - alazy_load()
   - … (+18 more)
 - azure.py
-  open-webui-main/backend/open_webui/retrieval/web/azure.py · 125 lines
+  backend/open_webui/retrieval/web/azure.py · 125 lines
   - search_azure()
     > Search using Azure AI Search.
 - firecrawl.py
-  open-webui-main/backend/open_webui/retrieval/web/firecrawl.py · 233 lines
+  backend/open_webui/retrieval/web/firecrawl.py · 233 lines
   - build_firecrawl_url()
     > function · line 20
   - build_firecrawl_headers()
@@ -3052,130 +3021,130 @@
   - search_firecrawl()
     > function · line 180
 - exa.py
-  open-webui-main/backend/open_webui/retrieval/web/exa.py · 57 lines
+  backend/open_webui/retrieval/web/exa.py · 57 lines
   - search_exa()
     > Search using Exa Search API and return the results as a list of SearchResult objects.
 - yandex.py
-  open-webui-main/backend/open_webui/retrieval/web/yandex.py · 153 lines
+  backend/open_webui/retrieval/web/yandex.py · 153 lines
   - xml_element_contents_to_string()
     > function · line 19
   - search_yandex()
     > function · line 32
 - perplexity.py
-  open-webui-main/backend/open_webui/retrieval/web/perplexity.py · 102 lines
+  backend/open_webui/retrieval/web/perplexity.py · 102 lines
   - search_perplexity()
     > Search using Perplexity API and return the results as a list of SearchResult objects.
 - searxng.py
-  open-webui-main/backend/open_webui/retrieval/web/searxng.py · 91 lines
+  backend/open_webui/retrieval/web/searxng.py · 91 lines
   - search_searxng()
     > Query a SearXNG instance and return results sorted by relevance score.
   - _get_ssl_context()
     > function · line 27
 - yacy.py
-  open-webui-main/backend/open_webui/retrieval/web/yacy.py · 89 lines
+  backend/open_webui/retrieval/web/yacy.py · 89 lines
   - search_yacy()
     > Search a Yacy instance for a given query and return the results as a list of SearchResult objects.
 - bing.py
-  open-webui-main/backend/open_webui/retrieval/web/bing.py · 76 lines
+  backend/open_webui/retrieval/web/bing.py · 76 lines
   - search_bing()
     > function · line 16
   - main()
     > function · line 48
 - linkup.py
-  open-webui-main/backend/open_webui/retrieval/web/linkup.py · 75 lines
+  backend/open_webui/retrieval/web/linkup.py · 75 lines
   - search_linkup()
     > Search using the Linkup Search API.
 - ydc.py
-  open-webui-main/backend/open_webui/retrieval/web/ydc.py · 74 lines
+  backend/open_webui/retrieval/web/ydc.py · 74 lines
   - search_youcom()
     > Search using You.com's YDC Index API and return the results as a list of SearchResult objects.
   - _build_snippet()
     > Combine the description and snippets list into a single string.
 - perplexity_search.py
-  open-webui-main/backend/open_webui/retrieval/web/perplexity_search.py · 70 lines
+  backend/open_webui/retrieval/web/perplexity_search.py · 70 lines
   - search_perplexity_search()
     > Search using Perplexity API and return the results as a list of SearchResult objects.
 - brave_llm_context.py
-  open-webui-main/backend/open_webui/retrieval/web/brave_llm_context.py · 67 lines
+  backend/open_webui/retrieval/web/brave_llm_context.py · 67 lines
   - search_brave_llm_context()
     > Search using Brave's LLM Context API and return pre-extracted, relevance-scored
 - google_pse.py
-  open-webui-main/backend/open_webui/retrieval/web/google_pse.py · 67 lines
+  backend/open_webui/retrieval/web/google_pse.py · 67 lines
   - search_google_pse()
     > Query Google Programmable Search Engine with automatic pagination.
 - serply.py
-  open-webui-main/backend/open_webui/retrieval/web/serply.py · 67 lines
+  backend/open_webui/retrieval/web/serply.py · 67 lines
   - search_serply()
     > Search using serper.dev's API and return the results as a list of SearchResult objects.
 - external.py
-  open-webui-main/backend/open_webui/retrieval/web/external.py · 61 lines
+  backend/open_webui/retrieval/web/external.py · 61 lines
   - search_external()
     > function · line 13
 - staan.py
-  open-webui-main/backend/open_webui/retrieval/web/staan.py · 61 lines
+  backend/open_webui/retrieval/web/staan.py · 61 lines
   - search_staan()
     > Search using Staan's Web Search API and return the results as a list of SearchResult objects.
   - _build_snippet()
     > Combine the snippet and the extra snippets list into a single string.
 - microsoft_web_iq.py
-  open-webui-main/backend/open_webui/retrieval/web/microsoft_web_iq.py · 59 lines
+  backend/open_webui/retrieval/web/microsoft_web_iq.py · 59 lines
   - search_microsoft_web_iq()
     > function · line 13
 - bocha.py
-  open-webui-main/backend/open_webui/retrieval/web/bocha.py · 57 lines
+  backend/open_webui/retrieval/web/bocha.py · 57 lines
   - search_bocha()
     > Search using Bocha's Search API and return the results as a list of SearchResult objects.
   - _parse_response()
     > function · line 11
 - brave.py
-  open-webui-main/backend/open_webui/retrieval/web/brave.py · 57 lines
+  backend/open_webui/retrieval/web/brave.py · 57 lines
   - search_brave()
     > Query the Brave Web Search API and return normalised results.
 - duckduckgo.py
-  open-webui-main/backend/open_webui/retrieval/web/duckduckgo.py · 57 lines
+  backend/open_webui/retrieval/web/duckduckgo.py · 57 lines
   - search_duckduckgo()
     > Search using DuckDuckGo's Search API and return the results as a list of SearchResult objects.
 - searchapi.py
-  open-webui-main/backend/open_webui/retrieval/web/searchapi.py · 54 lines
+  backend/open_webui/retrieval/web/searchapi.py · 54 lines
   - search_searchapi()
     > Search using searchapi.io's API and return the results as a list of SearchResult objects.
 - tavily.py
-  open-webui-main/backend/open_webui/retrieval/web/tavily.py · 54 lines
+  backend/open_webui/retrieval/web/tavily.py · 54 lines
   - search_tavily()
     > Search using Tavily's Search API and return the results as a list of SearchResult objects.
 - ollama.py
-  open-webui-main/backend/open_webui/retrieval/web/ollama.py · 53 lines
+  backend/open_webui/retrieval/web/ollama.py · 53 lines
   - search_ollama_cloud()
     > Search using Ollama Search API and return the results as a list of SearchResult objects.
 - sougou.py
-  open-webui-main/backend/open_webui/retrieval/web/sougou.py · 52 lines
+  backend/open_webui/retrieval/web/sougou.py · 52 lines
   - search_sougou()
     > function · line 10
 - jina_search.py
-  open-webui-main/backend/open_webui/retrieval/web/jina_search.py · 51 lines
+  backend/open_webui/retrieval/web/jina_search.py · 51 lines
   - search_jina()
     > Search using Jina's Search API and return the results as a list of SearchResult objects.
 - serpapi.py
-  open-webui-main/backend/open_webui/retrieval/web/serpapi.py · 47 lines
+  backend/open_webui/retrieval/web/serpapi.py · 47 lines
   - search_serpapi()
     > Search using serpapi.com's API and return the results as a list of SearchResult objects.
 - openserp.py
-  open-webui-main/backend/open_webui/retrieval/web/openserp.py · 46 lines
+  backend/open_webui/retrieval/web/openserp.py · 46 lines
   - search_openserp()
     > Query an OpenSERP instance and return normalised results.
 - serphouse.py
-  open-webui-main/backend/open_webui/retrieval/web/serphouse.py · 45 lines
+  backend/open_webui/retrieval/web/serphouse.py · 45 lines
   - search_serphouse()
     > Query SERPHouse and return normalised organic results.
 - … and 4 more files
 
 ## Routers
-47 files · 1420 symbols · open-webui-main/backend/open_webui/routers/
+47 files · 1420 symbols · backend/open_webui/routers/
 [Related: Models]
 [Related: Open Webui / Utils]
-[Related: Open Webui Main / Backend / Open Webui]
+[Related: Backend / Open Webui]
 - mcp.py #focal
-  open-webui-main/backend/open_webui/routers/mcp.py · 298 lines
+  backend/open_webui/routers/mcp.py · 298 lines
   > Open WebUI's tools as MCP servers, over Streamable HTTP.
   - GET /
   - GET /{server_id}
@@ -3204,7 +3173,7 @@
   - handle_server()
     > function · line 269
 - images.py
-  open-webui-main/backend/open_webui/routers/images.py · 1329 lines
+  backend/open_webui/routers/images.py · 1329 lines
   - GET /config
   - POST /config/update
   - POST /connections/verify
@@ -3237,7 +3206,7 @@
     > function · line 198
   - … (+20 more)
 - openai.py
-  open-webui-main/backend/open_webui/routers/openai.py · 2147 lines
+  backend/open_webui/routers/openai.py · 2147 lines
   - GET /config
   - POST /config/update
   - POST /audio/speech
@@ -3270,7 +3239,7 @@
     > function · line 243
   - … (+37 more)
 - retrieval.py
-  open-webui-main/backend/open_webui/routers/retrieval.py · 3412 lines
+  backend/open_webui/routers/retrieval.py · 3412 lines
   - GET /embedding
   - POST /embedding/update
   - GET /config
@@ -3303,7 +3272,7 @@
     > class · line 1967
   - … (+48 more)
 - files.py
-  open-webui-main/backend/open_webui/routers/files.py · 1221 lines
+  backend/open_webui/routers/files.py · 1221 lines
   - POST /
   - GET /
   - GET /search
@@ -3336,7 +3305,7 @@
     > function · line 719
   - … (+17 more)
 - ollama.py
-  open-webui-main/backend/open_webui/routers/ollama.py · 1851 lines
+  backend/open_webui/routers/ollama.py · 1851 lines
   - HEAD /
   - GET /
   - POST /verify
@@ -3370,7 +3339,7 @@
     > Content block within an OpenAI-style chat message.
   - … (+50 more)
 - knowledge.py
-  open-webui-main/backend/open_webui/routers/knowledge.py · 2592 lines
+  backend/open_webui/routers/knowledge.py · 2592 lines
   - GET /
   - GET /owners
   - GET /search
@@ -3403,7 +3372,7 @@
     > class · line 1133
   - … (+71 more)
 - folders.py
-  open-webui-main/backend/open_webui/routers/folders.py · 1293 lines
+  backend/open_webui/routers/folders.py · 1293 lines
   - GET /
   - GET /active
   - POST /
@@ -3436,7 +3405,7 @@
     > function · line 73
   - … (+24 more)
 - memories.py
-  open-webui-main/backend/open_webui/routers/memories.py · 705 lines
+  backend/open_webui/routers/memories.py · 705 lines
   - GET /
   - POST /add
   - POST /update
@@ -3469,7 +3438,7 @@
     > The memories the chat making this request can see.
   - … (+16 more)
 - pipelines.py
-  open-webui-main/backend/open_webui/routers/pipelines.py · 566 lines
+  backend/open_webui/routers/pipelines.py · 566 lines
   - GET /list
   - POST /upload
   - POST /add
@@ -3502,7 +3471,7 @@
     > function · line 439
   - … (+2 more)
 - mfa.py
-  open-webui-main/backend/open_webui/routers/mfa.py · 193 lines
+  backend/open_webui/routers/mfa.py · 193 lines
   > MFA endpoints; challenges never authorize ordinary application requests.
   - GET /status
   - POST /challenge
@@ -3534,7 +3503,7 @@
   - redeem_mfa_reset_token()
     > function · line 189
 - tools.py
-  open-webui-main/backend/open_webui/routers/tools.py · 1296 lines
+  backend/open_webui/routers/tools.py · 1296 lines
   - GET /
   - GET /id/{id}/specs
   - POST /id/{id}/mcp/app/rpc
@@ -3568,7 +3537,7 @@
     > function · line 502
   - … (+22 more)
 - machines.py
-  open-webui-main/backend/open_webui/routers/machines.py · 1022 lines
+  backend/open_webui/routers/machines.py · 1022 lines
   > Machines: Open Terminal servers that Open WebUI reaches and proxies.
   - POST /ssh/keypair
   - POST /ssh/probe
@@ -3602,7 +3571,7 @@
     > function · line 153
   - … (+33 more)
 - notes.py
-  open-webui-main/backend/open_webui/routers/notes.py · 952 lines
+  backend/open_webui/routers/notes.py · 952 lines
   - GET /
   - GET /pinned
   - GET /search
@@ -3635,7 +3604,7 @@
     > Tags on the notes the list shows, with note counts, for its tag filter.
   - … (+24 more)
 - chats.py
-  open-webui-main/backend/open_webui/routers/chats.py · 2715 lines
+  backend/open_webui/routers/chats.py · 2715 lines
   - GET /
   - GET /list
   - POST /read
@@ -3672,7 +3641,7 @@
     > class · line 2071
   - … (+79 more)
 - channels.py
-  open-webui-main/backend/open_webui/routers/channels.py · 2443 lines
+  backend/open_webui/routers/channels.py · 2443 lines
   - GET /
   - GET /list
   - GET /users/{user_id}
@@ -3706,7 +3675,7 @@
     > class · line 1931
   - … (+47 more)
 - models.py
-  open-webui-main/backend/open_webui/routers/models.py · 1483 lines
+  backend/open_webui/routers/models.py · 1483 lines
   - GET /list
   - GET /all
   - GET /base/tags
@@ -3739,7 +3708,7 @@
     > function · line 367
   - … (+28 more)
 - configs.py
-  open-webui-main/backend/open_webui/routers/configs.py · 1034 lines
+  backend/open_webui/routers/configs.py · 1034 lines
   - POST /import
   - GET /export
   - GET /namespace/{namespace}
@@ -3774,7 +3743,7 @@
     - normalize_legacy_unlimited()
   - … (+40 more)
 - skills.py
-  open-webui-main/backend/open_webui/routers/skills.py · 881 lines
+  backend/open_webui/routers/skills.py · 881 lines
   - GET /
   - GET /owners
   - GET /list
@@ -3807,7 +3776,7 @@
     > function · line 314
   - … (+18 more)
 - calendar.py
-  open-webui-main/backend/open_webui/routers/calendar.py · 864 lines
+  backend/open_webui/routers/calendar.py · 864 lines
   - GET /
   - POST /create
   - POST /subscribe
@@ -3840,7 +3809,7 @@
     > Add the chosen calendars of a CalDAV account. Each is synced once now, then in the background.
   - … (+27 more)
 - automations.py
-  open-webui-main/backend/open_webui/routers/automations.py · 798 lines
+  backend/open_webui/routers/automations.py · 798 lines
   - GET /list
   - GET /owners
   - GET /models
@@ -3873,7 +3842,7 @@
     > function · line 190
   - … (+18 more)
 - system_model.py
-  open-webui-main/backend/open_webui/routers/system_model.py · 639 lines
+  backend/open_webui/routers/system_model.py · 639 lines
   - GET /config
   - POST /config/update
   - POST /title/completions
@@ -3906,7 +3875,7 @@
     > function · line 404
   - … (+3 more)
 - tasks.py
-  open-webui-main/backend/open_webui/routers/tasks.py · 533 lines
+  backend/open_webui/routers/tasks.py · 533 lines
   - GET /
   - GET /assignees
   - GET /tags
@@ -3939,7 +3908,7 @@
     > function · line 140
   - … (+17 more)
 - videos.py
-  open-webui-main/backend/open_webui/routers/videos.py · 451 lines
+  backend/open_webui/routers/videos.py · 451 lines
   - GET /config
   - POST /config/update
   - POST /connections/verify
@@ -3972,7 +3941,7 @@
     > Start a video job, wait for it to finish, and save the finished video as a file.
   - … (+3 more)
 - comments.py
-  open-webui-main/backend/open_webui/routers/comments.py · 449 lines
+  backend/open_webui/routers/comments.py · 449 lines
   - GET /context
   - GET /mentions
   - GET /
@@ -4005,7 +3974,7 @@
     > function · line 256
   - … (+4 more)
 - artifacts.py
-  open-webui-main/backend/open_webui/routers/artifacts.py · 404 lines
+  backend/open_webui/routers/artifacts.py · 404 lines
   - GET /view/{token}/{path:path}
   - GET /search
   - GET /owners
@@ -4038,7 +4007,7 @@
     > function · line 70
   - … (+18 more)
 - templates.py
-  open-webui-main/backend/open_webui/routers/templates.py · 236 lines
+  backend/open_webui/routers/templates.py · 236 lines
   > Template management and context-authorized terminal lifecycle operations.
   - GET /connections
   - GET /connections/{connection_id}/status
@@ -4072,7 +4041,7 @@
     > function · line 122
   - … (+9 more)
 - canvases.py
-  open-webui-main/backend/open_webui/routers/canvases.py · 214 lines
+  backend/open_webui/routers/canvases.py · 214 lines
   - GET /search
   - GET /owners
   - POST /create
@@ -4105,7 +4074,7 @@
     > function · line 167
   - … (+2 more)
 - auths.py
-  open-webui-main/backend/open_webui/routers/auths.py · 1966 lines
+  backend/open_webui/routers/auths.py · 1966 lines
   - GET /
   - POST /update/profile
   - POST /update/timezone
@@ -4140,7 +4109,7 @@
     > function · line 248
   - … (+37 more)
 - users.py
-  open-webui-main/backend/open_webui/routers/users.py · 1468 lines
+  backend/open_webui/routers/users.py · 1468 lines
   - GET /
   - GET /all
   - GET /search
@@ -4175,12 +4144,12 @@
 - … and 17 more files
 
 ## Audio
-2 files · 44 symbols · open-webui-main/backend/open_webui/routers/audio/
+2 files · 44 symbols · backend/open_webui/routers/audio/
 [Related: Open Webui / Utils]
-[Related: Open Webui Main / Backend / Open Webui]
+[Related: Backend / Open Webui]
 [Related: Models]
 - __init__.py
-  open-webui-main/backend/open_webui/routers/audio/__init__.py · 1746 lines
+  backend/open_webui/routers/audio/__init__.py · 1746 lines
   > Audio router — TTS speech synthesis and STT transcription endpoints.
   - GET /config
   - POST /config/update
@@ -4214,7 +4183,7 @@
     > function · line 248
   - … (+26 more)
 - realtime.py
-  open-webui-main/backend/open_webui/routers/audio/realtime.py · 604 lines
+  backend/open_webui/routers/audio/realtime.py · 604 lines
   > Authenticated, constrained WebSocket transport for Bridge calls.
   - CallProtocol
     > Connection-local IDs and the client command allowlist; never forwards session settings.
@@ -4226,12 +4195,12 @@
     > function · line 313
 
 ## Open Webui / Utils
-70 files · 1110 symbols · open-webui-main/backend/open_webui/utils/
+70 files · 1110 symbols · backend/open_webui/utils/
 [Related: Models]
-[Related: Open Webui Main / Backend / Open Webui]
+[Related: Backend / Open Webui]
 [Related: Routers]
 - auth.py
-  open-webui-main/backend/open_webui/utils/auth.py · 853 lines
+  backend/open_webui/utils/auth.py · 853 lines
   - RateLimitFilter
     > Limit a logger to one record per interval per process.
     - filter()
@@ -4259,7 +4228,7 @@
     > function · line 282
   - … (+21 more)
 - json_codec.py
-  open-webui-main/backend/open_webui/utils/json_codec.py · 49 lines
+  backend/open_webui/utils/json_codec.py · 49 lines
   > The app-wide JSON codec, selected by the ``ENABLE_JITER`` env var.
   - JiterCodec
     > stdlib-``json``-compatible codec that parses with jiter.
@@ -4267,7 +4236,7 @@
   - dumps_bytes()
     > JSON as UTF-8 bytes.
 - misc.py
-  open-webui-main/backend/open_webui/utils/misc.py · 1559 lines
+  backend/open_webui/utils/misc.py · 1559 lines
   - deep_update()
     > function · line 33
   - merge_model_params()
@@ -4294,7 +4263,7 @@
     > function · line 238
   - … (+59 more)
 - headers.py
-  open-webui-main/backend/open_webui/utils/headers.py · 260 lines
+  backend/open_webui/utils/headers.py · 260 lines
   - normalize_bearer_token()
     > function · line 33
   - bearer_auth_header()
@@ -4320,7 +4289,7 @@
   - _mint_forward_user_jwt()
     > function · line 46
 - session_pool.py
-  open-webui-main/backend/open_webui/utils/session_pool.py · 181 lines
+  backend/open_webui/utils/session_pool.py · 181 lines
   > Shared aiohttp ClientSession pool.
   - RuntimeResolver
     > class · line 58
@@ -4337,7 +4306,7 @@
   - stream_wrapper()
     > Wrap a stream to ensure cleanup happens even if streaming is interrupted.
 - models.py
-  open-webui-main/backend/open_webui/utils/models.py · 613 lines
+  backend/open_webui/utils/models.py · 613 lines
   - public_model_params()
     > function · line 34
   - fetch_ollama_models()
@@ -4357,7 +4326,7 @@
   - get_filtered_models()
     > function · line 569
 - sessions.py
-  open-webui-main/backend/open_webui/utils/sessions.py · 290 lines
+  backend/open_webui/utils/sessions.py · 290 lines
   > Issue and rotate credentials for human sessions. Only native clients receive credentials in JSON.
   - digest()
     > function · line 29
@@ -4385,7 +4354,7 @@
     > function · line 163
   - … (+5 more)
 - oauth.py
-  open-webui-main/backend/open_webui/utils/oauth.py · 2722 lines
+  backend/open_webui/utils/oauth.py · 2722 lines
   - OAuthLoginClient
     > Authlib client that also verifies ID tokens signed with the client secret.
     - parse_id_token()
@@ -4438,7 +4407,7 @@
     > Check if a group name matches any blocked pattern.
   - … (+23 more)
 - chat_id.py
-  open-webui-main/backend/open_webui/utils/chat_id.py · 50 lines
+  backend/open_webui/utils/chat_id.py · 50 lines
   - is_saved_chat_id()
     > function · line 15
   - is_temporary_chat_id()
@@ -4450,7 +4419,7 @@
   - get_folder_id_of_session()
     > The folder of a person's folder session id; None when it is not theirs.
 - tools.py
-  open-webui-main/backend/open_webui/utils/tools.py · 2494 lines
+  backend/open_webui/utils/tools.py · 2494 lines
   - build_tool_server_headers()
     > Build auth headers and cookies for a tool server connection.
   - connect_mcp_server()
@@ -4477,7 +4446,7 @@
     > Parse a function's docstring to extract the description.
   - … (+29 more)
 - plugin.py
-  open-webui-main/backend/open_webui/utils/plugin.py · 599 lines
+  backend/open_webui/utils/plugin.py · 599 lines
   - resolve_valves_schema_options()
     > Resolve dynamic options in a Valves schema.
   - extract_frontmatter()
@@ -4504,7 +4473,7 @@
     > Empty this worker's tool caches when the sandbox engine changed, so no tool keeps its old runtime.
   - … (+7 more)
 - redis.py
-  open-webui-main/backend/open_webui/utils/redis.py · 352 lines
+  backend/open_webui/utils/redis.py · 352 lines
   > Redis connection utilities.
   - SentinelRedisProxy
     > Transparent proxy that re-resolves the Sentinel master on connection errors.
@@ -4535,14 +4504,14 @@
   - _build_sentinel()
     > Create a SentinelRedisProxy from a redis URL and sentinel list.
 - validate.py
-  open-webui-main/backend/open_webui/utils/validate.py · 123 lines
+  backend/open_webui/utils/validate.py · 123 lines
   > Validation utilities for user-supplied input.
   - validate_image_url()
     > Validate profile image URLs or canonical file URLs for model backgrounds.
   - validate_background_image()
     > function · line 106
 - tool_search.py
-  open-webui-main/backend/open_webui/utils/tool_search.py · 585 lines
+  backend/open_webui/utils/tool_search.py · 585 lines
   > Tool search: large tool schemas are left out of the provider `tools` array. Fixed discovery instructions
   - ToolSearchError
     > A search error whose message is safe to return to the model.
@@ -4570,7 +4539,7 @@
     > function · line 330
   - … (+9 more)
 - tether.py
-  open-webui-main/backend/open_webui/utils/tether.py · 904 lines
+  backend/open_webui/utils/tether.py · 904 lines
   > Ephemeral reverse connections and streaming service transport.
   - RelayInterrupted
     > class · line 37
@@ -4642,7 +4611,7 @@
     > (presence, connection) pairs of this type across the user's online devices.
   - … (+7 more)
 - payload.py
-  open-webui-main/backend/open_webui/utils/payload.py · 566 lines
+  backend/open_webui/utils/payload.py · 566 lines
   - apply_model_controls()
     > Expand approved choices into ordinary Custom Params before normal request processing.
   - apply_chat_model_params()
@@ -4669,7 +4638,7 @@
     > Convert an embeddings request payload from OpenAI format to Ollama format.
   - … (+1 more)
 - subagents.py
-  open-webui-main/backend/open_webui/utils/subagents.py · 1176 lines
+  backend/open_webui/utils/subagents.py · 1176 lines
   - get_subagent_models()
     > function · line 65
   - build_internal_request()
@@ -4696,7 +4665,7 @@
     > The commands a chat is waiting on, oldest first.
   - … (+3 more)
 - automations.py
-  open-webui-main/backend/open_webui/utils/automations.py · 1169 lines
+  backend/open_webui/utils/automations.py · 1169 lines
   > Automation utilities and unified scheduler.
   - schedule_next_run()
     > function · line 79
@@ -4724,7 +4693,7 @@
     > function · line 205
   - … (+6 more)
 - response.py
-  open-webui-main/backend/open_webui/utils/response.py · 891 lines
+  backend/open_webui/utils/response.py · 891 lines
   - usage_counter()
     > function · line 12
   - normalize_usage()
@@ -4751,7 +4720,7 @@
     > Convert line-framed Responses SSE after internal filters; pass other streams through.
   - … (+6 more)
 - inbox.py
-  open-webui-main/backend/open_webui/utils/inbox.py · 556 lines
+  backend/open_webui/utils/inbox.py · 556 lines
   > Resource-aware producers and reads for the general inbox.
   - source_models()
     > function · line 11
@@ -4778,7 +4747,7 @@
   - consume_event()
     > Transactional inbox consumer; source producers publish facts, not recipients.
 - audit.py
-  open-webui-main/backend/open_webui/utils/audit.py · 365 lines
+  backend/open_webui/utils/audit.py · 365 lines
   - AuditLogEntry
     > class · line 28
   - AuditLevel
@@ -4806,7 +4775,7 @@
   - redact_secrets()
     > function · line 149
 - recurrence.py
-  open-webui-main/backend/open_webui/utils/recurrence.py · 212 lines
+  backend/open_webui/utils/recurrence.py · 212 lines
   > Recurrence calculations isolated from application/DB imports for worker processes.
   - RecurrenceEvaluationTimeout
     > The evaluation budget expired; the schedule may still have occurrences.
@@ -4831,7 +4800,7 @@
   - _next_occurrences()
     > function · line 93
 - mfa.py
-  open-webui-main/backend/open_webui/utils/mfa.py · 458 lines
+  backend/open_webui/utils/mfa.py · 458 lines
   > Authenticator state and short-lived challenges stored on the credential row.
   - MfaConfigForm
     > class · line 39
@@ -4859,7 +4828,7 @@
     > function · line 145
   - … (+14 more)
 - chat.py
-  open-webui-main/backend/open_webui/utils/chat.py · 337 lines
+  backend/open_webui/utils/chat.py · 337 lines
   - get_temporary_chat()
     > function · line 55
   - register_temporary_chat_session()
@@ -4873,7 +4842,7 @@
   - _temporary_chat_key()
     > function · line 51
 - chat_variables.py
-  open-webui-main/backend/open_webui/utils/chat_variables.py · 302 lines
+  backend/open_webui/utils/chat_variables.py · 302 lines
   - ChatVariablesError
     > class · line 16
   - split_properties()
@@ -4900,7 +4869,7 @@
     > function · line 267
   - … (+2 more)
 - skill_files.py
-  open-webui-main/backend/open_webui/utils/skill_files.py · 519 lines
+  backend/open_webui/utils/skill_files.py · 519 lines
   > Portable skill snapshots. Paths are virtual; packages are never extracted to disk.
   - SkillFile
     > class · line 234
@@ -4928,7 +4897,7 @@
     > function · line 273
   - … (+8 more)
 - task.py
-  open-webui-main/backend/open_webui/utils/task.py · 452 lines
+  backend/open_webui/utils/task.py · 452 lines
   - get_system_model_id()
     > function · line 17
   - prompt_variables_template()
@@ -4955,7 +4924,7 @@
     > function · line 360
   - … (+7 more)
 - tool_calling.py
-  open-webui-main/backend/open_webui/utils/tool_calling.py · 346 lines
+  backend/open_webui/utils/tool_calling.py · 346 lines
   > Tool-call parsing, validation, and repetition checks.
   - add_tool_call_metadata()
     > Extend request-local schemas; markers identify metadata owned by the application.
@@ -4983,7 +4952,7 @@
     > function · line 149
   - … (+2 more)
 - middleware.py
-  open-webui-main/backend/open_webui/utils/middleware.py · 7304 lines
+  backend/open_webui/utils/middleware.py · 7304 lines
   - normalize_messages_for_model()
     > function · line 259
   - publish_chat_finished_event()
@@ -5010,7 +4979,7 @@
     > Split text into the paragraphs a model can cite, as (start, end) offsets.
   - … (+52 more)
 - canvases.py
-  open-webui-main/backend/open_webui/utils/canvases.py · 1635 lines
+  backend/open_webui/utils/canvases.py · 1635 lines
   > Canvas edits and reads, shared by the canvas router and the model's canvas tools.
   - CanvasOperationError
     > class · line 98
@@ -5040,9 +5009,9 @@
 - … and 40 more files
 
 ## Encryption
-1 file · 25 symbols · open-webui-main/crypto/encryption/src/
+1 file · 25 symbols · crypto/encryption/src/
 - lib.rs
-  open-webui-main/crypto/encryption/src/lib.rs · 268 lines
+  crypto/encryption/src/lib.rs · 268 lines
   - Identity
     > (derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq))
   - Binding
@@ -5069,24 +5038,55 @@
     > function · line 78
   - … (+13 more)
 
+## Project Root
+8 files · 6 symbols
+[Related: Scripts]
+- vite.config.ts
+  vite.config.ts · 102 lines
+- contribution_stats.py
+  contribution_stats.py · 73 lines
+  - is_text_file()
+    > function · line 8
+  - should_skip_file()
+    > function · line 20
+  - get_tracked_files()
+    > function · line 31
+  - main()
+    > function · line 42
+- svelte.config.js
+  svelte.config.js · 54 lines
+- tailwind.config.js
+  tailwind.config.js · 44 lines
+- i18next-parser.config.ts
+  i18next-parser.config.ts · 34 lines
+- .eslintrc.cjs
+  .eslintrc.cjs · 32 lines
+- hatch_build.py
+  hatch_build.py · 25 lines
+  - CustomBuildHook
+    > class · line 10
+    - initialize()
+- postcss.config.js
+  postcss.config.js · 6 lines
+
 ## Scripts
-6 files · 19 symbols · open-webui-main/scripts/
+6 files · 19 symbols · scripts/
 [Related: Open Webui / Utils]
 [Related: Routers]
-[Related: Src / Open Webui Main / Open Webui Main]
+[Related: Src / Lib]
 - build-info.js
-  open-webui-main/scripts/build-info.js · 44 lines
+  scripts/build-info.js · 44 lines
   - resolveBuildInfo()
     > function · line 6
     - git()
 - third-party-notices.js
-  open-webui-main/scripts/third-party-notices.js · 116 lines
+  scripts/third-party-notices.js · 116 lines
   - resolveThirdPartyNotices()
     > Third-party code shipped in Open WebUI: `notices` are shown in Settings > About, and
     - read()
     - header()
 - prepare-pyodide.js
-  open-webui-main/scripts/prepare-pyodide.js · 258 lines
+  scripts/prepare-pyodide.js · 258 lines
   - initNetworkProxyFromEnv()
     > Loading network proxy configurations from the environment variables.
   - downloadPackages()
@@ -5098,14 +5098,14 @@
   - verifyBundledWheels()
     > A package with no bundled wheel is installed from PyPI in the user's browser instead.
 - encryption/build.py
-  open-webui-main/scripts/encryption/build.py · 139 lines
+  scripts/encryption/build.py · 139 lines
   > Manual artifact release only; never invoked by the application build.
   - run()
     > function · line 17
   - download()
     > function · line 55
 - i18n/check.mjs
-  open-webui-main/scripts/i18n/check.mjs · 127 lines
+  scripts/i18n/check.mjs · 127 lines
   - interpolation()
     > @param {string} text */
   - validateTranslation()
@@ -5117,19 +5117,19 @@
     - readCatalog()
       > @param {string} locale @returns {Record<string, string>} */
 - encryption/artifact.mjs
-  open-webui-main/scripts/encryption/artifact.mjs · 75 lines
+  scripts/encryption/artifact.mjs · 75 lines
   - hash()
     > function · line 9
   - files()
     > function · line 10
 
-## Open Webui Main / Open Webui Main
-5 files · 36 symbols · open-webui-main/src/
-[Related: Src / Open Webui Main / Open Webui Main]
-[Related: Src / Lib / Open Webui Main / Utils]
+## Src
+5 files · 36 symbols · src/
+[Related: Src / Lib]
+[Related: Src / Lib / Utils]
 [Related: Routers]
 - lib/apis/index.ts
-  open-webui-main/src/lib/apis/index.ts · 1381 lines
+  src/lib/apis/index.ts · 1381 lines
   - getModels()
     > Let every request reach its destination,
   - unloadModel()
@@ -5156,23 +5156,23 @@
     > function · line 430
   - … (+22 more)
 - lib/constants/permissions.ts
-  open-webui-main/src/lib/constants/permissions.ts · 94 lines
+  src/lib/constants/permissions.ts · 94 lines
 - routes/(app)/folders/(folderId)/+page.ts
-  open-webui-main/src/routes/(app)/folders/(folderId)/+page.ts · 18 lines
+  src/routes/(app)/folders/(folderId)/+page.ts · 18 lines
   - load()
     > function · line 6
 - routes/(app)/home/+page.ts
-  open-webui-main/src/routes/(app)/home/+page.ts · 7 lines
+  src/routes/(app)/home/+page.ts · 7 lines
   - load()
     > function · line 4
 - routes/+layout.js
-  open-webui-main/src/routes/+layout.js · 6 lines
+  src/routes/+layout.js · 6 lines
 
-## Open Webui Main / Open Webui Main
-7 files · 29 symbols · open-webui-main/src/
+## Src
+7 files · 29 symbols · src/
 [Related: Encryption]
 - lib/encryption/client.ts
-  open-webui-main/src/lib/encryption/client.ts · 498 lines
+  src/lib/encryption/client.ts · 498 lines
   - Conversation
     > class · line 76
     - update()
@@ -5195,13 +5195,13 @@
   - request()
     > function · line 62
 - lib/dayjs.js
-  open-webui-main/src/lib/dayjs.js · 133 lines
+  src/lib/dayjs.js · 133 lines
   - getDayjsLocale()
     > @param {string | undefined} language */
   - loadDayjsLocale()
     > Load the locale for a language, then return the name to pass to dayjs.locale().
 - lib/shortcuts.ts
-  open-webui-main/src/lib/shortcuts.ts · 605 lines
+  src/lib/shortcuts.ts · 605 lines
   - isConfigurableShortcut()
     > function · line 169
   - loadKeybindings()
@@ -5219,21 +5219,21 @@
   - matchKeybinding()
     > function · line 270
 - lib/constants.ts
-  open-webui-main/src/lib/constants.ts · 144 lines
+  src/lib/constants.ts · 144 lines
 - lib/types/index.ts
-  open-webui-main/src/lib/types/index.ts · 69 lines
+  src/lib/types/index.ts · 69 lines
 - lib/encryption/worker.ts
-  open-webui-main/src/lib/encryption/worker.ts · 43 lines
+  src/lib/encryption/worker.ts · 43 lines
 - lib/index.ts
-  open-webui-main/src/lib/index.ts · 2 lines
+  src/lib/index.ts · 2 lines
 
-## Open Webui Main / Open Webui Main
-8 files · 55 symbols · open-webui-main/src/
+## Src
+8 files · 55 symbols · src/
 [Related: Routers]
-[Related: Src / Open Webui Main / Open Webui Main]
-[Related: Open Webui Main / Open Webui Main]
+[Related: Src / Lib]
+[Related: Src]
 - lib/pyodide/pyodideSandboxHost.ts
-  open-webui-main/src/lib/pyodide/pyodideSandboxHost.ts · 292 lines
+  src/lib/pyodide/pyodideSandboxHost.ts · 292 lines
   - PyodideSandboxHost
     > class · line 199
     - postMessage()
@@ -5245,7 +5245,7 @@
     > function · line 12
     - loadRuntime()
 - lib/apis/apps/index.ts
-  open-webui-main/src/lib/apis/apps/index.ts · 271 lines
+  src/lib/apis/apps/index.ts · 271 lines
   - getApps()
     > function · line 31
   - getAppById()
@@ -5263,17 +5263,17 @@
   - createAppInteraction()
     > function · line 239
 - lib/apis/activity/index.ts
-  open-webui-main/src/lib/apis/activity/index.ts · 84 lines
+  src/lib/apis/activity/index.ts · 84 lines
   - getActivity()
     > function · line 38
   - getWaitingChats()
     > function · line 71
 - lib/i18n/settings-translations.ts
-  open-webui-main/src/lib/i18n/settings-translations.ts · 20 lines
+  src/lib/i18n/settings-translations.ts · 20 lines
   - assembleSettingsTranslations()
     > Only semantic settings keys get this fallback; other translations keep their existing behavior. */
 - lib/apis/artifacts/index.ts
-  open-webui-main/src/lib/apis/artifacts/index.ts · 210 lines
+  src/lib/apis/artifacts/index.ts · 210 lines
   - request()
     > Throws the server's `detail`, as the other API clients do, so callers can toast it.
   - searchArtifacts()
@@ -5300,7 +5300,7 @@
     > function · line 147
   - … (+7 more)
 - lib/apis/audio/index.ts
-  open-webui-main/src/lib/apis/audio/index.ts · 209 lines
+  src/lib/apis/audio/index.ts · 209 lines
   - getAudioConfig()
     > function · line 3
   - updateAudioConfig()
@@ -5314,7 +5314,7 @@
   - getVoices()
     > function · line 182
 - lib/i18n/index.ts
-  open-webui-main/src/lib/i18n/index.ts · 174 lines
+  src/lib/i18n/index.ts · 174 lines
   - loadBundledResource()
     > function · line 20
   - loadResource()
@@ -5336,17 +5336,17 @@
   - changeLanguage()
     > function · line 161
 - lib/pyodide/createPyodideWorker.ts
-  open-webui-main/src/lib/pyodide/createPyodideWorker.ts · 11 lines
+  src/lib/pyodide/createPyodideWorker.ts · 11 lines
   - createPyodideWorker()
     > function · line 7
 
-## Open Webui Main / Open Webui Main
-8 files · 144 symbols · open-webui-main/src/
+## Src
+8 files · 144 symbols · src/
 [Related: Routers]
-[Related: Src / Lib / Open Webui Main / Utils]
-[Related: Src / Open Webui Main / Open Webui Main]
+[Related: Src / Lib / Utils]
+[Related: Src / Lib]
 - lib/apis/channels/index.ts
-  open-webui-main/src/lib/apis/channels/index.ts · 1080 lines
+  src/lib/apis/channels/index.ts · 1080 lines
   - createNewChannel()
     > function · line 15
   - getChannels()
@@ -5373,7 +5373,7 @@
     > function · line 405
   - … (+18 more)
 - lib/apis/configs/index.ts
-  open-webui-main/src/lib/apis/configs/index.ts · 738 lines
+  src/lib/apis/configs/index.ts · 738 lines
   - setInterfaceVisibility()
     > function · line 5
   - importConfig()
@@ -5400,7 +5400,7 @@
     > function · line 301
   - … (+17 more)
 - lib/apis/calendar/index.ts
-  open-webui-main/src/lib/apis/calendar/index.ts · 764 lines
+  src/lib/apis/calendar/index.ts · 764 lines
   - getCalendars()
     > function · line 77
   - createCalendar()
@@ -5427,7 +5427,7 @@
     > function · line 425
   - … (+10 more)
 - lib/apis/automations/index.ts
-  open-webui-main/src/lib/apis/automations/index.ts · 555 lines
+  src/lib/apis/automations/index.ts · 555 lines
   - startsNew()
     > Whether each run starts a new chat (or channel thread); targets saved before the option existed do. */
   - repliesInThread()
@@ -5454,7 +5454,7 @@
     > function · line 354
   - … (+6 more)
 - lib/apis/files/index.ts
-  open-webui-main/src/lib/apis/files/index.ts · 480 lines
+  src/lib/apis/files/index.ts · 480 lines
   - FileContentError
     > class · line 426
   - uploadFile()
@@ -5481,7 +5481,7 @@
     > function · line 231
   - … (+10 more)
 - lib/apis/evaluations/index.ts
-  open-webui-main/src/lib/apis/evaluations/index.ts · 304 lines
+  src/lib/apis/evaluations/index.ts · 304 lines
   - getLeaderboard()
     > function · line 3
   - getModelHistory()
@@ -5501,7 +5501,7 @@
   - deleteFeedbackById()
     > function · line 277
 - lib/apis/canvases/index.ts
-  open-webui-main/src/lib/apis/canvases/index.ts · 198 lines
+  src/lib/apis/canvases/index.ts · 198 lines
   - request()
     > Throws the server's `detail`, as the other API clients do, so callers can toast it.
   - searchCanvases()
@@ -5523,7 +5523,7 @@
   - deleteCanvasById()
     > function · line 196
 - lib/apis/comments/index.ts
-  open-webui-main/src/lib/apis/comments/index.ts · 94 lines
+  src/lib/apis/comments/index.ts · 94 lines
   - CommentError
     > class · line 53
   - commentsRequest()
@@ -5533,11 +5533,11 @@
   - getComments()
     > function · line 90
 
-## Src / Open Webui Main / Open Webui Main
-4 files · 55 symbols · open-webui-main/src/lib/
+## Src / Lib
+4 files · 55 symbols · src/lib/
 [Related: Routers]
 - apis/folders/index.ts
-  open-webui-main/src/lib/apis/folders/index.ts · 581 lines
+  src/lib/apis/folders/index.ts · 581 lines
   - createNewFolder()
     > function · line 10
   - getActiveFolders()
@@ -5564,7 +5564,7 @@
     > function · line 395
   - … (+4 more)
 - apis/functions/index.ts
-  open-webui-main/src/lib/apis/functions/index.ts · 622 lines
+  src/lib/apis/functions/index.ts · 622 lines
   - createNewFunction()
     > function · line 3
   - getFunctions()
@@ -5591,7 +5591,7 @@
     > function · line 356
   - … (+10 more)
 - apis/groups/index.ts
-  open-webui-main/src/lib/apis/groups/index.ts · 313 lines
+  src/lib/apis/groups/index.ts · 313 lines
   - createNewGroup()
     > function · line 3
   - getGroups()
@@ -5613,7 +5613,7 @@
   - getGroupMembers()
     > function · line 299
 - apis/images/index.ts
-  open-webui-main/src/lib/apis/images/index.ts · 257 lines
+  src/lib/apis/images/index.ts · 257 lines
   - getConfig()
     > function · line 3
   - updateConfig()
@@ -5629,12 +5629,12 @@
   - imageEdits()
     > function · line 206
 
-## Src / Open Webui Main / Open Webui Main
-4 files · 86 symbols · open-webui-main/src/lib/
+## Src / Lib
+4 files · 86 symbols · src/lib/
 [Related: Routers]
-[Related: Src / Lib / Open Webui Main / Utils]
+[Related: Src / Lib / Utils]
 - apis/notes/index.ts
-  open-webui-main/src/lib/apis/notes/index.ts · 789 lines
+  src/lib/apis/notes/index.ts · 789 lines
   - updateNotePages()
     > function · line 33
   - createNewNote()
@@ -5661,7 +5661,7 @@
     > function · line 437
   - … (+13 more)
 - apis/knowledge/index.ts
-  open-webui-main/src/lib/apis/knowledge/index.ts · 1224 lines
+  src/lib/apis/knowledge/index.ts · 1224 lines
   - validateKnowledgeUpload()
     > function · line 8
   - createNewKnowledge()
@@ -5688,7 +5688,7 @@
     > function · line 336
   - … (+24 more)
 - apis/models/index.ts
-  open-webui-main/src/lib/apis/models/index.ts · 576 lines
+  src/lib/apis/models/index.ts · 576 lines
   - exportModels()
     > function · line 3
   - getModelItems()
@@ -5715,7 +5715,7 @@
     > function · line 359
   - … (+7 more)
 - apis/memories/index.ts
-  open-webui-main/src/lib/apis/memories/index.ts · 206 lines
+  src/lib/apis/memories/index.ts · 206 lines
   - getMemories()
     > function · line 3
   - addNewMemory()
@@ -5729,11 +5729,11 @@
   - deleteMemoriesByUserId()
     > function · line 175
 
-## Src / Open Webui Main / Open Webui Main
-4 files · 51 symbols · open-webui-main/src/lib/
+## Src / Lib
+4 files · 51 symbols · src/lib/
 [Related: Routers]
 - apis/openai/index.ts
-  open-webui-main/src/lib/apis/openai/index.ts · 439 lines
+  src/lib/apis/openai/index.ts · 439 lines
   - getErrorMessage()
     > function · line 3
   - getOpenAIConfig()
@@ -5760,7 +5760,7 @@
     > function · line 347
   - … (+2 more)
 - apis/pins/index.ts
-  open-webui-main/src/lib/apis/pins/index.ts · 99 lines
+  src/lib/apis/pins/index.ts · 99 lines
   - getPins()
     > What the user pinned and can still open, oldest first. Pinned chats come with the chats.
   - pinResource()
@@ -5768,7 +5768,7 @@
   - unpinResource()
     > function · line 72
 - apis/prompts/index.ts
-  open-webui-main/src/lib/apis/prompts/index.ts · 631 lines
+  src/lib/apis/prompts/index.ts · 631 lines
   - createNewPrompt()
     > function · line 50
   - getPrompts()
@@ -5795,7 +5795,7 @@
     > function · line 433
   - … (+5 more)
 - apis/ollama/index.ts
-  open-webui-main/src/lib/apis/ollama/index.ts · 535 lines
+  src/lib/apis/ollama/index.ts · 535 lines
   - verifyOllamaConnection()
     > function · line 3
   - getOllamaConfig()
@@ -5822,11 +5822,11 @@
     > function · line 348
   - … (+5 more)
 
-## Src / Open Webui Main / Open Webui Main
-4 files · 61 symbols · open-webui-main/src/lib/
+## Src / Lib
+4 files · 61 symbols · src/lib/
 [Related: Routers]
 - apis/retrieval/index.ts
-  open-webui-main/src/lib/apis/retrieval/index.ts · 724 lines
+  src/lib/apis/retrieval/index.ts · 724 lines
   - getRAGConfig()
     > function · line 3
   - updateRAGConfig()
@@ -5853,7 +5853,7 @@
     > function · line 426
   - … (+9 more)
 - apis/skills/index.ts
-  open-webui-main/src/lib/apis/skills/index.ts · 476 lines
+  src/lib/apis/skills/index.ts · 476 lines
   - createNewSkill()
     > function · line 3
   - getSkills()
@@ -5880,7 +5880,7 @@
     > function · line 376
   - … (+12 more)
 - apis/runtimes/index.ts
-  open-webui-main/src/lib/apis/runtimes/index.ts · 149 lines
+  src/lib/apis/runtimes/index.ts · 149 lines
   - getRuntimes()
     > function · line 64
   - probeRuntimes()
@@ -5907,15 +5907,15 @@
     > function · line 138
   - … (+3 more)
 - apis/search/index.ts
-  open-webui-main/src/lib/apis/search/index.ts · 37 lines
+  src/lib/apis/search/index.ts · 37 lines
   - searchWorkspace()
     > function · line 24
 
-## Src / Open Webui Main / Open Webui Main
-4 files · 58 symbols · open-webui-main/src/lib/
+## Src / Lib
+4 files · 58 symbols · src/lib/
 [Related: Routers]
 - apis/tools/index.ts
-  open-webui-main/src/lib/apis/tools/index.ts · 605 lines
+  src/lib/apis/tools/index.ts · 605 lines
   - toggleToolById()
     > function · line 3
   - createNewTool()
@@ -5942,7 +5942,7 @@
     > function · line 315
   - … (+10 more)
 - apis/tasks/index.ts
-  open-webui-main/src/lib/apis/tasks/index.ts · 188 lines
+  src/lib/apis/tasks/index.ts · 188 lines
   - request()
     > Throws the server's `detail`, as the other API clients do, so callers can toast it.
   - getTasks()
@@ -5969,7 +5969,7 @@
     > Only the fields given change; null clears one.
   - … (+3 more)
 - apis/teams/index.ts
-  open-webui-main/src/lib/apis/teams/index.ts · 152 lines
+  src/lib/apis/teams/index.ts · 152 lines
   - request()
     > Throws the server's `detail`, as the other API clients do, so callers can toast it.
   - getTeams()
@@ -5996,7 +5996,7 @@
     > function · line 135
   - … (+5 more)
 - apis/streaming/index.ts
-  open-webui-main/src/lib/apis/streaming/index.ts · 143 lines
+  src/lib/apis/streaming/index.ts · 143 lines
   - createOpenAITextStream()
     > createOpenAITextStream takes a responseBody with a SSE response,
   - openAIStreamToIterator()
@@ -6006,13 +6006,13 @@
   - sleep()
     > function · line 142
 
-## Src / Open Webui Main / Open Webui Main
-4 files · 46 symbols · open-webui-main/src/lib/
-[Related: Src / Lib / Open Webui Main / Utils]
+## Src / Lib
+4 files · 46 symbols · src/lib/
+[Related: Src / Lib / Utils]
 [Related: Routers]
-[Related: Src / Open Webui Main / Open Webui Main]
+[Related: Src / Lib]
 - apis/users/index.ts
-  open-webui-main/src/lib/apis/users/index.ts · 863 lines
+  src/lib/apis/users/index.ts · 863 lines
   - getUserGroups()
     > function · line 5
   - getUserDefaultPermissions()
@@ -6039,7 +6039,7 @@
     > Sets the session user's profile banner, or removes it when no image is given.
   - … (+17 more)
 - components/comments/anchors.ts
-  open-webui-main/src/lib/components/comments/anchors.ts · 225 lines
+  src/lib/components/comments/anchors.ts · 225 lines
   - contentHash()
     > function · line 16
   - middleTruncate()
@@ -6066,7 +6066,7 @@
   - highlightAnchor()
     > function · line 196
 - apis/utils/index.ts
-  open-webui-main/src/lib/apis/utils/index.ts · 99 lines
+  src/lib/apis/utils/index.ts · 99 lines
   - getGravatarUrl()
     > function · line 3
   - executeCode()
@@ -6074,15 +6074,15 @@
   - downloadDatabase()
     > function · line 64
 - components/auth/styles.ts
-  open-webui-main/src/lib/components/auth/styles.ts · 10 lines
+  src/lib/components/auth/styles.ts · 10 lines
 
-## Src / Open Webui Main / Open Webui Main
-5 files · 27 symbols · open-webui-main/src/lib/
+## Src / Lib
+5 files · 27 symbols · src/lib/
 [Related: Routers]
 [Related: Components]
-[Related: Src / Open Webui Main / Open Webui Main]
+[Related: Src / Lib]
 - workers/pyodide.worker.ts
-  open-webui-main/src/lib/workers/pyodide.worker.ts · 363 lines
+  src/lib/workers/pyodide.worker.ts · 363 lines
   - loadPyodideAndPackages()
     > function · line 20
   - ensurePyodide()
@@ -6104,7 +6104,7 @@
   - processResult()
     > function · line 318
 - utils/characters/index.ts
-  open-webui-main/src/lib/utils/characters/index.ts · 198 lines
+  src/lib/utils/characters/index.ts · 198 lines
   - parseFile()
     > function · line 3
   - parseJsonFile()
@@ -6123,7 +6123,7 @@
   - detectFormats()
     > function · line 157
 - workers/KokoroWorker.ts
-  open-webui-main/src/lib/workers/KokoroWorker.ts · 107 lines
+  src/lib/workers/KokoroWorker.ts · 107 lines
   - KokoroWorker
     > class · line 3
     - init()
@@ -6131,20 +6131,20 @@
     - processNextRequest()
     - terminate()
 - workers/kokoro.worker.ts
-  open-webui-main/src/lib/workers/kokoro.worker.ts · 59 lines
+  src/lib/workers/kokoro.worker.ts · 59 lines
 - utils/transitions/index.ts
-  open-webui-main/src/lib/utils/transitions/index.ts · 49 lines
+  src/lib/utils/transitions/index.ts · 49 lines
   - flyAndScale()
     > function · line 12
     - scaleConversion()
     - styleToString()
 
-## Src / Open Webui Main / Open Webui Main
-6 files · 71 symbols · open-webui-main/src/lib/
-[Related: Src / Lib / Open Webui Main / Utils]
+## Src / Lib
+6 files · 71 symbols · src/lib/
+[Related: Src / Lib / Utils]
 [Related: Routers]
 - components/canvas/elements.ts
-  open-webui-main/src/lib/components/canvas/elements.ts · 733 lines
+  src/lib/components/canvas/elements.ts · 733 lines
   - colorValue()
     > A preset or hex color as hex; undefined for no color, or for anything a client made up.
   - colorOf()
@@ -6172,7 +6172,7 @@
     - marker()
   - … (+24 more)
 - apis/analytics/index.ts
-  open-webui-main/src/lib/apis/analytics/index.ts · 332 lines
+  src/lib/apis/analytics/index.ts · 332 lines
   - getModelAnalytics()
     > function · line 3
   - getUserAnalytics()
@@ -6190,7 +6190,7 @@
   - getModelOverview()
     > function · line 299
 - apis/analytics/sessions.ts
-  open-webui-main/src/lib/apis/analytics/sessions.ts · 202 lines
+  src/lib/apis/analytics/sessions.ts · 202 lines
   - request()
     > function · line 91
   - getSessions()
@@ -6202,7 +6202,7 @@
   - getSessionTrace()
     > function · line 186
 - components/canvas/session.ts
-  open-webui-main/src/lib/components/canvas/session.ts · 180 lines
+  src/lib/components/canvas/session.ts · 180 lines
   - CanvasSession
     > One canvas's live document over the same socket events notes use (ydoc:document:*).
     - join()
@@ -6217,7 +6217,7 @@
   - isEmptyState()
     > function · line 12
 - apis/videos/index.ts
-  open-webui-main/src/lib/apis/videos/index.ts · 166 lines
+  src/lib/apis/videos/index.ts · 166 lines
   - getConfig()
     > function · line 3
   - updateConfig()
@@ -6229,19 +6229,19 @@
   - getVideoModels()
     > function · line 135
 - components/tasks/groups.ts
-  open-webui-main/src/lib/components/tasks/groups.ts · 153 lines
+  src/lib/components/tasks/groups.ts · 153 lines
   - groupTasks()
     > function · line 52
   - statusForCategory()
     > The status a task takes when moved into a category: its folder's first status with that glyph. */
 
-## Src / Open Webui Main / Open Webui Main
-10 files · 97 symbols · open-webui-main/src/lib/
-[Related: Src / Lib / Open Webui Main / Utils]
-[Related: Src / Open Webui Main / Open Webui Main]
+## Src / Lib
+10 files · 97 symbols · src/lib/
+[Related: Src / Lib / Utils]
+[Related: Src / Lib]
 [Related: Routers]
 - apis/chats/index.ts
-  open-webui-main/src/lib/apis/chats/index.ts · 1865 lines
+  src/lib/apis/chats/index.ts · 1865 lines
   - getErrorDetail()
     > function · line 4
   - getChatConfig()
@@ -6268,7 +6268,7 @@
     > function · line 415
   - … (+42 more)
 - components/notes/links.ts
-  open-webui-main/src/lib/components/notes/links.ts · 149 lines
+  src/lib/components/notes/links.ts · 149 lines
   - noteHref()
     > function · line 15
   - parseNoteHref()
@@ -6290,12 +6290,12 @@
     - title()
       > Display title, or null when the target is gone; undefined while it loads. */
 - components/workspace/common/versionDiff.ts
-  open-webui-main/src/lib/components/workspace/common/versionDiff.ts · 49 lines
+  src/lib/components/workspace/common/versionDiff.ts · 49 lines
   - versionDiffHunks()
     > function · line 7
     - flush()
 - apis/chats/view.ts
-  open-webui-main/src/lib/apis/chats/view.ts · 37 lines
+  src/lib/apis/chats/view.ts · 37 lines
   - ChatViewConflict
     > class · line 7
   - request()
@@ -6305,7 +6305,7 @@
   - updateChatView()
     > function · line 31
 - components/notes/utils.ts
-  open-webui-main/src/lib/components/notes/utils.ts · 333 lines
+  src/lib/components/notes/utils.ts · 333 lines
   - downloadNote()
     > function · line 14
     - pages()
@@ -6330,13 +6330,13 @@
   - contentFiles()
     > function · line 321
 - components/notes/markdown.ts
-  open-webui-main/src/lib/components/notes/markdown.ts · 92 lines
+  src/lib/components/notes/markdown.ts · 92 lines
   - escape()
     > function · line 7
   - noteMarkdownToHtml()
     > function · line 90
 - apis/notifications/index.ts
-  open-webui-main/src/lib/apis/notifications/index.ts · 82 lines
+  src/lib/apis/notifications/index.ts · 82 lines
   - jsonRequest()
     > function · line 24
   - getNotificationEvents()
@@ -6354,27 +6354,27 @@
   - testNotificationTarget()
     > function · line 80
 - apis/notifications/inbox.ts
-  open-webui-main/src/lib/apis/notifications/inbox.ts · 74 lines
+  src/lib/apis/notifications/inbox.ts · 74 lines
   - inboxRequest()
     > function · line 38
 - components/workspace/Knowledge/KnowledgeBase/types.ts
-  open-webui-main/src/lib/components/workspace/Knowledge/KnowledgeBase/types.ts · 42 lines
+  src/lib/components/workspace/Knowledge/KnowledgeBase/types.ts · 42 lines
   - fileName()
     > function · line 34
   - newViewerState()
     > function · line 36
 - components/notes/extensions.ts
-  open-webui-main/src/lib/components/notes/extensions.ts · 40 lines
+  src/lib/components/notes/extensions.ts · 40 lines
   - getNoteContentExtensions()
     > The blocks and marks only notes have. Every editor of a note needs all of them, with RichTextInput's link, image and
 
-## Src / Open Webui Main / Open Webui Main
-19 files · 211 symbols · open-webui-main/src/lib/
-[Related: Src / Lib / Open Webui Main / Utils]
-[Related: Src / Open Webui Main / Open Webui Main]
+## Src / Lib
+19 files · 211 symbols · src/lib/
+[Related: Src / Lib / Utils]
+[Related: Src / Lib]
 [Related: Routers]
 - stores/session.ts
-  open-webui-main/src/lib/stores/session.ts · 210 lines
+  src/lib/stores/session.ts · 210 lines
   - getAccessToken()
     > function · line 18
   - hasSession()
@@ -6402,7 +6402,7 @@
     > function · line 113
   - … (+5 more)
 - apis/machines/index.ts
-  open-webui-main/src/lib/apis/machines/index.ts · 1090 lines
+  src/lib/apis/machines/index.ts · 1090 lines
   - MachineRequestError
     > class · line 225
   - filesystemFile()
@@ -6430,7 +6430,7 @@
     > function · line 348
   - … (+36 more)
 - stores/folderStates.ts
-  open-webui-main/src/lib/stores/folderStates.ts · 431 lines
+  src/lib/stores/folderStates.ts · 431 lines
   - notify()
     > function · line 75
   - resourceKey()
@@ -6457,7 +6457,7 @@
     > The folder a chat is known to be in, without asking the server. */
   - … (+11 more)
 - stores/chatViewStates.ts
-  open-webui-main/src/lib/stores/chatViewStates.ts · 383 lines
+  src/lib/stores/chatViewStates.ts · 383 lines
   - key()
     > Home (no chat yet) is one entry per user, kept in memory until a chat takes it over.
   - notify()
@@ -6486,7 +6486,7 @@
     - request()
   - … (+5 more)
 - stores/chatList.ts
-  open-webui-main/src/lib/stores/chatList.ts · 274 lines
+  src/lib/stores/chatList.ts · 274 lines
   - refreshActivity()
     > function · line 47
   - setActivityView()
@@ -6515,14 +6515,14 @@
     - updateChat()
   - … (+2 more)
 - apis/auths/reauth.ts
-  open-webui-main/src/lib/apis/auths/reauth.ts · 72 lines
+  src/lib/apis/auths/reauth.ts · 72 lines
   - beginDeviceLogin()
     > function · line 13
   - confirmedPost()
     > Retry only a request the server explicitly rejected before performing the action.
     - send()
 - stores/index.ts
-  open-webui-main/src/lib/stores/index.ts · 721 lines
+  src/lib/stores/index.ts · 721 lines
   - onSocketRestored()
     > Runs when a lost connection comes back, not when it is first made.
   - isHomeOwn()
@@ -6538,7 +6538,7 @@
   - homeWidgetLabels()
     > Names of everything on Home but artifacts, which have their own, and the message box. */
 - apis/machines/socket.ts
-  open-webui-main/src/lib/apis/machines/socket.ts · 119 lines
+  src/lib/apis/machines/socket.ts · 119 lines
   - assignTerminalChat()
     > function · line 3
     - finish()
@@ -6550,14 +6550,14 @@
     > Streams use the same response bodies as their HTTP endpoints.
     - connect()
 - apis/machines/sourceText.ts
-  open-webui-main/src/lib/apis/machines/sourceText.ts · 67 lines
+  src/lib/apis/machines/sourceText.ts · 67 lines
   - checkSourceSize()
     > function · line 3
   - readSourceResponse()
     > Read complete UTF-8 source, never a truncated preview or binary placeholder. */
     - cancel()
 - stores/sessionBinding.ts
-  open-webui-main/src/lib/stores/sessionBinding.ts · 63 lines
+  src/lib/stores/sessionBinding.ts · 63 lines
   - openKeys()
     > function · line 3
   - browserKey()
@@ -6567,7 +6567,7 @@
   - signBrowserChallenge()
     > function · line 42
 - apis/machines/browser.ts
-  open-webui-main/src/lib/apis/machines/browser.ts · 43 lines
+  src/lib/apis/machines/browser.ts · 43 lines
   - getBrowserSession()
     > function · line 11
   - createBrowserSession()
@@ -6579,7 +6579,7 @@
   - browserViewUrl()
     > function · line 41
 - apis/auths/index.ts
-  open-webui-main/src/lib/apis/auths/index.ts · 645 lines
+  src/lib/apis/auths/index.ts · 645 lines
   - getAdminDetails()
     > function · line 10
   - getAdminConfig()
@@ -6606,7 +6606,7 @@
     > function · line 299
   - … (+11 more)
 - apis/machines/git.ts
-  open-webui-main/src/lib/apis/machines/git.ts · 241 lines
+  src/lib/apis/machines/git.ts · 241 lines
   - gitRemoteWebUrl()
     > function · line 53
   - gitRequest()
@@ -6629,7 +6629,7 @@
     - needsGitSignIn()
       > Git's own messages when a host wants a sign-in it doesn't have.
 - apis/machines/recentFolders.ts
-  open-webui-main/src/lib/apis/machines/recentFolders.ts · 78 lines
+  src/lib/apis/machines/recentFolders.ts · 78 lines
   - historyDirectory()
     > function · line 10
   - loadRecentFolders()
@@ -6637,7 +6637,7 @@
   - rememberRecentFolder()
     > function · line 59
 - apis/machines/events.ts
-  open-webui-main/src/lib/apis/machines/events.ts · 76 lines
+  src/lib/apis/machines/events.ts · 76 lines
   - watchMachineEvents()
     > function · line 4
     - connect()
@@ -6646,7 +6646,7 @@
   - watchMachinePorts()
     > function · line 62
 - stores/pins.ts
-  open-webui-main/src/lib/stores/pins.ts · 76 lines
+  src/lib/stores/pins.ts · 76 lines
   - refreshPins()
     > function · line 11
   - isPinned()
@@ -6656,7 +6656,7 @@
   - togglePin()
     > function · line 65
 - stores/chatCache.ts
-  open-webui-main/src/lib/stores/chatCache.ts · 42 lines
+  src/lib/stores/chatCache.ts · 42 lines
   - cacheChat()
     > function · line 11
   - requestChat()
@@ -6664,23 +6664,23 @@
   - getCachedChat()
     > function · line 31
 - apis/auths/mfa.ts
-  open-webui-main/src/lib/apis/auths/mfa.ts · 40 lines
+  src/lib/apis/auths/mfa.ts · 40 lines
   - mfaRequest()
     > function · line 10
 - stores/inbox.ts
-  open-webui-main/src/lib/stores/inbox.ts · 21 lines
+  src/lib/stores/inbox.ts · 21 lines
   - setInboxCount()
     > function · line 7
   - refreshInboxCount()
     > function · line 12
 
 ## Components
-30 files · 219 symbols · open-webui-main/src/lib/components/
-[Related: Src / Lib / Open Webui Main / Utils]
-[Related: Src / Open Webui Main / Open Webui Main]
-[Related: Src / Open Webui Main / Open Webui Main]
+30 files · 219 symbols · src/lib/components/
+[Related: Src / Lib / Utils]
+[Related: Src / Lib]
+[Related: Src / Lib]
 - common/RichTextInput/Math.ts
-  open-webui-main/src/lib/components/common/RichTextInput/Math.ts · 147 lines
+  src/lib/components/common/RichTextInput/Math.ts · 147 lines
   - loadKatex()
     > function · line 4
   - render()
@@ -6690,7 +6690,7 @@
   - commit()
     > function · line 40
 - chat/Messages/agentViews.ts
-  open-webui-main/src/lib/components/chat/Messages/agentViews.ts · 451 lines
+  src/lib/components/chat/Messages/agentViews.ts · 451 lines
   - obj()
     > function · line 27
   - list()
@@ -6722,7 +6722,7 @@
     - fileName()
     - … (+3 more)
 - chat/Messages/diff.ts
-  open-webui-main/src/lib/components/chat/Messages/diff.ts · 144 lines
+  src/lib/components/chat/Messages/diff.ts · 144 lines
   - parseDiffRows()
     > function · line 11
   - emphasizePair()
@@ -6730,7 +6730,7 @@
   - reverseGitDiff()
     > Reverse a Git patch against the saved file, leaving the editor's unsaved buffer alone.
 - chat/Messages/structuredOutput.ts
-  open-webui-main/src/lib/components/chat/Messages/structuredOutput.ts · 1042 lines
+  src/lib/components/chat/Messages/structuredOutput.ts · 1042 lines
   - getTextFromParts()
     > function · line 139
   - stringifyAttribute()
@@ -6763,7 +6763,7 @@
     - buildOutputDisplayItems()
     - … (+13 more)
 - chat/Tabs/tabs.ts
-  open-webui-main/src/lib/components/chat/Tabs/tabs.ts · 364 lines
+  src/lib/components/chat/Tabs/tabs.ts · 364 lines
   - createTabsState()
     > function · line 84
   - normalizeChatTab()
@@ -6790,7 +6790,7 @@
     > function · line 259
   - … (+5 more)
 - chat/Tabs/gitPanel.ts
-  open-webui-main/src/lib/components/chat/Tabs/gitPanel.ts · 189 lines
+  src/lib/components/chat/Tabs/gitPanel.ts · 189 lines
   - relativeTime()
     > function · line 10
   - checkName()
@@ -6817,7 +6817,7 @@
     > function · line 139
   - … (+2 more)
 - common/diffEditorAlignment.ts
-  open-webui-main/src/lib/components/common/diffEditorAlignment.ts · 141 lines
+  src/lib/components/common/diffEditorAlignment.ts · 141 lines
   - RowSpacer
     > class · line 15
     - eq()
@@ -6834,7 +6834,7 @@
     - previous()
     - apply()
 - common/RichTextInput/Collaboration.ts
-  open-webui-main/src/lib/components/common/RichTextInput/Collaboration.ts · 642 lines
+  src/lib/components/common/RichTextInput/Collaboration.ts · 642 lines
   - SocketIOCollaborationProvider
     > Collaborative editing for one editor. Editors showing the same document on
     - revealCursor()
@@ -6877,7 +6877,7 @@
   - generateUserColor()
     > function · line 33
 - common/RichTextInput/listDragHandlePlugin.js
-  open-webui-main/src/lib/components/common/RichTextInput/listDragHandlePlugin.js · 579 lines
+  src/lib/components/common/RichTextInput/listDragHandlePlugin.js · 579 lines
   - moveBlock()
     > @param {Pick<import('prosemirror-view').EditorView, 'state' | 'dispatch' | 'editable' | 'focus'>} view
   - listDragHandlePlugin()
@@ -6894,7 +6894,7 @@
     - findListItemAround()
     - … (+13 more)
 - common/diffEditor.ts
-  open-webui-main/src/lib/components/common/diffEditor.ts · 454 lines
+  src/lib/components/common/diffEditor.ts · 454 lines
   - DiffEditorView
     > The existing row alignment owns spacing; MergeView's second spacer pass would fight it.
     - syncScroll()
@@ -6929,13 +6929,13 @@
     > function · line 284
   - … (+2 more)
 - chat/Messages/builtinToolLabels.ts
-  open-webui-main/src/lib/components/chat/Messages/builtinToolLabels.ts · 307 lines
+  src/lib/components/chat/Messages/builtinToolLabels.ts · 307 lines
   - labels()
     > function · line 13
   - toolCallLabel()
     > The label for a tool call: a fixed failure label for builtins, else the model's label,
 - common/RichTextInput/AutoCompletion.js
-  open-webui-main/src/lib/components/common/RichTextInput/AutoCompletion.js · 303 lines
+  src/lib/components/common/RichTextInput/AutoCompletion.js · 303 lines
   - getFollowUpSuggestion()
     > function · line 20
   - setFollowUpSuggestion()
@@ -6945,7 +6945,7 @@
   - handleAICompletion()
     > function · line 95
 - common/RichTextInput/NoteLink.ts
-  open-webui-main/src/lib/components/common/RichTextInput/NoteLink.ts · 239 lines
+  src/lib/components/common/RichTextInput/NoteLink.ts · 239 lines
   - targetFromElement()
     > function · line 25
   - render()
@@ -6953,13 +6953,13 @@
   - linkText()
     > function · line 179
 - common/RichTextInput/Image/image.ts
-  open-webui-main/src/lib/components/common/RichTextInput/Image/image.ts · 195 lines
+  src/lib/components/common/RichTextInput/Image/image.ts · 195 lines
 - common/RichTextInput/FileAttachment.ts
-  open-webui-main/src/lib/components/common/RichTextInput/FileAttachment.ts · 175 lines
+  src/lib/components/common/RichTextInput/FileAttachment.ts · 175 lines
   - create()
     > function · line 85
 - common/RichTextInput/Callout.ts
-  open-webui-main/src/lib/components/common/RichTextInput/Callout.ts · 166 lines
+  src/lib/components/common/RichTextInput/Callout.ts · 166 lines
   - set()
     > function · line 82
   - props()
@@ -6967,48 +6967,48 @@
   - render()
     > function · line 115
 - chat/FileNav/fileIcon.ts
-  open-webui-main/src/lib/components/chat/FileNav/fileIcon.ts · 164 lines
+  src/lib/components/chat/FileNav/fileIcon.ts · 164 lines
   - fileIconName()
     > function · line 6
 - common/RichTextInput/NoteEmbed.ts
-  open-webui-main/src/lib/components/common/RichTextInput/NoteEmbed.ts · 142 lines
+  src/lib/components/common/RichTextInput/NoteEmbed.ts · 142 lines
   - embeddedContent()
     > The JSON an embed shows: a whole page, a block, or a heading with its section. */
     - siblings()
   - render()
     > function · line 87
 - common/RichTextInput/suggestions.ts
-  open-webui-main/src/lib/components/common/RichTextInput/suggestions.ts · 136 lines
+  src/lib/components/common/RichTextInput/suggestions.ts · 136 lines
   - getSuggestionRenderer()
     > function · line 5
 - common/RichTextInput/BlockId.ts
-  open-webui-main/src/lib/components/common/RichTextInput/BlockId.ts · 69 lines
+  src/lib/components/common/RichTextInput/BlockId.ts · 69 lines
 - common/RichTextInput/Hashtag.ts
-  open-webui-main/src/lib/components/common/RichTextInput/Hashtag.ts · 69 lines
+  src/lib/components/common/RichTextInput/Hashtag.ts · 69 lines
   - decorate()
     > function · line 10
 - common/RichTextInput/Footnote.ts
-  open-webui-main/src/lib/components/common/RichTextInput/Footnote.ts · 66 lines
+  src/lib/components/common/RichTextInput/Footnote.ts · 66 lines
 - common/diffEditorHistory.ts
-  open-webui-main/src/lib/components/common/diffEditorHistory.ts · 49 lines
+  src/lib/components/common/diffEditorHistory.ts · 49 lines
   - DiffUndoHistory
     > Keep the panes' native undo groups in chronological order.
     - nextSide()
     - extension()
     - record()
 - chat/threads.ts
-  open-webui-main/src/lib/components/chat/threads.ts · 44 lines
+  src/lib/components/chat/threads.ts · 44 lines
   - createChatThreads()
     > A chat's subagents, background commands and timers, kept current while anything reads them. */
     - reload()
     - onEvent()
 - chat/Messages/machinePaths.ts
-  open-webui-main/src/lib/components/chat/Messages/machinePaths.ts · 41 lines
+  src/lib/components/chat/Messages/machinePaths.ts · 41 lines
   - isMachinePath()
     > function · line 18
     - linkMachinePaths()
 - chat/Placeholder/folderChat.ts
-  open-webui-main/src/lib/components/chat/Placeholder/folderChat.ts · 40 lines
+  src/lib/components/chat/Placeholder/folderChat.ts · 40 lines
   - wantsBrowserTab()
     > function · line 8
   - markRead()
@@ -7016,29 +7016,29 @@
   - openFolderChat()
     > Opens a chat from the folder view in an internal tab beside it, the same way mention
 - chat/FileNav/gitTreeStatus.ts
-  open-webui-main/src/lib/components/chat/FileNav/gitTreeStatus.ts · 38 lines
+  src/lib/components/chat/FileNav/gitTreeStatus.ts · 38 lines
   - gitTreePath()
     > function · line 3
   - gitTreeStatus()
     > function · line 20
 - common/RichTextInput/commands.ts
-  open-webui-main/src/lib/components/common/RichTextInput/commands.ts · 27 lines
+  src/lib/components/common/RichTextInput/commands.ts · 27 lines
 - chat/context.ts
-  open-webui-main/src/lib/components/chat/context.ts · 15 lines
+  src/lib/components/chat/context.ts · 15 lines
   - setChatContext()
     > function · line 5
   - getChatContext()
     > The enclosing chat's state, or the main chat's stores outside any chat. */
 - common/RichTextInput/Image/index.ts
-  open-webui-main/src/lib/components/common/RichTextInput/Image/index.ts · 6 lines
+  src/lib/components/common/RichTextInput/Image/index.ts · 6 lines
 
-## Src / Lib / Open Webui Main / Utils
-56 files · 447 symbols · open-webui-main/src/lib/utils/
+## Src / Lib / Utils
+56 files · 447 symbols · src/lib/utils/
 [Related: Routers]
-[Related: Src / Open Webui Main / Open Webui Main]
-[Related: Src / Lib / Open Webui Main / Utils]
+[Related: Src / Lib]
+[Related: Src / Lib / Utils]
 - index.ts
-  open-webui-main/src/lib/utils/index.ts · 2806 lines
+  src/lib/utils/index.ts · 2806 lines
   - resolveDefaultModelIds()
     > function · line 34
   - sleep()
@@ -7065,7 +7065,7 @@
     > function · line 185
   - … (+75 more)
 - machines.ts
-  open-webui-main/src/lib/utils/machines.ts · 74 lines
+  src/lib/utils/machines.ts · 74 lines
   - selectMachine()
     > Select a chat's machine at once, saving it to the chat in the background.
   - machineIdOf()
@@ -7083,7 +7083,7 @@
   - machineEventName()
     > Machine events were sent as terminal:*. Returns the event name without either prefix. */
 - chatId.ts
-  open-webui-main/src/lib/utils/chatId.ts · 30 lines
+  src/lib/utils/chatId.ts · 30 lines
   - createTemporaryChatId()
     > function · line 8
   - isTemporaryChatId()
@@ -7095,7 +7095,7 @@
   - isFolderSessionId()
     > function · line 28
 - pptxToHtml.ts
-  open-webui-main/src/lib/utils/pptxToHtml.ts · 1264 lines
+  src/lib/utils/pptxToHtml.ts · 1264 lines
   - emuToPx()
     > function · line 13
   - parseEmu()
@@ -7122,7 +7122,7 @@
     > function · line 158
   - … (+38 more)
 - folders.ts
-  open-webui-main/src/lib/utils/folders.ts · 187 lines
+  src/lib/utils/folders.ts · 187 lines
   - customStatuses()
     > function · line 44
   - statusDefs()
@@ -7142,11 +7142,11 @@
   - isChatUnread()
     > function · line 185
 - ui-visibility.ts
-  open-webui-main/src/lib/utils/ui-visibility.ts · 137 lines
+  src/lib/utils/ui-visibility.ts · 137 lines
   - isControlVisible()
     > function · line 135
 - tags.ts
-  open-webui-main/src/lib/utils/tags.ts · 60 lines
+  src/lib/utils/tags.ts · 60 lines
   - getTagName()
     > function · line 3
   - normalizeTags()
@@ -7158,11 +7158,11 @@
   - tagDot()
     > function · line 59
 - safeImageUrl.ts
-  open-webui-main/src/lib/utils/safeImageUrl.ts · 41 lines
+  src/lib/utils/safeImageUrl.ts · 41 lines
   - safeImageUrl()
     > Validates an image URL against an allowlist of safe patterns and returns
 - pdf.ts
-  open-webui-main/src/lib/utils/pdf.ts · 230 lines
+  src/lib/utils/pdf.ts · 230 lines
   - saveElementPdf()
     > Draws one page at a time so no canvas exceeds the browser's size limit.
     - collectBlocks()
@@ -7176,7 +7176,7 @@
   - saveTextPdf()
     > function · line 187
 - codeHighlight.ts
-  open-webui-main/src/lib/utils/codeHighlight.ts · 203 lines
+  src/lib/utils/codeHighlight.ts · 203 lines
   - extToLang()
     > Resolve a file extension to a Shiki language id, or null if not supported.
   - languageForFilePath()
@@ -7188,14 +7188,14 @@
   - highlightCodeBlock()
     > Highlight a Markdown fence, falling back to plain text for unknown language tags. */
 - voice-avatar-animation.ts
-  open-webui-main/src/lib/utils/voice-avatar-animation.ts · 196 lines
+  src/lib/utils/voice-avatar-animation.ts · 196 lines
   - validateAnimation()
     > function · line 11
     - visit()
   - loadBodyAnimation()
     > function · line 162
 - voice-avatar.ts
-  open-webui-main/src/lib/utils/voice-avatar.ts · 159 lines
+  src/lib/utils/voice-avatar.ts · 159 lines
   - avatarAssetIds()
     > function · line 7
   - routeAvatarAnimation()
@@ -7205,7 +7205,7 @@
   - validateAvatar()
     > function · line 134
 - hash.ts
-  open-webui-main/src/lib/utils/hash.ts · 132 lines
+  src/lib/utils/hash.ts · 132 lines
   - computeFileHash()
     > Compute SHA-256 checksum of a File.
   - hexEncode()
@@ -7215,7 +7215,7 @@
   - sha256Fallback()
     > function · line 47
 - settings-access.ts
-  open-webui-main/src/lib/utils/settings-access.ts · 114 lines
+  src/lib/utils/settings-access.ts · 114 lines
   - canEditSystemPrompt()
     > function · line 4
   - canEditParameters()
@@ -7242,7 +7242,7 @@
     > function · line 34
   - … (+1 more)
 - settings-search.ts
-  open-webui-main/src/lib/utils/settings-search.ts · 87 lines
+  src/lib/utils/settings-search.ts · 87 lines
   - normalizeSettingsSearch()
     > function · line 14
   - buildSettingsSearchIndex()
@@ -7251,7 +7251,7 @@
   - searchSettingsTabs()
     > function · line 75
 - translationDictionary.ts
-  open-webui-main/src/lib/utils/translationDictionary.ts · 80 lines
+  src/lib/utils/translationDictionary.ts · 80 lines
   - placeholders()
     > function · line 1
   - validateDictionary()
@@ -7263,7 +7263,7 @@
   - entriesToI18n()
     > function · line 57
 - tasks.ts
-  open-webui-main/src/lib/utils/tasks.ts · 79 lines
+  src/lib/utils/tasks.ts · 79 lines
   - defaultTaskStatuses()
     > The workflow of a folder without statuses of its own (DEFAULT_TASK_STATUSES in models/tasks.py).
   - taskStatuses()
@@ -7283,7 +7283,7 @@
   - formatDue()
     > function · line 77
 - theme.ts
-  open-webui-main/src/lib/utils/theme.ts · 68 lines
+  src/lib/utils/theme.ts · 68 lines
   - getThemeColors()
     > function · line 12
   - setThemeColors()
@@ -7293,17 +7293,17 @@
   - setTheme()
     > function · line 52
 - documentPreview.ts
-  open-webui-main/src/lib/utils/documentPreview.ts · 22 lines
+  src/lib/utils/documentPreview.ts · 22 lines
   - normalizeDocumentTargetPage()
     > function · line 1
   - clampDocumentTargetPage()
     > function · line 15
 - csp.ts
-  open-webui-main/src/lib/utils/csp.ts · 12 lines
+  src/lib/utils/csp.ts · 12 lines
   - injectCsp()
     > Prepend a Content-Security-Policy <meta> tag to HTML.
 - excelToTable.ts
-  open-webui-main/src/lib/utils/excelToTable.ts · 897 lines
+  src/lib/utils/excelToTable.ts · 897 lines
   - SheetTooLargeError
     > The preview grid is bounded; a sheet past that bound is previewed as a notice, not an error. */
   - ExcelWorkbookEditor
@@ -7352,7 +7352,7 @@
     - parseSpreadsheetPaste()
       > Spreadsheet clipboard text, including quoted tabs, newlines and doubled quotes. */
 - realtime.ts
-  open-webui-main/src/lib/utils/realtime.ts · 802 lines
+  src/lib/utils/realtime.ts · 802 lines
   - RealtimeCall
     > One browser call, with no provider credentials and no alternate chat execution path. */
     - connect()
@@ -7367,7 +7367,7 @@
   - getBridgeTurnState()
     > function · line 42
 - onedrive-file-picker.ts
-  open-webui-main/src/lib/utils/onedrive-file-picker.ts · 472 lines
+  src/lib/utils/onedrive-file-picker.ts · 472 lines
   - OneDriveConfig
     > class · line 4
     - getInstance()
@@ -7383,7 +7383,7 @@
     - getPickerParams()
       > Get picker parameters based on account type
 - voice-avatar-renderer.ts
-  open-webui-main/src/lib/utils/voice-avatar-renderer.ts · 472 lines
+  src/lib/utils/voice-avatar-renderer.ts · 472 lines
   - createAvatarRenderer()
     > function · line 14
     - bone()
@@ -7391,7 +7391,7 @@
     - switchClip()
     - cancelGesture()
 - citations.ts
-  open-webui-main/src/lib/utils/citations.ts · 336 lines
+  src/lib/utils/citations.ts · 336 lines
   - getDocumentId()
     > A cited document is identified by its metadata source, falling back to the source id.
   - getSavedNumber()
@@ -7419,7 +7419,7 @@
     > function · line 247
   - … (+1 more)
 - localizedContent.ts
-  open-webui-main/src/lib/utils/localizedContent.ts · 248 lines
+  src/lib/utils/localizedContent.ts · 248 lines
   - isPresent()
     > function · line 12
   - getLocaleCandidates()
@@ -7444,7 +7444,7 @@
   - pruneEmptyLocaleEntries()
     > function · line 230
 - audio.ts
-  open-webui-main/src/lib/utils/audio.ts · 229 lines
+  src/lib/utils/audio.ts · 229 lines
   - AudioQueue
     > class · line 13
     - setId()
@@ -7463,7 +7463,7 @@
   - playNotificationSound()
     > function · line 198
 - google-drive-picker.ts
-  open-webui-main/src/lib/utils/google-drive-picker.ts · 221 lines
+  src/lib/utils/google-drive-picker.ts · 221 lines
   - getCredentials()
     > Function to fetch credentials from backend config
   - validateCredentials()
@@ -7481,7 +7481,7 @@
   - createPicker()
     > function · line 160
 - contextUsage.ts
-  open-webui-main/src/lib/utils/contextUsage.ts · 202 lines
+  src/lib/utils/contextUsage.ts · 202 lines
   - estimateTokens()
     > function · line 22
   - estimateOutputTokens()
@@ -7503,7 +7503,7 @@
   - getContextBreakdown()
     > function · line 188
 - channelMentions.ts
-  open-webui-main/src/lib/utils/channelMentions.ts · 134 lines
+  src/lib/utils/channelMentions.ts · 134 lines
   - mentionAttributes()
     > function · line 13
   - mentionTextBlocks()
@@ -7514,13 +7514,13 @@
     - getChannelMentionCandidates()
 - … and 26 more files
 
-## Src / Lib / Open Webui Main / Utils
-12 files · 64 symbols · open-webui-main/src/lib/utils/
-[Related: Src / Lib / Open Webui Main / Utils]
-[Related: Open Webui Main / Open Webui Main]
-[Related: Open Webui Main / Open Webui Main]
+## Src / Lib / Utils
+12 files · 64 symbols · src/lib/utils/
+[Related: Src / Lib / Utils]
+[Related: Src]
+[Related: Src]
 - comments/package.ts
-  open-webui-main/src/lib/utils/comments/package.ts · 131 lines
+  src/lib/utils/comments/package.ts · 131 lines
   - OfficePackage
     > class · line 37
     - open()
@@ -7542,7 +7542,7 @@
   - presentationSlides()
     > function · line 113
 - comments/types.ts
-  open-webui-main/src/lib/utils/comments/types.ts · 69 lines
+  src/lib/utils/comments/types.ts · 69 lines
   - supportsComments()
     > function · line 30
   - commentThreads()
@@ -7550,7 +7550,7 @@
   - commentLocation()
     > function · line 57
 - comments/highlights.ts
-  open-webui-main/src/lib/utils/comments/highlights.ts · 307 lines
+  src/lib/utils/comments/highlights.ts · 307 lines
   - highlightRange()
     > Use DOM text ranges so highlight edges follow actual glyph layout, including zoom. */
   - commentPin()
@@ -7577,7 +7577,7 @@
     - hover()
     - leave()
 - visualizations/runtime.ts
-  open-webui-main/src/lib/utils/visualizations/runtime.ts · 270 lines
+  src/lib/utils/visualizations/runtime.ts · 270 lines
   - visualizationRuntime()
     > This function is serialized into the opaque iframe. Keep it independent of module globals.
     - send()
@@ -7590,7 +7590,7 @@
     - receive()
     - … (+1 more)
 - visualizations/arguments.ts
-  open-webui-main/src/lib/utils/visualizations/arguments.ts · 224 lines
+  src/lib/utils/visualizations/arguments.ts · 224 lines
   - parseVisualizationArguments()
     > function · line 10
   - createStringFieldDecoder()
@@ -7599,11 +7599,11 @@
   - createVisualizationArgumentDecoder()
     > function · line 212
 - visualizations/safeCut.ts
-  open-webui-main/src/lib/utils/visualizations/safeCut.ts · 43 lines
+  src/lib/utils/visualizations/safeCut.ts · 43 lines
   - findSafeCut()
     > Buffer incomplete markup rather than asking the browser to repair partial attributes or CSS.
 - comments/office.ts
-  open-webui-main/src/lib/utils/comments/office.ts · 245 lines
+  src/lib/utils/comments/office.ts · 245 lines
   - status()
     > function · line 5
   - result()
@@ -7619,7 +7619,7 @@
   - readOfficeComments()
     > function · line 233
 - visualizations/frame.ts
-  open-webui-main/src/lib/utils/visualizations/frame.ts · 103 lines
+  src/lib/utils/visualizations/frame.ts · 103 lines
   - visualizationDocument()
     > function · line 16
   - getVisualizationVendor()
@@ -7629,31 +7629,31 @@
   - repairVisualizationHtml()
     > function · line 95
 - comments/pdf.ts
-  open-webui-main/src/lib/utils/comments/pdf.ts · 97 lines
+  src/lib/utils/comments/pdf.ts · 97 lines
   - pdfComments()
     > function · line 37
   - readPdfComments()
     > function · line 81
 - visualizations/dispatch.ts
-  open-webui-main/src/lib/utils/visualizations/dispatch.ts · 76 lines
+  src/lib/utils/visualizations/dispatch.ts · 76 lines
   - callEntries()
     > Slice complete or still-streaming members without interpreting braces inside JSON strings.
     - getDispatchedVisualizationPreviews()
 - comments/pdfAnchors.ts
-  open-webui-main/src/lib/utils/comments/pdfAnchors.ts · 31 lines
+  src/lib/utils/comments/pdfAnchors.ts · 31 lines
   - normalized()
     > function · line 8
   - mapWordComments()
     > Match only a unique saved passage. Ambiguous/absent matches remain document-level comments. */
 - comments/wordAnchors.ts
-  open-webui-main/src/lib/utils/comments/wordAnchors.ts · 27 lines
+  src/lib/utils/comments/wordAnchors.ts · 27 lines
   - wordAnchors()
     > Boundary strings are the docx-preview 0.4.0 renderer contract, tested in a browser. */
 
 ## Marked
-10 files · 33 symbols · open-webui-main/src/lib/utils/marked/
+10 files · 33 symbols · src/lib/utils/marked/
 - katex-extension.ts
-  open-webui-main/src/lib/utils/marked/katex-extension.ts · 205 lines
+  src/lib/utils/marked/katex-extension.ts · 205 lines
   - escapeRegex()
     > function · line 28
   - generateRegexRules()
@@ -7675,7 +7675,7 @@
   - blockKatex()
     > function · line 190
 - extension.ts
-  open-webui-main/src/lib/utils/marked/extension.ts · 146 lines
+  src/lib/utils/marked/extension.ts · 146 lines
   - findMatchingClosingTag()
     > Helper function to find matching closing tag
   - parseAttributes()
@@ -7695,7 +7695,7 @@
   - underlineExtension()
     > function · line 118
 - mention-extension.ts
-  open-webui-main/src/lib/utils/marked/mention-extension.ts · 87 lines
+  src/lib/utils/marked/mention-extension.ts · 87 lines
   - escapeHtml()
     > function · line 11
   - mentionStart()
@@ -7705,11 +7705,11 @@
   - mentionExtension()
     > function · line 51
 - citation-extension.ts
-  open-webui-main/src/lib/utils/marked/citation-extension.ts · 71 lines
+  src/lib/utils/marked/citation-extension.ts · 71 lines
   - citationExtension()
     > function · line 1
 - colon-fence-extension.ts
-  open-webui-main/src/lib/utils/marked/colon-fence-extension.ts · 67 lines
+  src/lib/utils/marked/colon-fence-extension.ts · 67 lines
   - parseAttributes()
     > function · line 12
   - colonFenceTokenizer()
@@ -7721,25 +7721,25 @@
   - colonFenceExtension()
     > function · line 52
 - footnote-extension.ts
-  open-webui-main/src/lib/utils/marked/footnote-extension.ts · 42 lines
+  src/lib/utils/marked/footnote-extension.ts · 42 lines
   - escapeHtml()
     > function · line 4
   - footnoteExtension()
     > function · line 11
 - ruby-extension.ts
-  open-webui-main/src/lib/utils/marked/ruby-extension.ts · 34 lines
+  src/lib/utils/marked/ruby-extension.ts · 34 lines
   - rubyExtension()
     > function · line 7
 - strikethrough-extension.ts
-  open-webui-main/src/lib/utils/marked/strikethrough-extension.ts · 30 lines
+  src/lib/utils/marked/strikethrough-extension.ts · 30 lines
 - task-list-renderer.ts
-  open-webui-main/src/lib/utils/marked/task-list-renderer.ts · 27 lines
+  src/lib/utils/marked/task-list-renderer.ts · 27 lines
 - empty-task-extension.ts
-  open-webui-main/src/lib/utils/marked/empty-task-extension.ts · 21 lines
+  src/lib/utils/marked/empty-task-extension.ts · 21 lines
   - toTask()
     > GFM wants text after "( )"; keep an empty task a checkbox so editors round-trip it.
 
 ## Static
-1 file · 0 symbols · open-webui-main/static/static/
+1 file · 0 symbols · static/static/
 - loader.js
-  open-webui-main/static/static/loader.js · 1 lines
+  static/static/loader.js · 1 lines
