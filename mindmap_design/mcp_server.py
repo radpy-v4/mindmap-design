@@ -669,11 +669,7 @@ def _validate_bool(raw: Any, name: str) -> bool:
 
 
 def _validate_int_range(raw: Any, name: str, minimum: int, maximum: int | None = None) -> int:
-    if isinstance(raw, bool) or not isinstance(raw, int):
-        if maximum is not None:
-            raise ValueError(f"'{name}' must be an integer between {minimum} and {maximum}")
-        raise ValueError(f"'{name}' must be a positive integer")
-    if raw < minimum or (maximum is not None and raw > maximum):
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < minimum or (maximum is not None and raw > maximum):
         if maximum is not None:
             raise ValueError(f"'{name}' must be an integer between {minimum} and {maximum}")
         raise ValueError(f"'{name}' must be a positive integer")

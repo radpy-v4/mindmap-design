@@ -326,7 +326,8 @@ def build_project(
         )
     sub_repos = [
         p.name for p in sorted(root.iterdir())
-        if p.is_dir() and not p.is_symlink() and not p.name.startswith(".") and (p / ".git").exists()
+        if p.is_dir() and not p.is_symlink() and not p.name.startswith(".")
+        and p.name not in cfg.exclude_dirs and (p / ".git").exists()
     ]
     if len(sub_repos) >= 2 and not scope_arg:
         lines.append(
