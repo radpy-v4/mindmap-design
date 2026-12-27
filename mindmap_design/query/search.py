@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Any, Optional
 
 from ..scanner import match_route_url
-from ._base import _SEARCH_PREFIXES, _stale_note, _symbol_id
+from ._base import _SEARCH_PREFIXES, _did_you_mean, _stale_note, _symbol_id
 from .overview import _module_bucket
 
 # --------------------------------------------------------------------------- search
@@ -212,7 +212,8 @@ def query_search(data: dict[str, Any], target: str, limit: int = 40) -> dict[str
     for m in matches:
         m.pop("_rank", None)
     shown = matches[:lim]
-    return {
+    did_you_mean = _did_you_mean(files, term) if (not matches and scope in (None, "sym")) else []
+    out: dict[str, Any] = {
         "kind": "search",
         "target": target,
         "filter": scope or "all",
@@ -223,6 +224,9 @@ def query_search(data: dict[str, Any], target: str, limit: int = 40) -> dict[str
         "matches": shown,
         "stale": bool(data.get("_stale")),
     }
+    if did_you_mean:
+        out["did_you_mean"] = did_you_mean
+    return out
 
 
 def format_search_result(res: dict[str, Any], lang: str = "en") -> str:
@@ -232,6 +236,10 @@ def format_search_result(res: dict[str, Any], lang: str = "en") -> str:
     lines = [f"Search ({res['filter']}) for '{res['term']}': {total} match(es)"]
     if not res["matches"]:
         lines.append("  (none)")
+        suggestions = res.get("did_you_mean") or []
+        if suggestions:
+            prefix = "Bunu mu demek istediniz: " if lang == "tr" else "Did you mean: "
+            lines.append(f"  {prefix}{', '.join(suggestions)}")
         return "\n".join(lines) + stale
     for m in res["matches"]:
         mtype = m["type"]

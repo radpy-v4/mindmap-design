@@ -7,7 +7,14 @@ from pathlib import Path
 from typing import Any
 
 from ..scanner import is_test_file
-from ._base import _find_definitions, _resolve_file_matches, _stale_note, _symbol_id
+from ._base import (
+    _did_you_mean,
+    _find_definitions,
+    _format_did_you_mean,
+    _resolve_file_matches,
+    _stale_note,
+    _symbol_id,
+)
 
 # --------------------------------------------------------------------------- tests_for & subclasses
 
@@ -41,6 +48,8 @@ def query_tests_for(data: dict[str, Any], target: str, limit: int = 40) -> dict[
             "kind": "tests_for",
             "target": target,
             "found": False,
+            "match": "none",
+            "did_you_mean": _did_you_mean(files, target),
             "total_test_files_in_graph": len(test_files),
             "tests": [],
             "stale": bool(data.get("_stale")),
@@ -109,7 +118,8 @@ def query_tests_for(data: dict[str, Any], target: str, limit: int = 40) -> dict[
 def format_tests_for_result(res: dict[str, Any], lang: str = "en") -> str:
     stale = _stale_note(res, lang=lang)
     if not res.get("found"):
-        return f"No source file or symbol matching '{res['target']}' found.{stale}"
+        hint = _format_did_you_mean(res.get("did_you_mean") or [], res["target"], lang=lang)
+        return f"No source file or symbol matching '{res['target']}' found.{hint}{stale}"
     tests = res.get("tests") or []
     lines = [f"Tests for '{res['target']}': {res['total']} test file(s) ({res['total_test_files_in_graph']} test files indexed)"]
     if not tests:

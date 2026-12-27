@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from ._base import _find_definitions, _resolve_file_matches, _stale_note, _symbol_id
+from ._base import (
+    _did_you_mean,
+    _find_definitions_with_match,
+    _format_did_you_mean,
+    _resolve_file_matches,
+    _stale_note,
+    _symbol_id,
+)
 
 # --------------------------------------------------------------------------- callers / deps / file
 
@@ -17,7 +24,7 @@ def query_callers(data: dict[str, Any], symbol: str, limit: int = 40) -> dict[st
     trunc_callers = trunc.get("callers", {})
     trunc_by_id = trunc.get("callers_by_id") or {}
     ambiguous_map = data.get("ambiguous_callers") or {}
-    defs = _find_definitions(files, symbol)
+    defs, match_type = _find_definitions_with_match(files, symbol)
     lim = max(1, limit)
 
     if not defs and symbol not in callers_map and symbol not in callers_by_id:
@@ -25,6 +32,8 @@ def query_callers(data: dict[str, Any], symbol: str, limit: int = 40) -> dict[st
             "kind": "callers",
             "target": symbol,
             "found": False,
+            "match": "none",
+            "did_you_mean": _did_you_mean(files, symbol),
             "definitions": [],
             "groups": [],
             "stale": bool(data.get("_stale")),
@@ -67,6 +76,7 @@ def query_callers(data: dict[str, Any], symbol: str, limit: int = 40) -> dict[st
             "kind": "callers",
             "target": symbol,
             "found": True,
+            "match": match_type,
             "uses_id_index": True,
             "definitions": def_records,
             "groups": groups,
@@ -90,6 +100,7 @@ def query_callers(data: dict[str, Any], symbol: str, limit: int = 40) -> dict[st
         "kind": "callers",
         "target": symbol,
         "found": True,
+        "match": match_type if defs else "name-only",
         "uses_id_index": False,
         "definitions": def_records,
         "groups": groups,
@@ -100,7 +111,8 @@ def query_callers(data: dict[str, Any], symbol: str, limit: int = 40) -> dict[st
 def format_callers_result(res: dict[str, Any], lang: str = "en") -> str:
     stale = _stale_note(res, lang=lang)
     if not res.get("found"):
-        return f"No symbol matching '{res['target']}' found.{stale}"
+        hint = _format_did_you_mean(res.get("did_you_mean") or [], res["target"], lang=lang)
+        return f"No symbol matching '{res['target']}' found.{hint}{stale}"
     lines: list[str] = []
     defs = res.get("definitions") or []
     if defs:
@@ -128,6 +140,9 @@ def format_callers_result(res: dict[str, Any], lang: str = "en") -> str:
                 f"  (+{amb} ambiguous call(s) hidden: receiver type unknown and '{bare}' "
                 "is also a built-in dict/list/str method)"
             )
+    if len(defs) > 5:
+        extra = len(defs) - 5
+        lines.append(f"  (+{extra} more definitions; narrow with Class.method or file::Symbol)")
     return "\n".join(lines) + stale
 
 

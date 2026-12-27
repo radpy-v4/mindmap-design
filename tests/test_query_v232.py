@@ -249,6 +249,70 @@ class QueryV232Tests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertIn("grafik dosyası diskteki kaynak dosyalara göre eski", buf.getvalue())
 
+    def test_r1_g1_no_substring_fallback_and_did_you_mean(self):
+        import time
+
+        from mindmap_design.query import format_query_result, query_callers, query_search
+        from mindmap_design.query._base import _did_you_mean
+
+        data = load_graph_data(project_root=SAMPLE)
+
+        # 1. Substring 'checko' must NOT match 'process_checkout' in callers/trace/tests_for/callees
+        res = query_callers(data, "checko")
+        self.assertFalse(res["found"])
+        self.assertEqual(res["match"], "none")
+        self.assertEqual(res["definitions"], [])
+        self.assertTrue(any("checkout" in s.lower() for s in res["did_you_mean"]))
+        txt = format_query_result(res)
+        self.assertIn("Did you mean:", txt)
+        self.assertIn("mindmap query search sym:checko", txt)
+
+        # 2. Exact / qualified match types
+        self.assertEqual(query_callers(data, "process_checkout")["match"], "exact")
+        self.assertEqual(query_callers(data, "OrderService.process_checkout")["match"], "qualified")
+
+        # 3. 6+ definitions -> hidden definitions note
+        many_data = {
+            "files": {
+                f"m{i}.py": {
+                    "lang": "python",
+                    "lines": 10,
+                    "symbols": [{"id": f"m{i}.py::run", "name": "run", "kind": "function", "line": 1, "end_line": 2}],
+                }
+                for i in range(7)
+            },
+            "edges": [],
+            "callers": {},
+            "callers_by_id": {},
+        }
+        many_res = query_callers(many_data, "run")
+        self.assertTrue(many_res["found"])
+        self.assertIn("(+2 more definitions; narrow with Class.method or file::Symbol)", format_query_result(many_res))
+
+        # 4. Search typo -> did_you_mean in EN and TR; normal hit -> no did_you_mean; nonsense -> empty
+        typo = query_search(data, "sym:proces_chekout")
+        self.assertEqual(typo["matches"], [])
+        self.assertIn("process_checkout", typo.get("did_you_mean", []))
+        self.assertIn("Did you mean:", format_query_result(typo, lang="en"))
+        self.assertIn("Bunu mu demek istediniz:", format_query_result(typo, lang="tr"))
+
+        ok_search = query_search(data, "sym:process_checkout")
+        self.assertNotIn("did_you_mean", ok_search)
+
+        nonsense = query_search(data, "sym:zzzzqqqqxxxx999")
+        self.assertNotIn("did_you_mean", nonsense)
+
+        # 5. Latency upper bound on 100k synthetic symbols
+        big_files = {
+            "big.py": {
+                "symbols": [{"name": f"sym_{i:05d}", "kind": "function", "line": i + 1} for i in range(100_000)]
+            }
+        }
+        t0 = time.perf_counter()
+        _did_you_mean(big_files, "sym_0004x")
+        elapsed = time.perf_counter() - t0
+        self.assertLess(elapsed, 1.5, f"_did_you_mean took {elapsed:.3f}s on 100k symbols")
+
 
 if __name__ == "__main__":
     unittest.main()

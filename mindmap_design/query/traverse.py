@@ -5,7 +5,15 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from typing import Any
 
-from ._base import _clamp_depth, _find_definitions, _resolve_file_matches, _stale_note, _symbol_id
+from ._base import (
+    _clamp_depth,
+    _did_you_mean,
+    _find_definitions_with_match,
+    _format_did_you_mean,
+    _resolve_file_matches,
+    _stale_note,
+    _symbol_id,
+)
 
 # --------------------------------------------------------------------------- callees & trace
 
@@ -54,7 +62,7 @@ def query_callees(data: dict[str, Any], target: str, depth: int = 1, limit: int 
                 "confidence": rec.get("confidence", "name-only"),
             })
 
-    defs = _find_definitions(files, target)
+    defs, match_type = _find_definitions_with_match(files, target)
     roots: list[tuple[str, str, str]] = []  # (node_key, file, scope_or_prefix)
     is_file_mode = False
     if defs:
@@ -69,7 +77,16 @@ def query_callees(data: dict[str, Any], target: str, depth: int = 1, limit: int 
     else:
         fmatches = _resolve_file_matches(files, target)
         if not fmatches:
-            return {"kind": "callees", "target": target, "found": False, "depth": d, "edges": [], "stale": bool(data.get("_stale"))}
+            return {
+                "kind": "callees",
+                "target": target,
+                "found": False,
+                "match": "none",
+                "did_you_mean": _did_you_mean(files, target),
+                "depth": d,
+                "edges": [],
+                "stale": bool(data.get("_stale")),
+            }
         is_file_mode = True
         rel = fmatches[0]
         for (cfile, cscope) in sorted(outgoing_by_scope):
@@ -126,6 +143,7 @@ def query_callees(data: dict[str, Any], target: str, depth: int = 1, limit: int 
         "kind": "callees",
         "target": target,
         "found": True,
+        "match": match_type if defs else "file",
         "is_file_mode": is_file_mode,
         "depth": d,
         "roots": [r[0] for r in roots[:10]],
@@ -142,7 +160,8 @@ def query_callees(data: dict[str, Any], target: str, depth: int = 1, limit: int 
 def format_callees_result(res: dict[str, Any], lang: str = "en") -> str:
     stale = _stale_note(res, lang=lang)
     if not res.get("found"):
-        return f"No symbol or file matching '{res['target']}' found.{stale}"
+        hint = _format_did_you_mean(res.get("did_you_mean") or [], res["target"], lang=lang)
+        return f"No symbol or file matching '{res['target']}' found.{hint}{stale}"
     edges = res.get("edges") or []
     lines = [
         f"Callees of '{res['target']}' (depth={res['depth']}, {len(edges)} edge(s), "
@@ -170,9 +189,18 @@ def query_trace(data: dict[str, Any], target: str, depth: int = 3, limit: int = 
     trunc_callers = trunc.get("callers") or {}
     by_id, _by_name = _build_def_lookup(files)
 
-    defs = _find_definitions(files, target)
+    defs, match_type = _find_definitions_with_match(files, target)
     if not defs and target not in callers_map and target not in callers_by_id:
-        return {"kind": "trace", "target": target, "found": False, "depth": d, "edges": [], "stale": bool(data.get("_stale"))}
+        return {
+            "kind": "trace",
+            "target": target,
+            "found": False,
+            "match": "none",
+            "did_you_mean": _did_you_mean(files, target),
+            "depth": d,
+            "edges": [],
+            "stale": bool(data.get("_stale")),
+        }
 
     queue: deque[tuple[int, str, str]] = deque()  # (level, sid, bare_name)
     visited: set[str] = set()
@@ -251,6 +279,7 @@ def query_trace(data: dict[str, Any], target: str, depth: int = 3, limit: int = 
         "kind": "trace",
         "target": target,
         "found": True,
+        "match": match_type if defs else "name-only",
         "depth": d,
         "roots": roots,
         "edges": edges_out,
@@ -268,7 +297,8 @@ def query_trace(data: dict[str, Any], target: str, depth: int = 3, limit: int = 
 def format_trace_result(res: dict[str, Any], lang: str = "en") -> str:
     stale = _stale_note(res, lang=lang)
     if not res.get("found"):
-        return f"No symbol matching '{res['target']}' found.{stale}"
+        hint = _format_did_you_mean(res.get("did_you_mean") or [], res["target"], lang=lang)
+        return f"No symbol matching '{res['target']}' found.{hint}{stale}"
     edges = res.get("edges") or []
     lines = [
         f"Trace callers of '{res['target']}' (depth={res['depth']}, {len(edges)} edge(s), "

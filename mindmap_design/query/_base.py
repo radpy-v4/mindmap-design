@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 import sys
 from pathlib import Path
@@ -136,25 +137,95 @@ def load_graph_data(
     }
 
 
-def _find_definitions(files: dict[str, Any], symbol: str) -> list[tuple[str, dict[str, Any]]]:
+def _find_definitions_with_match(files: dict[str, Any], symbol: str) -> tuple[list[tuple[str, dict[str, Any]]], str]:
     exact_id = [(rel, sym) for rel, info in files.items() for sym in info.get("symbols", []) if sym.get("id") == symbol]
     if exact_id:
-        return exact_id
+        return exact_id, "id"
     if "." in symbol:
         exact_qual = [
             (rel, sym) for rel, info in files.items() for sym in info.get("symbols", [])
             if sym.get("parent") and f"{sym['parent']}.{sym['name']}" == symbol
         ]
         if exact_qual:
-            return exact_qual
+            return exact_qual, "qualified"
     exact = [(rel, sym) for rel, info in files.items() for sym in info.get("symbols", []) if sym["name"] == symbol]
     if exact:
-        return exact
-    q = symbol.lower()
-    return [
-        (rel, sym) for rel, info in files.items() for sym in info.get("symbols", [])
-        if q in sym["name"].lower() or q in str(sym.get("id", "")).lower()
-    ]
+        return exact, "exact"
+    return [], "none"
+
+
+def _find_definitions(files: dict[str, Any], symbol: str) -> list[tuple[str, dict[str, Any]]]:
+    return _find_definitions_with_match(files, symbol)[0]
+
+
+def _did_you_mean(
+    files: dict[str, Any],
+    query: str,
+    *,
+    limit: int = 5,
+    cutoff: float = 0.75,
+) -> list[str]:
+    q = str(query or "").strip()
+    if not q:
+        return []
+    q_low = q.lower()
+    q_len = len(q_low)
+    q_chars = set(q_low)
+    min_overlap = max(1, q_len // 2)
+
+    all_names: set[str] = set()
+    for info in files.values():
+        for sym in info.get("symbols", []):
+            name = sym.get("name")
+            if name:
+                all_names.add(name)
+                if sym.get("parent"):
+                    all_names.add(f"{sym['parent']}.{name}")
+
+    # Cheap pre-filter so difflib stays fast even on 100k+ symbols
+    fuzzy_pool: list[str] = []
+    substr_hits: list[str] = []
+    for cand in all_names:
+        c_low = cand.lower()
+        if q_low in c_low:
+            substr_hits.append(cand)
+        if abs(len(c_low) - q_len) <= 4 and (
+            c_low[0] == q_low[0] or len(q_chars & set(c_low)) >= min_overlap
+        ):
+            fuzzy_pool.append(cand)
+
+    # Map lower -> original to match case-insensitively with difflib
+    low_to_orig: dict[str, str] = {}
+    for cand in sorted(fuzzy_pool):
+        low_to_orig.setdefault(cand.lower(), cand)
+    close_low = difflib.get_close_matches(q_low, list(low_to_orig.keys()), n=limit, cutoff=cutoff)
+    out: list[str] = []
+    seen: set[str] = set()
+    for c_low in close_low:
+        orig = low_to_orig[c_low]
+        if orig not in seen:
+            seen.add(orig)
+            out.append(orig)
+    substr_hits.sort(key=lambda s: (len(s), s))
+    for cand in substr_hits:
+        if len(out) >= limit:
+            break
+        if cand not in seen:
+            seen.add(cand)
+            out.append(cand)
+    return out[:limit]
+
+
+def _format_did_you_mean(candidates: list[str], target: str, *, lang: str = "en") -> str:
+    if lang == "tr":
+        hint = f"(Deneyin: mindmap query search sym:{target})"
+        if candidates:
+            return f" Bunu mu demek istediniz: {', '.join(candidates)}? {hint}"
+        return f" {hint}"
+    hint = f"(Try: mindmap query search sym:{target})"
+    if candidates:
+        return f" Did you mean: {', '.join(candidates)}? {hint}"
+    return f" {hint}"
 
 
 def _stale_note(obj: dict[str, Any], *, lang: str = "en", leading_newline: bool = True) -> str:
