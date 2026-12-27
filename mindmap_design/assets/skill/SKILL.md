@@ -53,8 +53,8 @@ mindmap build <project> -o mindmap-out --docs --cache [--scope <module|glob>] [-
 mindmap build <project> -o mindmap-out --docs --cache --reviews reviews.json --strict-reviews --report mindmap-out/audit_report.md --plan
 
 # 2. Instant impact, search, overview & relationship queries
-mindmap query overview [-p <project>]
-mindmap query search <sym:|doc:|route:|table:|path:query> -g mindmap-out/code_graph.json
+mindmap query overview [-p <project>] [--lang en|tr]
+mindmap query search <sym:|doc:|route:|table:|path:query> -g mindmap-out/code_graph.json [--lang en|tr]
 mindmap query callers <Symbol> -g mindmap-out/code_graph.json [--limit 40]
 mindmap query callees <Symbol|File> -g mindmap-out/code_graph.json [--depth 1..5]
 mindmap query trace <Symbol> -g mindmap-out/code_graph.json [--depth 1..5]
@@ -68,7 +68,7 @@ mindmap flow <file.py> [Class.method] [--json] [-o flow.html] [--lang tr] [--rev
 
 # 4. Architectural health diff, git diff impact & structural audit
 mindmap diff-arch <before_out_or_graph> <after_out_or_graph> [--json] [--lang tr] [--fail-on-regression]
-mindmap diff <project> [--base HEAD] [--json] [--lang tr]
+mindmap diff <project> [--base HEAD] [--declared <targets>] [--json] [--lang tr]
 mindmap audit <project> [--scope <module|glob>] [--preset quick_triage|strict_audit] [--json] [--lang tr]
 
 # 5. Curated outputs

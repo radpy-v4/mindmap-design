@@ -103,9 +103,9 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 | `mindmap flow dosya.py [fn] -o flow.html [--json]` | Visustin tarzı akış diyagramı + statik hata bayrakları + AI hata analizi promptu |
 | `mindmap report reviews.json -o rapor.md [-p dizin] [--plan]` | yapılandırılmış Markdown denetim raporu (özet tablo + isteğe bağlı topolojik Mermaid/etki-matrisi düzeltme planı + bulgular + çözüm kodları) |
 | `mindmap audit [dizin] [--scope ...] [--preset quick_triage\|strict_audit] [--json]` | deterministik yapısal graf tanılaması (SPOF, darboğazlar, MST, kör noktalar) |
-| `mindmap diff <base..head> [-g code_graph.json]` | git-diff etki analizi: değişen semboller, çağıranlar ve etkilenen testler |
+| `mindmap diff [dizin] [--base HEAD] [--declared <hedefler>] [-g code_graph.json]` | git-diff etki ve kapsam sapması analizi: değişen semboller, çağıranlar, testler ve `in_scope`/`out_of_scope` kontrolü |
 | `mindmap diff-arch <önce> <sonra> [--json] [--fail-on-regression]` | iki anlık görüntü arasında Tarjan SCC döngülerini, kenar ve karmaşıklık farklarını kıyaslar |
-| `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses> [hedef] [-g code_graph.json] [--depth 1..5]` | çağıranlar, çağrılanlar, bağımlılıklar, dosya özeti, arama (`sym:`/`doc:`/`route:`/`table:`/`path:`), proje özeti, çok adımlı izleme, testler veya alt sınıflar |
+| `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses> [hedef] [-g code_graph.json] [--depth 1..5] [--lang en\|tr]` | çağıranlar, çağrılanlar, bağımlılıklar, dosya özeti, `fan_in` sıralı arama (`sym:`/`doc:`/`route:`/`table:`/`path:`), `graph_digest` içeren proje özeti, çok adımlı izleme, testler (barrel re-export dahil) veya alt sınıflar ve `did_you_mean` önerileri |
 | `mindmap install-skill [dizin] [--agent agents\|antigravity\|claude\|cursor] [--global]` | paketlenmiş AI ajan skill'ini (`SKILL.md` + sözleşmeler) proje veya global skill klasörüne kurar |
 | `mindmap init [dizin]` | başlangıç `mindmap.config.json` yazar |
 | `mindmap scan [dizin] -o graph.json` | yalnızca tara |

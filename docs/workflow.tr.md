@@ -84,7 +84,7 @@ mindmap query tests_for <Sembol> -g mindmap-out/code_graph.json
 mindmap build . -o mindmap-out --cache --no-html
 
 # Git diff etki alanını ve mimari regresyonları kontrol et
-mindmap diff . --base HEAD
+mindmap diff . --base HEAD [--declared SembolA,dosya_b.py]
 mindmap diff-arch onceki-out mindmap-out --fail-on-regression
 ```
 

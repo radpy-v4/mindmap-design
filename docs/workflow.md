@@ -84,7 +84,7 @@ mindmap query tests_for <Symbol> -g mindmap-out/code_graph.json
 mindmap build . -o mindmap-out --cache --no-html
 
 # Check git diff blast radius and architectural regressions
-mindmap diff . --base HEAD
+mindmap diff . --base HEAD [--declared SymbolA,file_b.py]
 mindmap diff-arch before-out mindmap-out --fail-on-regression
 ```
 

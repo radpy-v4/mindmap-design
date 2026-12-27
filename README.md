@@ -168,9 +168,9 @@ Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`,
 | `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
 | `mindmap report reviews.json -o report.md [-p dir] [--plan]` | structured Markdown audit report (summary table + optional topological Mermaid/impact-matrix remediation plan + findings + code fixes) |
 | `mindmap audit [dir] [--scope ...] [--preset quick_triage\|strict_audit] [--json]` | deterministic structural graph diagnostics (SPOF, bottlenecks, MST, blind spots) |
-| `mindmap diff <base..head> [-g code_graph.json]` | git-diff impact analysis: changed symbols, callers, and affected tests |
+| `mindmap diff [dir] [--base HEAD] [--declared <targets>] [-g code_graph.json]` | git-diff impact & scope-drift analysis: changed symbols, callers, affected tests, and `in_scope`/`out_of_scope` checks |
 | `mindmap diff-arch <before> <after> [--json] [--fail-on-regression]` | compare two snapshots for Tarjan SCC import cycles, edge deltas, and complexity regressions |
-| `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses> [target] [-g code_graph.json] [--depth 1..5]` | instant lookup of callers, callees, deps, file info, search (`sym:`/`doc:`/`route:`/`table:`/`path:`), repo overview, multi-hop trace, tests, or subclasses |
+| `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses> [target] [-g code_graph.json] [--depth 1..5] [--lang en\|tr]` | instant lookup of callers, callees, deps, file info, `fan_in`-ranked search (`sym:`/`doc:`/`route:`/`table:`/`path:`), repo overview with `graph_digest`, multi-hop trace, tests (incl. barrel re-exports), or subclasses, with `did_you_mean` suggestions |
 | `mindmap install-skill [dir] [--agent agents\|antigravity\|claude\|cursor] [--global]` | install the bundled AI agent skill (`SKILL.md` + contracts) into a project or global skills folder |
 | `mindmap init [dir]` | write a starter `mindmap.config.json` |
 | `mindmap scan [dir] -o graph.json` | scan only |
