@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ..scanner import is_test_file
-from ._base import _ENTRY_BASENAMES, _STDLIB_MODULES, _stale_note, _symbol_id
+from ._base import _ENTRY_BASENAMES, _STDLIB_MODULES, _stale_note, _symbol_fan_in, _symbol_id
 
 # --------------------------------------------------------------------------- overview
 
@@ -69,20 +69,11 @@ def query_overview(data: dict[str, Any], target: str | None = None, limit: int =
         outgoing[a] += 1
         incoming[b] += 1
 
-    callers_by_id = data.get("callers_by_id") or {}
-    callers_map = data.get("callers") or {}
-    trunc = data.get("truncated") or {}
-    trunc_by_id = trunc.get("callers_by_id") or {}
-    trunc_callers = trunc.get("callers") or {}
-
     hubs: list[dict[str, Any]] = []
     for rel, info in code_items:
         for sym in info.get("symbols") or []:
             sid = _symbol_id(rel, sym)
-            if callers_by_id:
-                fan_in = max(len(callers_by_id.get(sid, [])), int(trunc_by_id.get(sid, 0)))
-            else:
-                fan_in = max(len(callers_map.get(sym["name"], [])), int(trunc_callers.get(sym["name"], 0)))
+            fan_in = _symbol_fan_in(data, sid, sym["name"])
             if fan_in > 0:
                 qual = f"{sym['parent']}.{sym['name']}" if sym.get("parent") else sym["name"]
                 hubs.append({"symbol_id": sid, "name": qual, "kind": sym["kind"], "file": rel, "line": sym["line"], "fan_in": fan_in})
@@ -158,6 +149,7 @@ def query_overview(data: dict[str, Any], target: str | None = None, limit: int =
             "truncated_callers": int(raw_stats.get("truncated_callers") or 0),
             "truncated_files": int(raw_stats.get("truncated_files") or 0),
         },
+        "graph_digest": str(data.get("graph_digest") or ""),
         "stale": bool(data.get("_stale")),
     }
 
@@ -165,8 +157,9 @@ def query_overview(data: dict[str, Any], target: str | None = None, limit: int =
 def format_overview_result(res: dict[str, Any], lang: str = "en") -> str:
     stale = _stale_note(res, lang=lang)
     scope_txt = f" [scope: {res['scope']}]" if res.get("scope") else ""
+    digest_txt = f" [digest: {res['graph_digest']}]" if res.get("graph_digest") else ""
     lines = [
-        f"Overview: {res['root']}{scope_txt}",
+        f"Overview: {res['root']}{scope_txt}{digest_txt}",
         f"Files: {res['code_files']} code, {res['test_files']} test | Lines: {res['total_lines']} | "
         f"Symbols: {res['total_symbols']} | Edges: {res['total_edges']} | Routes: {res['total_routes']} | Tables: {res['total_tables']}",
     ]

@@ -121,6 +121,7 @@ def load_graph_data(
     graph = CodeGraph(cfg).scan(cache_path=default_cache if default_cache.is_file() else None)
     return {
         "root": graph.root.name,
+        "graph_digest": graph.graph_digest,
         "files": graph.files,
         "edges": [[a, b, n] for (a, b), n in sorted(graph.edges.items())],
         "callers": dict(graph.callers),
@@ -254,6 +255,17 @@ def _symbol_id(rel: str, sym: dict[str, Any]) -> str:
         return str(sym["id"])
     qual = f"{sym['parent']}.{sym['name']}" if sym.get("parent") else sym["name"]
     return f"{rel}::{qual}"
+
+
+def _symbol_fan_in(data: dict[str, Any], sid: str, bare_name: str) -> int:
+    callers_by_id = data.get("callers_by_id") or {}
+    trunc = data.get("truncated") or {}
+    trunc_by_id = trunc.get("callers_by_id") or {}
+    if callers_by_id or "callers_by_id" in data:
+        return max(len(callers_by_id.get(sid, [])), int(trunc_by_id.get(sid, 0)))
+    callers_map = data.get("callers") or {}
+    trunc_callers = trunc.get("callers") or {}
+    return max(len(callers_map.get(bare_name, [])), int(trunc_callers.get(bare_name, 0)))
 
 
 def _clamp_depth(depth: int | None, default: int) -> int:

@@ -358,6 +358,126 @@ class QueryV232Tests(unittest.TestCase):
             self.assertEqual(g.stats["ambiguous_calls"], 0)
             self.assertEqual(g.stats["unresolved_calls"], 906)
 
+    def test_g3_search_fan_in_ranking(self):
+        from mindmap_design.query import format_query_result, query_search
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "handlers.py").write_text(
+                "def handle_alpha():\n    return 1\n\n"
+                "def handle_beta():\n    return 2\n",
+                encoding="utf-8",
+            )
+            (proj / "app.py").write_text(
+                "from handlers import handle_beta\n\n"
+                "def run1():\n    return handle_beta()\n\n"
+                "def run2():\n    return handle_beta()\n",
+                encoding="utf-8",
+            )
+            data = load_graph_data(project_root=proj)
+            res = query_search(data, "sym:handle_")
+            labels = [m["label"] for m in res["matches"]]
+            self.assertEqual(labels, ["handle_beta", "handle_alpha"])
+            self.assertGreater(res["matches"][0]["fan_in"], res["matches"][1]["fan_in"])
+            txt = format_query_result(res)
+            self.assertIn("[fan_in=2]", txt)
+
+    def test_g2_g4_review_context_decorators_jsdoc_and_parent_contract(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "svc.py").write_text(
+                "def unrelated_above():\n"
+                "    x = 1\n"
+                "    return x\n\n"
+                "def dec(fn):\n"
+                "    return fn\n\n"
+                "class PaymentService:\n"
+                "    def __init__(self, timeout=5):\n"
+                "        self._timeout = timeout\n"
+                "        self._retries = 3\n\n"
+                "    def filler_one(self):\n"
+                "        return 1\n\n"
+                "    def filler_two(self):\n"
+                "        return 2\n\n"
+                "    @dec\n"
+                "    @dec\n"
+                "    @dec\n"
+                "    @dec\n"
+                "    @dec\n"
+                "    @dec\n"
+                "    def charge(self, amount):\n"
+                "        return amount\n",
+                encoding="utf-8",
+            )
+            (proj / "util.ts").write_text(
+                "export function firstFn() { return 1; }\n\n"
+                "/**\n"
+                " * Multi-line JSDoc header\n"
+                " * for computeTotal.\n"
+                " */\n"
+                "export function computeTotal(x: number): number {\n"
+                "    return x * 2;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            res = query_review_context(proj, ["PaymentService.charge", "computeTotal", "unrelated_above"], context_lines=2)
+            charge_item, ts_item, solo_item = res["items"]
+
+            # G2: all 6 decorators included, no unrelated_above leak
+            charge_src = "\n".join(charge_item["source"])
+            self.assertEqual(charge_src.count("@dec"), 6)
+            self.assertNotIn("filler_two", charge_src)
+
+            # G4: parent_contract present for method far from class header, absent for standalone fn
+            contract_txt = "\n".join(charge_item["parent_contract"])
+            self.assertIn("class PaymentService:", contract_txt)
+            self.assertIn("self._timeout = timeout", contract_txt)
+            self.assertEqual(solo_item["parent_contract"], [])
+
+            # G2: JSDoc preserved for TS
+            ts_src = "\n".join(ts_item["source"])
+            self.assertIn("Multi-line JSDoc header", ts_src)
+            self.assertNotIn("firstFn", ts_src)
+
+    def test_g5_graph_digest_deterministic_and_sensitive(self):
+        import json
+        import os
+
+        from mindmap_design.cli import main as cli_main
+        from mindmap_design.query import format_query_result, query_overview
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            f = proj / "a.py"
+            f.write_text("def hello():\n    return 1\n", encoding="utf-8")
+
+            out1 = Path(tmp) / "out1"
+            out2 = Path(tmp) / "out2"
+            cli_main(["build", str(proj), "-o", str(out1), "--no-html"])
+            # Touch mtime without changing content, build with --cache
+            st = f.stat()
+            os.utime(f, ns=(st.st_atime_ns + 1_000_000_000, st.st_mtime_ns + 1_000_000_000))
+            cli_main(["build", str(proj), "-o", str(out2), "--no-html", "--cache"])
+
+            d1 = json.loads((out1 / "code_graph.json").read_text(encoding="utf-8"))["graph_digest"]
+            d2 = json.loads((out2 / "code_graph.json").read_text(encoding="utf-8"))["graph_digest"]
+            self.assertEqual(len(d1), 12)
+            self.assertEqual(d1, d2)
+
+            ov = query_overview(load_graph_data(out1 / "code_graph.json", project_root=proj))
+            self.assertEqual(ov["graph_digest"], d1)
+            self.assertIn(f"[digest: {d1}]", format_query_result(ov))
+
+            # 1-byte change -> different digest
+            f.write_text("def hello():\n    return 2\n", encoding="utf-8")
+            out3 = Path(tmp) / "out3"
+            cli_main(["build", str(proj), "-o", str(out3), "--no-html"])
+            d3 = json.loads((out3 / "code_graph.json").read_text(encoding="utf-8"))["graph_digest"]
+            self.assertNotEqual(d1, d3)
+
 
 if __name__ == "__main__":
     unittest.main()

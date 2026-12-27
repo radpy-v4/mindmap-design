@@ -28,7 +28,7 @@ from .config import LANGUAGES, NOISE_EXCLUDE_DIRS, Config
 MAX_CALLS_PER_FILE = 4000
 _NOISE_DIRS = frozenset(NOISE_EXCLUDE_DIRS)
 MAX_CALLERS_PER_SYMBOL = 40
-CACHE_VERSION = 10
+CACHE_VERSION = 11
 
 # Names that shadow Python builtins: an unresolved bare ``len(...)`` / ``open(...)`` is the builtin.
 _BUILTIN_NAMES = frozenset(n for n in dir(builtins) if not n.startswith("_"))
@@ -326,6 +326,7 @@ class CodeGraph:
         self.ambiguous_callers: dict[str, int] = {}
         self.truncated_files: set[str] = set()
         self.unparsed_files: list[str] = []
+        self.graph_digest: str = ""
         self.stats: dict[str, Any] = {}
         self.cache_hits: int = 0
         self.hash_hits: int = 0
@@ -590,9 +591,16 @@ class CodeGraph:
                     bases = [b.id if isinstance(b, ast.Name) else b.attr for b in child.bases
                              if isinstance(b, (ast.Name, ast.Attribute))]
                     end_ln = getattr(child, "end_lineno", child.lineno) or child.lineno
-                    symbols.append({"id": f"{rel}::{child.name}", "name": child.name, "kind": "class",
-                                    "line": child.lineno, "end_line": end_ln, "parent": "",
-                                    "doc": first_doc_line(ast.get_docstring(child)), "bases": bases})
+                    cls_sym: dict[str, Any] = {
+                        "id": f"{rel}::{child.name}", "name": child.name, "kind": "class",
+                        "line": child.lineno, "end_line": end_ln, "parent": "",
+                        "doc": first_doc_line(ast.get_docstring(child)), "bases": bases,
+                    }
+                    if child.decorator_list:
+                        deco_ln = min((getattr(d, "lineno", child.lineno) or child.lineno) for d in child.decorator_list)
+                        if deco_ln < child.lineno:
+                            cls_sym["decorator_start_line"] = deco_ln
+                    symbols.append(cls_sym)
                     attrs = extract_class_attrs(child)
                     if attrs:
                         class_attrs[child.name] = attrs
@@ -601,10 +609,17 @@ class CodeGraph:
                     full = f"{cls}.{child.name}" if cls else child.name
                     end_ln = getattr(child, "end_lineno", child.lineno) or child.lineno
                     if not func:  # skip nested helper functions
-                        symbols.append({"id": f"{rel}::{full}", "name": child.name,
-                                        "kind": "method" if cls else "function",
-                                        "line": child.lineno, "end_line": end_ln, "parent": cls,
-                                        "doc": first_doc_line(ast.get_docstring(child))})
+                        fn_sym: dict[str, Any] = {
+                            "id": f"{rel}::{full}", "name": child.name,
+                            "kind": "method" if cls else "function",
+                            "line": child.lineno, "end_line": end_ln, "parent": cls,
+                            "doc": first_doc_line(ast.get_docstring(child)),
+                        }
+                        if child.decorator_list:
+                            deco_ln = min((getattr(d, "lineno", child.lineno) or child.lineno) for d in child.decorator_list)
+                            if deco_ln < child.lineno:
+                                fn_sym["decorator_start_line"] = deco_ln
+                        symbols.append(fn_sym)
                     for deco in child.decorator_list:
                         route = _python_route(deco, route_prefixes)
                         if route:
@@ -947,6 +962,7 @@ class CodeGraph:
             "truncated_callers": len(self.truncated_callers),
             "truncated_files": len(self.truncated_files),
         }
+        self.graph_digest = self._compute_graph_digest()
 
     def _resolve_edges(self) -> None:
         module_index = self._python_module_index()
@@ -1169,6 +1185,19 @@ class CodeGraph:
                     return stem + suffix
         return None
 
+    def _compute_graph_digest(self) -> str:
+        """Deterministic 12-hex digest of scanned relative paths and blob hashes."""
+        h = hashlib.sha256()
+        for rel in sorted(self.files):
+            blob = self._raw_blobs.get(rel, "")
+            if not blob:
+                try:
+                    blob = _git_blob_sha1((self.root / rel).read_bytes())
+                except OSError:
+                    blob = str(self.files[rel].get("size", 0))
+            h.update(f"{rel}\0{blob}\n".encode())
+        return h.hexdigest()[:12]
+
     # ---- convenience
 
     def dependents(self) -> dict[str, int]:
@@ -1189,6 +1218,7 @@ class CodeGraph:
         payload = {
             "version": CACHE_VERSION,
             "root": self.root.name,
+            "graph_digest": self.graph_digest,
             "files": compact_files,
             "edges": [[a, b, n] for (a, b), n in sorted(self.edges.items())],
             "edge_lines": [[a, b, ln] for (a, b), ln in sorted(self.edge_lines.items())],

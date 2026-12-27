@@ -16,30 +16,114 @@ from .traverse import _build_def_lookup, _scope_for_symbol, query_callees
 # --------------------------------------------------------------------------- review context
 
 
+def _safe_read_lines(root: Path, rel: str) -> list[str]:
+    resolved_root = root.resolve()
+    raw_path = resolved_root / rel
+    try:
+        if raw_path.is_symlink():
+            return []
+        target = raw_path.resolve()
+        if target.is_symlink() or not target.is_relative_to(resolved_root) or not target.is_file():
+            return []
+        return target.read_text(encoding="utf-8", errors="ignore").splitlines()
+    except OSError:
+        return []
+
+
+def _scan_leading_header(all_lines: list[str], start_line: int, floor_line: int) -> int:
+    """Walk upward from ``start_line - 1`` over contiguous decorators, comments, or JSDoc blocks."""
+    lo = start_line
+    in_block_comment = False
+    idx = start_line - 1
+    while idx >= floor_line:
+        s = all_lines[idx - 1].strip()
+        if not s:
+            break
+        if in_block_comment:
+            lo = idx
+            if "/*" in s:
+                in_block_comment = False
+            idx -= 1
+            continue
+        if s.endswith("*/"):
+            lo = idx
+            if "/*" not in s:
+                in_block_comment = True
+            idx -= 1
+            continue
+        if s.startswith(("@", "#", "//", "/*", "*")):
+            lo = idx
+            idx -= 1
+            continue
+        break
+    return lo
+
+
 def _read_source_slice(
-    root: Path, rel: str, start_line: int, end_line: int, context_lines: int, max_lines: int = 200
+    root: Path,
+    rel: str,
+    start_line: int,
+    end_line: int,
+    context_lines: int,
+    max_lines: int = 200,
+    *,
+    decorator_start_line: int | None = None,
+    prev_end_line: int = 0,
+    all_lines: list[str] | None = None,
 ) -> tuple[list[str], int, int, bool]:
     """Safely read a bounded line slice inside ``root`` without following symlinks."""
-    resolved_root = root.resolve()
-    target = (resolved_root / rel).resolve()
-    if not target.is_relative_to(resolved_root):
+    lines = _safe_read_lines(root, rel) if all_lines is None else all_lines
+    if not lines:
         return [], start_line, end_line, False
-    raw_path = resolved_root / rel
-    if raw_path.is_symlink() or target.is_symlink() or not target.is_file():
-        return [], start_line, end_line, False
-    try:
-        all_lines = target.read_text(encoding="utf-8", errors="ignore").splitlines()
-    except OSError:
-        return [], start_line, end_line, False
-    lo = max(1, start_line - context_lines)
-    hi = min(len(all_lines), max(start_line, end_line) + context_lines)
+    floor_line = max(1, prev_end_line + 1)
+    if decorator_start_line is not None and 1 <= decorator_start_line < start_line:
+        lo = max(floor_line, decorator_start_line)
+    else:
+        lo = _scan_leading_header(lines, start_line, floor_line)
+    hi = min(len(lines), max(start_line, end_line) + max(0, min(context_lines, 2)))
     truncated = False
     cap = max(40, min(500, int(max_lines)))
     if hi - lo + 1 > cap:
         hi = lo + cap - 1
         truncated = True
-    numbered = [f"{idx}: {all_lines[idx - 1]}" for idx in range(lo, hi + 1)]
+    numbered = [f"{idx}: {lines[idx - 1]}" for idx in range(lo, hi + 1)]
     return numbered, lo, hi, truncated
+
+
+def _extract_parent_contract(
+    all_lines: list[str],
+    parent_sym: dict[str, Any],
+    file_symbols: list[dict[str, Any]],
+    *,
+    slice_lo: int,
+) -> list[str]:
+    """Extract compact class header + ``__init__``/``self.*`` contract when outside ``[slice_lo..]``."""
+    if not all_lines:
+        return []
+    cls_line = int(parent_sym.get("line") or 0)
+    if cls_line <= 0 or cls_line >= slice_lo or cls_line > len(all_lines):
+        return []
+    contract: list[str] = [f"{cls_line}: {all_lines[cls_line - 1].rstrip()}"]
+    cls_doc = str(parent_sym.get("doc") or "").strip()
+    if cls_doc:
+        contract.append(f"  # {cls_doc}")
+    pname = str(parent_sym.get("name") or "")
+    init_sym = next(
+        (s for s in file_symbols if s.get("parent") == pname and s.get("name") == "__init__"),
+        None,
+    )
+    if init_sym is not None:
+        ilo = max(1, int(init_sym["line"]))
+        ihi = min(len(all_lines), int(init_sym.get("end_line", ilo)))
+        if ilo <= len(all_lines):
+            contract.append(f"{ilo}: {all_lines[ilo - 1].rstrip()}")
+            for idx in range(ilo + 1, ihi + 1):
+                raw = all_lines[idx - 1]
+                if "self." in raw and "=" in raw:
+                    contract.append(f"{idx}: {raw.rstrip()}")
+                    if len(contract) >= 10:
+                        break
+    return contract[:10]
 
 
 def _extract_hub_contract(root: Path, rel: str, start_line: int, end_line: int, fallback_doc: str) -> str:
@@ -113,7 +197,35 @@ def query_review_context(
         qual = _scope_for_symbol(sym)
         sline = int(sym["line"])
         eline = int(sym.get("end_line", sline))
-        snippet, lo, hi, src_trunc = _read_source_slice(root, rel, sline, eline, context_lines, max_lines=max_src)
+        file_syms = files.get(rel, {}).get("symbols") or []
+        prev_end = max(
+            (
+                int(s.get("end_line", s["line"]))
+                for s in file_syms
+                if int(s.get("end_line", s["line"])) < sline and s.get("kind") != "class"
+            ),
+            default=0,
+        )
+        all_lines = _safe_read_lines(root, rel)
+        snippet, lo, hi, src_trunc = _read_source_slice(
+            root,
+            rel,
+            sline,
+            eline,
+            context_lines,
+            max_lines=max_src,
+            decorator_start_line=sym.get("decorator_start_line"),
+            prev_end_line=prev_end,
+            all_lines=all_lines,
+        )
+        parent_contract: list[str] = []
+        if sym.get("parent"):
+            parent_sym = next(
+                (s for s in file_syms if s.get("kind") == "class" and s.get("name") == sym["parent"]),
+                None,
+            )
+            if parent_sym is not None:
+                parent_contract = _extract_parent_contract(all_lines, parent_sym, file_syms, slice_lo=lo)
 
         callers_res = query_callers(data, sid, limit=limit)
         tests_res = query_tests_for(data, sid, limit=limit)
@@ -206,6 +318,7 @@ def query_review_context(
             "slice_start": lo,
             "slice_end": hi,
             "source_truncated": src_trunc,
+            "parent_contract": parent_contract,
             "source": snippet,
             "callers": callers_res,
             "callees": callee_entries,
@@ -233,6 +346,9 @@ def format_review_context(result: dict[str, Any]) -> str:
             )
             continue
         lines.append(f"=== {item['symbol_id']} ({item['kind']} @ {item['file']}:{item['line']}-{item['end_line']}) ===")
+        if item.get("parent_contract"):
+            lines.append("Sınıf Sözleşmesi:" if is_tr else "Parent Contract:")
+            lines.extend("  " + ln for ln in item["parent_contract"])
         if item["source"]:
             lines.append(
                 f"Kaynak (L{item['slice_start']}-L{item['slice_end']}):"

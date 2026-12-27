@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Any, Optional
 
 from ..scanner import match_route_url
-from ._base import _SEARCH_PREFIXES, _did_you_mean, _stale_note, _symbol_id
+from ._base import _SEARCH_PREFIXES, _did_you_mean, _stale_note, _symbol_fan_in, _symbol_id
 from .overview import _module_bucket
 
 # --------------------------------------------------------------------------- search
@@ -45,7 +45,7 @@ def _symbol_match_rank(sid: str, qual: str, name: str, term: str, q: str) -> int
     return None
 
 
-def _search_sym(_data: dict[str, Any], files: dict[str, Any], term: str, q: str, add: _AddMatchFn) -> None:
+def _search_sym(data: dict[str, Any], files: dict[str, Any], term: str, q: str, add: _AddMatchFn) -> None:
     for rel, info in files.items():
         for sym in info.get("symbols") or []:
             name = sym["name"]
@@ -59,6 +59,7 @@ def _search_sym(_data: dict[str, Any], files: dict[str, Any], term: str, q: str,
                 "symbol_kind": sym["kind"],
                 "end_line": sym.get("end_line", sym["line"]),
                 "doc": sym.get("doc", ""),
+                "fan_in": _symbol_fan_in(data, sid, name),
             })
 
 
@@ -208,7 +209,14 @@ def query_search(data: dict[str, Any], target: str, limit: int = 40) -> dict[str
         handler(data, files, term, q, add)
 
     type_order = {"sym": 0, "route": 1, "table": 2, "path": 3, "doc": 4}
-    matches.sort(key=lambda m: (m["_rank"], type_order.get(m["type"], 9), m["file"], m["line"], m["label"]))
+    matches.sort(key=lambda m: (
+        m["_rank"],
+        type_order.get(m["type"], 9),
+        -(int(m.get("fan_in") or 0) if m["type"] == "sym" else 0),
+        m["file"],
+        m["line"],
+        m["label"],
+    ))
     for m in matches:
         m.pop("_rank", None)
     shown = matches[:lim]
@@ -245,7 +253,9 @@ def format_search_result(res: dict[str, Any], lang: str = "en") -> str:
         mtype = m["type"]
         if mtype == "sym":
             doc = f" — {m['doc']}" if m.get("doc") else ""
-            lines.append(f"  [sym] {m['label']} ({m['symbol_kind']}) @ {m['file']}:{m['line']}{doc}")
+            fi = int(m.get("fan_in") or 0)
+            fi_txt = f" [fan_in={fi}]" if fi > 0 else ""
+            lines.append(f"  [sym] {m['label']} ({m['symbol_kind']}) @ {m['file']}:{m['line']}{fi_txt}{doc}")
         elif mtype == "doc":
             lines.append(f"  [doc] {m['label']} @ {m['file']}:{m['line']} — {m['doc']}")
         elif mtype == "route":

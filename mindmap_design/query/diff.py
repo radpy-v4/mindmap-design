@@ -138,6 +138,7 @@ def query_diff(
     return {
         "kind": "diff",
         "base": base_str,
+        "graph_digest": str(data.get("graph_digest") or ""),
         "changed_files": changed_files,
         "total_changed_symbols": len(changed_symbols),
         "changed_symbols": shown_syms,
@@ -155,10 +156,12 @@ def format_diff_result(res: dict[str, Any], lang: str = "en") -> str:
     files = res.get("changed_files") or []
     mods = res.get("affected_modules") or []
     tests = res.get("related_tests") or []
+    digest = str(res.get("graph_digest") or "")
+    digest_part = f", digest={digest}" if digest else ""
     lines = [
-        f"Diff Impact (base={res['base']}): {len(files)} file(s), {res.get('total_changed_symbols', len(syms))} symbol(s)"
+        f"Diff Impact (base={res['base']}{digest_part}): {len(files)} file(s), {res.get('total_changed_symbols', len(syms))} symbol(s)"
         if not is_tr else
-        f"Değişiklik Etkisi (taban={res['base']}): {len(files)} dosya, {res.get('total_changed_symbols', len(syms))} sembol"
+        f"Değişiklik Etkisi (taban={res['base']}{digest_part}): {len(files)} dosya, {res.get('total_changed_symbols', len(syms))} sembol"
     ]
     if mods:
         lines.append(("Etkilenen modüller: " if is_tr else "Affected modules: ") + ", ".join(mods))
