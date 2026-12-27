@@ -11,7 +11,10 @@ from statistics import median
 from typing import Any
 
 from .modules import detect_cycles, module_of_file, resolve_scope
-from .query import _stale_note, query_tests_for
+from .query import _stale_note
+from .query._base import _symbol_id
+from .query.relations import _BARREL_NAMES, _naming_matches_test
+from .scanner import is_test_file
 
 SCHEMA_VERSION = 1
 MAX_FILE_CENTRALITY_NODES = 300
@@ -245,11 +248,43 @@ def compute_blind_spots(
     hub_files = [rel for rel in candidates if in_deg[rel] >= 2]
     hub_files.sort(key=lambda r: (-in_deg[r], r))
 
+    # Pre-index test links in one pass instead of calling query_tests_for 40 times.
+    test_files = [rel for rel, info in files.items() if info.get("role") == "test" or is_test_file(rel)]
+    test_set = set(test_files)
+    edges_list = data.get("edges") or []
+    edge_pairs = {(src, dst) for src, dst, *_ in edges_list}
+    test_imported_files = {dst for src, dst, *_ in edges_list if src in test_set}
+    callers_by_id = data.get("callers_by_id") or {}
+    callers_map = data.get("callers") or {}
+    tested_sids = {
+        sid for sid, calls in callers_by_id.items()
+        if any(c.get("file") in test_set for c in calls)
+    }
+    tested_names = {
+        name for name, calls in callers_map.items()
+        if any(c.get("file") in test_set for c in calls)
+    }
+
+    def _has_test(rel: str) -> bool:
+        if rel in test_imported_files:
+            return True
+        p = PurePosixPath(rel)
+        if p.name not in _BARREL_NAMES:
+            parent = p.parent
+            for bname in _BARREL_NAMES:
+                barrel = bname if parent == PurePosixPath(".") else f"{parent.as_posix()}/{bname}"
+                if barrel in test_imported_files and (barrel, rel) in edge_pairs:
+                    return True
+        syms = files.get(rel, {}).get("symbols") or []
+        if any(_symbol_id(rel, s) in tested_sids or s.get("name") in tested_names for s in syms):
+            return True
+        stem = p.stem
+        return stem != "__init__" and any(_naming_matches_test(tf, stem) for tf in test_files)
+
     untested_hubs: list[dict[str, Any]] = []
     tested_hubs = 0
     for rel in hub_files[:40]:
-        t_res = query_tests_for(data, rel, limit=5)
-        if t_res.get("tests"):
+        if _has_test(rel):
             tested_hubs += 1
         else:
             untested_hubs.append({"file": rel, "in_degree": in_deg[rel], "evidence": "verified"})

@@ -128,16 +128,8 @@ def _extract_parent_contract(
 
 def _extract_hub_contract(root: Path, rel: str, start_line: int, end_line: int, fallback_doc: str) -> str:
     """Extract a compact signature + docstring/invariant summary from a hub callee."""
-    resolved_root = root.resolve()
-    raw_path = resolved_root / rel
-    try:
-        if raw_path.is_symlink():
-            return fallback_doc
-        target = raw_path.resolve()
-        if target.is_symlink() or not target.is_relative_to(resolved_root) or not target.is_file():
-            return fallback_doc
-        all_lines = target.read_text(encoding="utf-8", errors="ignore").splitlines()
-    except OSError:
+    all_lines = _safe_read_lines(root, rel)
+    if not all_lines:
         return fallback_doc
     lo = max(1, int(start_line))
     hi = min(len(all_lines), max(lo, min(int(end_line), lo + 24)))

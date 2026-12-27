@@ -50,6 +50,7 @@ _ENTRY_BASENAMES = {
 }
 
 _GRAPH_MEM_CACHE: dict[Path, tuple[int, int, dict[str, Any]]] = {}
+_GRAPH_MEM_CACHE_MAX = 8
 
 
 def _load_json_cached(path: Path) -> dict[str, Any]:
@@ -60,6 +61,8 @@ def _load_json_cached(path: Path) -> dict[str, Any]:
         return cached[2]
     payload = json.loads(resolved.read_text(encoding="utf-8"))
     if isinstance(payload, dict):
+        if resolved not in _GRAPH_MEM_CACHE and len(_GRAPH_MEM_CACHE) >= _GRAPH_MEM_CACHE_MAX:
+            _GRAPH_MEM_CACHE.pop(next(iter(_GRAPH_MEM_CACHE)))
         _GRAPH_MEM_CACHE[resolved] = (st.st_mtime_ns, st.st_size, payload)
     return payload
 
