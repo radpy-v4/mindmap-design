@@ -28,9 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Build GitHub Pages site (sample-shop + open-webui + 1,000+ file synthetic demo)
@@ -41,13 +41,13 @@ jobs:
           python -c "from pathlib import Path; from tests.synthetic_fixture import generate_synthetic_project, write_synthetic_reviews; generate_synthetic_project(Path('/tmp/synthetic-demo')); write_synthetic_reviews(Path('/tmp/synthetic-reviews.json'))"
           python mindmap.py build /tmp/synthetic-demo -o _site/synthetic --name "Enterprise Demo (1,000+ Files)" --docs --reviews /tmp/synthetic-reviews.json --report _site/synthetic/audit_report.md --plan --strict-reviews
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
         with:
           enablement: true
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: "_site"
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
