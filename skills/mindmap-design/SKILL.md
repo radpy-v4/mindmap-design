@@ -26,6 +26,10 @@ All three views share one offline HTML studio (`index.html`), support 3-way dril
 | *"Map this repo", "onboard me", "generate docs"* | **🗺️ Codebase Exploration** | `mindmap build <dir> -o mindmap-out --docs --cache` (add `--lang tr` for Turkish) |
 | *"Design/curate architecture & walkthrough flows"* | **🏗️ Curated Architecture** | Read [`references/authoring-contract.md`](references/authoring-contract.md) → `mindmap build --cache` → hand-curate `mindmap.md` + `spec.json` → `mindmap merge` |
 | *"Turn these notes / paper / plan into a mind map"* | **🧠 Concept Mind Map** | Read [`references/authoring-contract.md`](references/authoring-contract.md) → `mindmap render outline.md -o map.html` |
+| *"Why is X failing?", "where is Y handled?"* | **🔍 Target Discovery** | `query overview` / `audit` → `query search` (`sym:`/`doc:`/`route:`/`table:`/`path:`) → declare target → `mindmap_review_context` / `query callers` |
+| *"Verify these changes", "check for drift"* | **✅ Independent Verify** | Read **only** declaration(s), git diff, and `mindmap_diff` (never worker transcript); re-run `query callers` / `mindmap_diff` / `mindmap_review_context` yourself (rebuild with `mindmap build --cache` if `stale: true`); verdict: `PASS` / `FAIL` / `DRIFT` |
+
+**Declare the target before the first tool call:** In 1–5 short lines state: (1) target symbol(s)/files (or `"unknown — discovering"`), (2) the question you are answering, (3) what `"done"` looks like, (4) expected blast radius from `query callers <target>`, and (5) falsifier (`"I was wrong if test T fails or anything outside (4) changes"`). On re-declaration append a new declaration (never edit or delete the old one); do not drift silently.
 
 **Confirm before building:** When scope or target is ambiguous, state the chosen mode, target path/files, and outputs in 1–2 short lines before running heavy scans. Skip pausing when the user already pinned the exact file/command.
 
