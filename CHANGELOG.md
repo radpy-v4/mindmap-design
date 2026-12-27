@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Target declaration & drift check (`SKILL.md`, `query/diff.py`, `benchmarks/token_bench.py`):** added target declaration/discovery/verify guidance, `mindmap diff --declared` / `mindmap_diff(declared=...)` scope drift check with hub-caller guard, and unknown-target discovery + drift-detection benchmarks.
+- **Query intelligence & review context (`scanner.py`, `query/`):** added `did_you_mean` suggestions without silent substring fallback (`callers`/`callees`/`trace`/`tests_for`), `fan_in` ranking in `query search`, decorator/JSDoc-aware source slicing + `parent_contract` in `mindmap_review_context`, deterministic `graph_digest`, 1-hop barrel `tests_for` tracking, and `mindmap query --lang`.
+- **Self-architecture & resilience (`mindmap.config.json`, `cli.py`, `mcp_server.py`, `modules.py`):** aligned `diff-arch` subpackage module cycle detection with `build`/`audit`, extracted `BuildResult` removing CLI regex parsing from MCP, suppressed `SyntaxWarning` during Python AST parsing, printed `unparsed` file names, capped `flat_mega_warnings` (skipping `migrations`/`icons`), added sub-repository detection note, and compacted embedded HTML JSON.
+
 ## [2.5.4] - 2026-12-25
 
 ### Added

@@ -847,6 +847,15 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(sc["modules"], 4)
         self.assertIn("Custom localized summary", sc["summary"])
 
+    def test_r11_rejects_float_and_string_for_int_parameters(self):
+        r_float = rpc("tools/call", {"name": "mindmap_query", "arguments": {"kind": "overview", "project": str(SAMPLE), "limit": 3.7}})
+        self.assertTrue(r_float["result"]["isError"])
+        self.assertIn("integer", r_float["result"]["content"][0]["text"])
+
+        r_str = rpc("tools/call", {"name": "mindmap_build", "arguments": {"project": str(SAMPLE), "hotspots": "abc"}})
+        self.assertTrue(r_str["result"]["isError"])
+        self.assertIn("integer", r_str["result"]["content"][0]["text"])
+
 
 def _assert_matches_schema(tc: unittest.TestCase, value: object, schema: dict) -> None:
     expected = schema.get("type")

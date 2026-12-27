@@ -324,6 +324,15 @@ def build_project(
             f"Skipped sample/fixture dirs: {', '.join(shown_dirs[:5])}{more} "
             f"(add to \"unexclude_dirs\" in {CONFIG_NAMES[0]} to include)"
         )
+    sub_repos = [
+        p.name for p in sorted(root.iterdir())
+        if p.is_dir() and not p.is_symlink() and not p.name.startswith(".") and (p / ".git").exists()
+    ]
+    if len(sub_repos) >= 2 and not scope_arg:
+        lines.append(
+            f"Detected {len(sub_repos)} sub-repositories under {root.name}; "
+            "tip: scan a single repo or use --scope <repo>/*"
+        )
 
     if scope_arg:
         scope_dir_name, render_modules, scoped_files, scope_label = resolve_scope(scope_arg, graph, all_modules, cfg)

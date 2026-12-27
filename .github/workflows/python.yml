@@ -19,6 +19,8 @@ jobs:
           - os: ubuntu-24.04
             python-version: "3.9"
           - os: windows-latest
+            python-version: "3.9"
+          - os: windows-latest
             python-version: "3.12"
 
     steps:
@@ -39,7 +41,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install ruff
-        run: pip install ruff
+        run: pip install ruff==0.16.8
       - name: Ruff check
         run: ruff check mindmap_design tests
       - name: Self architecture check

@@ -669,24 +669,23 @@ def _validate_bool(raw: Any, name: str) -> bool:
 
 
 def _validate_int_range(raw: Any, name: str, minimum: int, maximum: int | None = None) -> int:
-    if isinstance(raw, bool):
+    if isinstance(raw, bool) or not isinstance(raw, int):
         if maximum is not None:
             raise ValueError(f"'{name}' must be an integer between {minimum} and {maximum}")
         raise ValueError(f"'{name}' must be a positive integer")
-    val = int(raw)
-    if val < minimum or (maximum is not None and val > maximum):
+    if raw < minimum or (maximum is not None and raw > maximum):
         if maximum is not None:
             raise ValueError(f"'{name}' must be an integer between {minimum} and {maximum}")
         raise ValueError(f"'{name}' must be a positive integer")
-    return val
+    return raw
 
 
 def _validate_clamped_limit(raw: Any, default: int) -> int:
     if raw is None:
         return default
-    if isinstance(raw, bool):
+    if isinstance(raw, bool) or not isinstance(raw, int):
         raise ValueError("'limit' must be an integer")
-    return max(1, min(200, int(raw)))
+    return max(1, min(200, raw))
 
 
 def _call_build(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:
@@ -935,68 +934,82 @@ def _trim_source_field(it: dict[str, Any], char_cap: int) -> bool:
     return False
 
 
+def _trim_review_context_items(copy: dict[str, Any], max_chars: int) -> bool:
+    """Phase A of ``_bound_structured``: trim per-item source slices and edge lists."""
+    items = copy.get("items")
+    if not isinstance(items, list) or not items:
+        return False
+    was_trimmed = False
+    found_items = [it for it in items if isinstance(it, dict) and isinstance(it.get("source"), (str, list))]
+    if found_items:
+        per_item_cap = max(400, (max_chars // max(1, len(found_items))) // 2)
+        for it in found_items:
+            if _trim_source_field(it, per_item_cap):
+                was_trimmed = True
+    for cap in (8, 4, 2):
+        if _ser_len(copy) <= max_chars:
+            break
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            was_trimmed |= _trim_review_item_lists(it, cap)
+    for src_cap in (4000, 1500, 400):
+        if _ser_len(copy) <= max_chars:
+            break
+        for it in found_items:
+            if _trim_source_field(it, src_cap):
+                was_trimmed = True
+    return was_trimmed
+
+
+def _trim_review_item_lists(it: dict[str, Any], cap: int) -> bool:
+    trimmed = False
+    for lk in ("callees", "findings"):
+        lst = it.get(lk)
+        if isinstance(lst, list) and len(lst) > cap:
+            it[lk] = lst[:cap]
+            trimmed = True
+    for dk, subk in (("callers", "callers"), ("tests_for", "tests")):
+        dobj = it.get(dk)
+        if isinstance(dobj, dict) and isinstance(dobj.get(subk), list) and len(dobj[subk]) > cap:
+            dobj[subk] = dobj[subk][:cap]
+            dobj["truncated"] = True
+            trimmed = True
+    for c in it.get("callees") or []:
+        if isinstance(c, dict) and isinstance(c.get("contract"), str) and len(c["contract"]) > 260:
+            c["contract"] = c["contract"][:257] + "..."
+            trimmed = True
+    return trimmed
+
+
+def _halve_largest_nested_list(copy: dict[str, Any]) -> bool:
+    """Phase B of ``_bound_structured``: halve the largest top-level or 1-level nested list."""
+    best_holder: dict[str, Any] | None = None
+    best_key: str | None = None
+    best_len = 1
+    for k, v in copy.items():
+        if isinstance(v, list) and len(v) > best_len:
+            best_holder, best_key, best_len = copy, k, len(v)
+        elif isinstance(v, dict):
+            for nk, nv in v.items():
+                if isinstance(nv, list) and len(nv) > best_len:
+                    best_holder, best_key, best_len = v, nk, len(nv)
+    if best_holder is None or best_key is None:
+        return False
+    best_holder[best_key] = best_holder[best_key][: max(1, best_len // 2)]
+    return True
+
+
 def _bound_structured(obj: dict[str, Any], max_chars: int = MAX_OUTPUT_CHARS) -> dict[str, Any]:
     """Ensure ``structuredContent`` stays within ``max_chars`` while preserving required keys."""
     if _ser_len(obj) <= max_chars:
         return obj
     copy: dict[str, Any] = json.loads(json.dumps(obj, ensure_ascii=False))
-    was_trimmed = False
-
-    # Phase A: for mindmap_review_context payloads, trim per-item source slices and edge lists first.
-    items = copy.get("items")
-    if isinstance(items, list) and items:
-        found_items = [it for it in items if isinstance(it, dict) and isinstance(it.get("source"), (str, list))]
-        if found_items:
-            per_item_cap = max(400, (max_chars // max(1, len(found_items))) // 2)
-            for it in found_items:
-                if _trim_source_field(it, per_item_cap):
-                    was_trimmed = True
-        for cap in (8, 4, 2):
-            if _ser_len(copy) <= max_chars:
-                break
-            for it in items:
-                if not isinstance(it, dict):
-                    continue
-                for lk in ("callees", "findings"):
-                    lst = it.get(lk)
-                    if isinstance(lst, list) and len(lst) > cap:
-                        it[lk] = lst[:cap]
-                        was_trimmed = True
-                for dk, subk in (("callers", "callers"), ("tests_for", "tests")):
-                    dobj = it.get(dk)
-                    if isinstance(dobj, dict) and isinstance(dobj.get(subk), list) and len(dobj[subk]) > cap:
-                        dobj[subk] = dobj[subk][:cap]
-                        dobj["truncated"] = True
-                        was_trimmed = True
-                for ck in ("callees",):
-                    for c in it.get(ck) or []:
-                        if isinstance(c, dict) and isinstance(c.get("contract"), str) and len(c["contract"]) > 260:
-                            c["contract"] = c["contract"][:257] + "..."
-                            was_trimmed = True
-        for src_cap in (4000, 1500, 400):
-            if _ser_len(copy) <= max_chars:
-                break
-            for it in found_items:
-                if _trim_source_field(it, src_cap):
-                    was_trimmed = True
-
-    # Phase B: generic list halving on top-level and 1-level nested lists.
+    was_trimmed = _trim_review_context_items(copy, max_chars)
     while _ser_len(copy) > max_chars:
-        best_holder: dict[str, Any] | None = None
-        best_key: str | None = None
-        best_len = 1
-        for k, v in copy.items():
-            if isinstance(v, list) and len(v) > best_len:
-                best_holder, best_key, best_len = copy, k, len(v)
-            elif isinstance(v, dict):
-                for nk, nv in v.items():
-                    if isinstance(nv, list) and len(nv) > best_len:
-                        best_holder, best_key, best_len = v, nk, len(nv)
-        if best_holder is None or best_key is None:
+        if not _halve_largest_nested_list(copy):
             break
-        best_holder[best_key] = best_holder[best_key][: max(1, best_len // 2)]
         was_trimmed = True
-
     if was_trimmed:
         copy["truncated"] = True
     return copy

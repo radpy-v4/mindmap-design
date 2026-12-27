@@ -550,6 +550,38 @@ class QueryV232Tests(unittest.TestCase):
         self.assertIn("Declared Scope Check:", txt)
         self.assertIn("out_of_scope (1): unrelated.py::other_fn", txt)
 
+    def test_s3_s4_flat_mega_warnings_cap_and_subrepo_detection(self):
+        import contextlib
+        import io
+
+        from mindmap_design.cli import main as cli_main
+        from mindmap_design.modules import flat_mega_warnings
+
+        fake_mods = [
+            {"id": "migrations", "title": "Migrations", "dir": "db/migrations", "files": [f"f{i}.py" for i in range(100)]},
+            {"id": "icons", "title": "Icons", "dir": "assets/icons", "files": [f"i{i}.py" for i in range(80)]},
+            *[
+                {"id": f"m{k}", "title": f"Mod{k}", "dir": f"mod{k}", "files": [f"a{i}.py" for i in range(45 + k)]}
+                for k in range(7)
+            ],
+        ]
+        warns = flat_mega_warnings(fake_mods, max_files=40)
+        self.assertEqual(len(warns), 6)  # 5 capped + 1 summary line
+        self.assertFalse(any("Migrations" in w or "Icons" in w for w in warns))
+        self.assertIn("(+2 more flat modules > 40 files)", warns[-1])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "workspace"
+            for name in ("repo_a", "repo_b"):
+                (root / name / ".git").mkdir(parents=True)
+                (root / name / "app.py").write_text("def x():\n    return 1\n", encoding="utf-8")
+            out_dir = Path(tmp) / "out"
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = cli_main(["build", str(root), "-o", str(out_dir), "--no-html"])
+            self.assertEqual(rc, 0)
+            self.assertIn("Detected 2 sub-repositories under workspace", buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

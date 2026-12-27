@@ -21,7 +21,7 @@ def _asset(name: str) -> str:
 
 def safe_json(data: Any) -> str:
     """JSON that is safe to embed inside a ``<script>`` element."""
-    text = json.dumps(data, default=lambda o: o.__dict__, ensure_ascii=False)
+    text = json.dumps(data, default=lambda o: o.__dict__, ensure_ascii=False, separators=(",", ":"))
     return (text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
             .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
 

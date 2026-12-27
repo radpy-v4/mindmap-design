@@ -277,14 +277,28 @@ def configured_modules(graph: CodeGraph, cfg: Config) -> list[dict[str, Any]]:
     return [m for m in modules if m["files"]]
 
 
+_FLAT_ASSET_DIRS = frozenset({"migrations", "versions", "icons", "solidicons"})
+
+
 def flat_mega_warnings(modules: list[dict[str, Any]], max_files: int = 40) -> list[str]:
-    """Warn when an unsplit flat directory exceeds ``max_files``."""
-    return [
+    """Warn when unsplit flat non-asset directories exceed ``max_files`` (capped at 5)."""
+    flagged: list[dict[str, Any]] = []
+    for m in modules:
+        if len(m["files"]) <= max_files:
+            continue
+        dir_parts = {p.lower() for p in Path(str(m.get("dir") or "")).parts}
+        if dir_parts & _FLAT_ASSET_DIRS:
+            continue
+        flagged.append(m)
+    flagged.sort(key=lambda m: (-len(m["files"]), str(m.get("title") or "")))
+    out = [
         f"Module '{m['title']}' has {len(m['files'])} files (> {max_files}) with no subdirectories; "
         "consider splitting it in mindmap.config.json."
-        for m in modules
-        if len(m["files"]) > max_files
+        for m in flagged[:5]
     ]
+    if len(flagged) > 5:
+        out.append(f"... (+{len(flagged) - 5} more flat modules > {max_files} files)")
+    return out
 
 
 def unmatched_patterns(graph: CodeGraph, cfg: Config) -> list[str]:
