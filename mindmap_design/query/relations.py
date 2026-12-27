@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ..scanner import is_test_file
-from ._base import _find_definitions, _resolve_file_matches, _symbol_id
+from ._base import _find_definitions, _resolve_file_matches, _stale_note, _symbol_id
 
 # --------------------------------------------------------------------------- tests_for & subclasses
 
@@ -106,8 +106,8 @@ def query_tests_for(data: dict[str, Any], target: str, limit: int = 40) -> dict[
     }
 
 
-def format_tests_for_result(res: dict[str, Any]) -> str:
-    stale = "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`." if res.get("stale") else ""
+def format_tests_for_result(res: dict[str, Any], lang: str = "en") -> str:
+    stale = _stale_note(res, lang=lang)
     if not res.get("found"):
         return f"No source file or symbol matching '{res['target']}' found.{stale}"
     tests = res.get("tests") or []
@@ -198,8 +198,8 @@ def query_subclasses(data: dict[str, Any], target: str, limit: int = 40) -> dict
     }
 
 
-def format_subclasses_result(res: dict[str, Any]) -> str:
-    stale = "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`." if res.get("stale") else ""
+def format_subclasses_result(res: dict[str, Any], lang: str = "en") -> str:
+    stale = _stale_note(res, lang=lang)
     if not res.get("found"):
         return f"No class or subclasses matching '{res['target']}' found.{stale}"
     subs = res.get("subclasses") or []

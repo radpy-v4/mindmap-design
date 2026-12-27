@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ..scanner import is_test_file
-from ._base import _ENTRY_BASENAMES, _STDLIB_MODULES, _symbol_id
+from ._base import _ENTRY_BASENAMES, _STDLIB_MODULES, _stale_note, _symbol_id
 
 # --------------------------------------------------------------------------- overview
 
@@ -162,8 +162,8 @@ def query_overview(data: dict[str, Any], target: str | None = None, limit: int =
     }
 
 
-def format_overview_result(res: dict[str, Any]) -> str:
-    stale = "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`." if res.get("stale") else ""
+def format_overview_result(res: dict[str, Any], lang: str = "en") -> str:
+    stale = _stale_note(res, lang=lang)
     scope_txt = f" [scope: {res['scope']}]" if res.get("scope") else ""
     lines = [
         f"Overview: {res['root']}{scope_txt}",

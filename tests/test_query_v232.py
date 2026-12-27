@@ -178,6 +178,77 @@ class QueryV232Tests(unittest.TestCase):
             exact_id = query_search(data, "sym:migrations/V1_nobet_init.py::up")
             self.assertEqual([m["label"] for m in exact_id["matches"]], ["up"])
 
+    def test_s1_syntax_warning_suppressed_in_scan_and_flow(self):
+        import warnings
+
+        from mindmap_design.config import Config
+        from mindmap_design.flow import analyze_python_source
+        from mindmap_design.scanner import CodeGraph
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            bad_escape = 'def f():\n    return r"ok" + "\\("\n'
+            (proj / "escape.py").write_text(bad_escape, encoding="utf-8")
+
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", SyntaxWarning)
+                graph = CodeGraph(Config(root=proj)).scan()
+                analyze_python_source(bad_escape, filename="escape.py")
+            syntax_warnings = [w for w in caught if issubclass(w.category, SyntaxWarning)]
+            self.assertEqual(syntax_warnings, [])
+            self.assertIn("escape.py", graph.files)
+
+    def test_s2_unparsed_filenames_printed_in_build_output(self):
+        import contextlib
+        import io
+
+        from mindmap_design.cli import main as cli_main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "good.py").write_text("def ok():\n    return 1\n", encoding="utf-8")
+            (proj / "broken.py").write_text("def oops(:\n    pass\n", encoding="utf-8")
+            out_dir = Path(tmp) / "out"
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = cli_main(["build", str(proj), "-o", str(out_dir), "--no-html"])
+            self.assertEqual(rc, 0)
+            output = buf.getvalue()
+            self.assertIn("1 unparsed", output)
+            self.assertIn("Unparsed files: broken.py", output)
+
+    def test_d5_d6_cli_query_lang_and_shared_stale_note(self):
+        import contextlib
+        import io
+        import time
+
+        from mindmap_design.cli import main as cli_main
+        from mindmap_design.query import _stale_note
+
+        self.assertEqual(_stale_note({"stale": True}, lang="en"), "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`.")
+        self.assertIn("grafik dosyası diskteki kaynak dosyalara göre eski", _stale_note({"_stale": True}, lang="tr"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            src = proj / "mod.py"
+            src.write_text("def alpha():\n    return 1\n", encoding="utf-8")
+            out_dir = Path(tmp) / "out"
+            cli_main(["build", str(proj), "-o", str(out_dir), "--no-html"])
+
+            # Touch source file so graph becomes stale
+            time.sleep(0.05)
+            src.write_text("def alpha():\n    return 2\n", encoding="utf-8")
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = cli_main(["query", "overview", "-p", str(proj), "-g", str(out_dir / "code_graph.json"), "--lang", "tr"])
+            self.assertEqual(rc, 0)
+            self.assertIn("grafik dosyası diskteki kaynak dosyalara göre eski", buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

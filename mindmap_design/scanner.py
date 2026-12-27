@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import warnings
 from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path
@@ -529,7 +530,9 @@ class CodeGraph:
 
     def _parse_python(self, text: str, rel: str, info: dict[str, Any]) -> None:
         try:
-            tree = ast.parse(text)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", SyntaxWarning)
+                tree = ast.parse(text, filename=rel)
         except Exception:  # noqa: BLE001 — SyntaxError, RecursionError, ValueError (null bytes) ...
             self.unparsed_files.append(rel)
             return

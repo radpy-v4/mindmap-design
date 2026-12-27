@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ._base import _find_definitions, _resolve_file_matches, _symbol_id
+from ._base import _find_definitions, _resolve_file_matches, _stale_note, _symbol_id
 
 # --------------------------------------------------------------------------- callers / deps / file
 
@@ -97,8 +97,8 @@ def query_callers(data: dict[str, Any], symbol: str, limit: int = 40) -> dict[st
     }
 
 
-def format_callers_result(res: dict[str, Any]) -> str:
-    stale = "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`." if res.get("stale") else ""
+def format_callers_result(res: dict[str, Any], lang: str = "en") -> str:
+    stale = _stale_note(res, lang=lang)
     if not res.get("found"):
         return f"No symbol matching '{res['target']}' found.{stale}"
     lines: list[str] = []
@@ -157,10 +157,10 @@ def query_deps(data: dict[str, Any], target: str) -> dict[str, Any]:
     }
 
 
-def format_deps_result(res: dict[str, Any]) -> str:
+def format_deps_result(res: dict[str, Any], lang: str = "en") -> str:
     if not res.get("found"):
         return f"No file matching '{res['target']}' found."
-    stale = "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`." if res.get("stale") else ""
+    stale = _stale_note(res, lang=lang)
     lines = [f"File: {res['file']}"]
     if res.get("total_matches", 1) > 1:
         others = ", ".join(res.get("other_matches") or [])
@@ -205,7 +205,7 @@ def query_file(data: dict[str, Any], target: str) -> dict[str, Any]:
     }
 
 
-def format_file_result(res: dict[str, Any]) -> str:
+def format_file_result(res: dict[str, Any], lang: str = "en") -> str:
     if not res.get("found"):
         return f"No file matching '{res['target']}' found."
     lines = [f"File: {res['file']} ({res.get('lang', '?')}, {res.get('lines', 0)} lines)"]

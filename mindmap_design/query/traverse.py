@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from typing import Any
 
-from ._base import _clamp_depth, _find_definitions, _resolve_file_matches, _symbol_id
+from ._base import _clamp_depth, _find_definitions, _resolve_file_matches, _stale_note, _symbol_id
 
 # --------------------------------------------------------------------------- callees & trace
 
@@ -139,8 +139,8 @@ def query_callees(data: dict[str, Any], target: str, depth: int = 1, limit: int 
     }
 
 
-def format_callees_result(res: dict[str, Any]) -> str:
-    stale = "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`." if res.get("stale") else ""
+def format_callees_result(res: dict[str, Any], lang: str = "en") -> str:
+    stale = _stale_note(res, lang=lang)
     if not res.get("found"):
         return f"No symbol or file matching '{res['target']}' found.{stale}"
     edges = res.get("edges") or []
@@ -265,8 +265,8 @@ def query_trace(data: dict[str, Any], target: str, depth: int = 3, limit: int = 
     }
 
 
-def format_trace_result(res: dict[str, Any]) -> str:
-    stale = "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`." if res.get("stale") else ""
+def format_trace_result(res: dict[str, Any], lang: str = "en") -> str:
+    stale = _stale_note(res, lang=lang)
     if not res.get("found"):
         return f"No symbol matching '{res['target']}' found.{stale}"
     edges = res.get("edges") or []

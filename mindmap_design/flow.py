@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import heapq
+import warnings
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
@@ -540,7 +541,9 @@ def _collect_functions(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | as
 def analyze_python_source(source: str, filename: str = "<string>",
                           func_name: str | None = None, lang: str = "en") -> dict[str, Any]:
     """Parse Python source into Visustin-style CFGs + static bug-risk findings."""
-    tree = ast.parse(source, filename=filename)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        tree = ast.parse(source, filename=filename)
     source_lines = source.splitlines()
     funcs = _collect_functions(tree)
 

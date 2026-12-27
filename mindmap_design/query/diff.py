@@ -8,7 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from ._base import _symbol_id
+from ._base import _stale_note, _symbol_id
 from .basic import query_callers
 from .overview import _module_bucket
 from .relations import query_tests_for
@@ -150,7 +150,7 @@ def query_diff(
 
 def format_diff_result(res: dict[str, Any], lang: str = "en") -> str:
     is_tr = lang == "tr"
-    stale = "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`." if res.get("stale") else ""
+    stale = _stale_note(res, lang=lang)
     syms = res.get("changed_symbols") or []
     files = res.get("changed_files") or []
     mods = res.get("affected_modules") or []

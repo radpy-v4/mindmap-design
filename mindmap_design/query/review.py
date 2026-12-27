@@ -8,7 +8,7 @@ from typing import Any
 
 from ..docs import query_findings
 from ..flow import analyze_python_file
-from ._base import _find_definitions, _symbol_id, load_graph_data
+from ._base import _find_definitions, _stale_note, _symbol_id, load_graph_data
 from .basic import query_callers
 from .relations import query_tests_for
 from .traverse import _build_def_lookup, _scope_for_symbol, query_callees
@@ -286,6 +286,7 @@ def format_review_context(result: dict[str, Any]) -> str:
             lines.append(
                 f"  [{f.get('severity', 'warn')}] {f.get('code')} @ L{f.get('line')} (CC={f.get('complexity', '?')})"
             )
-    if result.get("stale"):
-        lines.append("note: graph file is stale relative to source files on disk; re-run `mindmap build --cache`.")
+    stale_msg = _stale_note(result, lang=lang, leading_newline=False)
+    if stale_msg:
+        lines.append(stale_msg)
     return "\n".join(lines)

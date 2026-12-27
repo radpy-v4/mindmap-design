@@ -137,10 +137,14 @@ def cmd_build(args: argparse.Namespace) -> int:
     cache_note = f" (cached: {graph.cache_hits})" if graph.cache_hits > 0 else ""
     if graph.hash_hits:
         cache_note = f" (cached: {graph.cache_hits}, {graph.hash_hits} via content hash)"
-    unparsed_n = len(graph.stats.get("unparsed_files") or [])
+    unparsed_files = graph.stats.get("unparsed_files") or []
+    unparsed_n = len(unparsed_files)
     unparsed_note = f", {unparsed_n} unparsed" if unparsed_n else ""
     print(f"Scanned {len(graph.files)} files, {sum(len(f['symbols']) for f in graph.files.values())} symbols, "
           f"{len(all_modules)} modules, {len(graph.edges)} file dependencies{cache_note}{unparsed_note}")
+    if unparsed_files:
+        more_unparsed = f" (+{unparsed_n - 5} more)" if unparsed_n > 5 else ""
+        print(f"Unparsed files: {', '.join(unparsed_files[:5])}{more_unparsed}")
     if graph.skipped_noise_dirs:
         shown_dirs = sorted(graph.skipped_noise_dirs)
         more = f" (+{len(shown_dirs) - 5} more)" if len(shown_dirs) > 5 else ""
@@ -474,7 +478,7 @@ def cmd_query(args: argparse.Namespace) -> int:
         Path(args.config).resolve() if args.config else None,
     )
     res = run_query(data, args.kind, args.target, limit=args.limit, depth=args.depth)
-    print(format_query_result(res))
+    print(format_query_result(res, lang=args.lang))
     return 0
 
 
@@ -679,6 +683,7 @@ def make_parser() -> argparse.ArgumentParser:
     q.add_argument("-c", "--config", help="path to mindmap.config.json")
     q.add_argument("--limit", type=_positive_int, default=40, help="max entries to show (default: 40)")
     q.add_argument("--depth", type=_positive_int, default=None, help="traversal depth (1-5) for trace (default: 3) and callees (default: 1)")
+    q.add_argument("--lang", default="en", choices=["en", "tr"], help="output language (en or tr)")
     q.set_defaults(func=cmd_query)
 
     df = sub.add_parser("diff", help="map git diff hunks to impacted symbols, callers, modules, and tests")

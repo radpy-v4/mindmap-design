@@ -46,24 +46,24 @@ def run_query(
     return query_subclasses(data, t, limit=limit)
 
 
-def format_query_result(result: dict[str, Any]) -> str:
+def format_query_result(result: dict[str, Any], lang: str = "en") -> str:
     kind = result.get("kind")
     if kind == "callers":
-        return format_callers_result(result)
+        return format_callers_result(result, lang=lang)
     if kind == "deps":
-        return format_deps_result(result)
+        return format_deps_result(result, lang=lang)
     if kind == "file":
-        return format_file_result(result)
+        return format_file_result(result, lang=lang)
     if kind == "search":
-        return format_search_result(result)
+        return format_search_result(result, lang=lang)
     if kind == "overview":
-        return format_overview_result(result)
+        return format_overview_result(result, lang=lang)
     if kind == "callees":
-        return format_callees_result(result)
+        return format_callees_result(result, lang=lang)
     if kind == "trace":
-        return format_trace_result(result)
+        return format_trace_result(result, lang=lang)
     if kind == "tests_for":
-        return format_tests_for_result(result)
+        return format_tests_for_result(result, lang=lang)
     if kind == "subclasses":
-        return format_subclasses_result(result)
+        return format_subclasses_result(result, lang=lang)
     raise ValueError(f"unknown query result kind: {kind}")

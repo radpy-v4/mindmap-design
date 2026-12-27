@@ -157,8 +157,15 @@ def _find_definitions(files: dict[str, Any], symbol: str) -> list[tuple[str, dic
     ]
 
 
-def _stale_note(data: dict[str, Any]) -> str:
-    return "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`." if data.get("_stale") else ""
+def _stale_note(obj: dict[str, Any], *, lang: str = "en", leading_newline: bool = True) -> str:
+    if not (obj.get("stale") or obj.get("_stale")):
+        return ""
+    msg = (
+        "not: grafik dosyası diskteki kaynak dosyalara göre eski; `mindmap build --cache` komutunu yeniden çalıştırın."
+        if lang == "tr"
+        else "note: graph file is stale relative to source files on disk; re-run `mindmap build --cache`."
+    )
+    return f"\n{msg}" if leading_newline else msg
 
 
 def _resolve_file_matches(files: dict[str, Any], target: str) -> list[str]:

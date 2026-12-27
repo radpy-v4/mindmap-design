@@ -11,7 +11,7 @@ from statistics import median
 from typing import Any
 
 from .modules import detect_cycles, module_of_file, resolve_scope
-from .query import query_tests_for
+from .query import _stale_note, query_tests_for
 
 SCHEMA_VERSION = 1
 MAX_FILE_CENTRALITY_NODES = 300
@@ -442,7 +442,7 @@ def run_audit(
 def format_audit_result(res: dict[str, Any], lang: str = "en") -> str:
     is_tr = lang == "tr"
     s = res["summary"]
-    stale = "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`." if res.get("stale") else ""
+    stale = _stale_note(res, lang=lang)
     lines = [
         (
             f"Yapısal Graf Denetimi (preset={res['preset']}, düzey={s['centrality_level']}): "

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Any, Optional
 
 from ..scanner import match_route_url
-from ._base import _SEARCH_PREFIXES, _symbol_id
+from ._base import _SEARCH_PREFIXES, _stale_note, _symbol_id
 from .overview import _module_bucket
 
 # --------------------------------------------------------------------------- search
@@ -225,8 +225,8 @@ def query_search(data: dict[str, Any], target: str, limit: int = 40) -> dict[str
     }
 
 
-def format_search_result(res: dict[str, Any]) -> str:
-    stale = "\nnote: graph file is stale relative to source files on disk; re-run `mindmap build --cache`." if res.get("stale") else ""
+def format_search_result(res: dict[str, Any], lang: str = "en") -> str:
+    stale = _stale_note(res, lang=lang)
     total = res["total"]
     shown = res["shown"]
     lines = [f"Search ({res['filter']}) for '{res['term']}': {total} match(es)"]

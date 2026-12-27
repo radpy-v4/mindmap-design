@@ -12,7 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from mindmap_design.cli import main as cli_main  # noqa: E402
-from mindmap_design.modules import find_scc_cycles  # noqa: E402
+from mindmap_design.config import load_config  # noqa: E402
+from mindmap_design.diagnostics import run_audit  # noqa: E402
+from mindmap_design.modules import build_modules, detect_cycles, find_scc_cycles, snapshot_arch_metrics  # noqa: E402
+from mindmap_design.scanner import CodeGraph  # noqa: E402
 
 
 def run_cli(*argv: str) -> tuple[int, str]:
@@ -119,6 +122,54 @@ class CyclesAndDiffArchV234Tests(unittest.TestCase):
             fix_diff = json.loads(out_fix)
             self.assertFalse(fix_diff["has_regression"])
             self.assertEqual(fix_diff["resolved_file_cycles"], [["a.py", "b.py"]])
+
+    def test_diff_arch_detects_subpackage_module_cycle_and_matches_build_audit(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            base_proj = Path(tmp) / "base_proj"
+            reg_proj = Path(tmp) / "reg_proj"
+            for p in (base_proj, reg_proj):
+                (p / "pkg" / "sub").mkdir(parents=True)
+                (p / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+                (p / "pkg" / "sub" / "__init__.py").write_text("", encoding="utf-8")
+
+            # Baseline: pkg -> pkg.sub (acyclic)
+            (base_proj / "pkg" / "core.py").write_text("from pkg.sub import helper\n", encoding="utf-8")
+            (base_proj / "pkg" / "sub" / "helper.py").write_text("def run():\n    return 1\n", encoding="utf-8")
+
+            # Regressed: pkg <-> pkg.sub (subpackage module cycle)
+            (reg_proj / "pkg" / "core.py").write_text("from pkg.sub import helper\n", encoding="utf-8")
+            (reg_proj / "pkg" / "sub" / "helper.py").write_text("from pkg import core\n", encoding="utf-8")
+
+            base_out = Path(tmp) / "base_out"
+            reg_out = Path(tmp) / "reg_out"
+            self.assertEqual(run_cli("build", str(base_proj), "-o", str(base_out), "--cache")[0], 0)
+            self.assertEqual(run_cli("build", str(reg_proj), "-o", str(reg_out), "--cache")[0], 0)
+
+            rc_reg, out_json = run_cli("diff-arch", str(base_out), str(reg_out), "--json", "--fail-on-regression")
+            self.assertEqual(rc_reg, 1, out_json)
+            diff = json.loads(out_json)
+            self.assertTrue(diff["has_regression"])
+            self.assertEqual(diff["after"]["module_cycle_count"], 1)
+            self.assertEqual(diff["deltas"]["module_cycle_count"], 1)
+
+            # Consistency: build, audit, and diff-arch must report identical module_cycle_count
+            cfg = load_config(reg_proj)
+            graph = CodeGraph(cfg).scan()
+            modules = build_modules(graph, cfg)
+            build_cycles = detect_cycles(graph, modules, include_tests=cfg.include_tests)
+
+            graph_data = json.loads((reg_out / "code_graph.json").read_text(encoding="utf-8"))
+            audit_res = run_audit(graph_data, modules, include_tests=cfg.include_tests)
+            snap = snapshot_arch_metrics(reg_out)
+
+            self.assertEqual(len(build_cycles["module_cycles"]), 1)
+            self.assertEqual(
+                audit_res["summary"]["cycle_count"],
+                len(build_cycles["module_cycles"]) + len(build_cycles["file_cycles"]),
+            )
+            self.assertEqual(audit_res["summary"]["acyclic_module_ratio"], 0.0)
+            self.assertEqual(snap["module_cycle_count"], len(build_cycles["module_cycles"]))
+            self.assertEqual(snap["module_cycles"], build_cycles["module_cycles"])
 
 
 if __name__ == "__main__":

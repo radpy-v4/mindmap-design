@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from .config import Config, slugify
+from .config import Config, load_config, slugify
 from .scanner import CodeGraph, glob_match, is_test_file, match_route_url
 
 SHARED_TITLE = "Shared & Unassigned"
@@ -705,12 +705,24 @@ def snapshot_arch_metrics(path: str | Path) -> dict[str, Any]:
     symbols = sum(len(info.get("symbols") or []) for info in files.values() if isinstance(info, dict))
     edges = [e for e in (data.get("edges") or []) if len(e) >= 2 and e[0] in code_files and e[1] in code_files]
 
-    owner = {rel: _bucket_for_path(rel) for rel in code_files}
+    raw_root = data.get("root")
+    root_path = Path(raw_root) if raw_root else Path(".")
+    cfg = load_config(root_path) if root_path.is_dir() else Config(root=root_path)
+    gview = CodeGraph(cfg)
+    gview.files = files
+    gview.edges = {
+        (e[0], e[1]): (int(e[2]) if len(e) > 2 else 1)
+        for e in (data.get("edges") or [])
+        if len(e) >= 2
+    }
+    modules = build_modules(gview, cfg)
+
+    owner = module_of_file(modules)
     mod_edges_set = {
         (owner[a], owner[b]) for a, b, *_ in edges
         if a in owner and b in owner and owner[a] != owner[b]
     }
-    cycles = detect_cycles(data, active_files=code_files)
+    cycles = detect_cycles(data, modules=modules, active_files=code_files)
 
     sf_total: int | None = None
     bug_risk: int | None = None
