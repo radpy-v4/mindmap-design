@@ -478,6 +478,78 @@ class QueryV232Tests(unittest.TestCase):
             d3 = json.loads((out3 / "code_graph.json").read_text(encoding="utf-8"))["graph_digest"]
             self.assertNotEqual(d1, d3)
 
+    def test_b12d2_declared_scope_in_out_hub_and_unknown(self):
+        from mindmap_design.query.diff import _evaluate_declared_scope, format_diff_result
+
+        data = {
+            "files": {
+                "core.py": {
+                    "symbols": [
+                        {"id": "core.py::target_fn", "name": "target_fn", "kind": "function", "line": 1, "end_line": 3},
+                        {"id": "core.py::hub_fn", "name": "hub_fn", "kind": "function", "line": 5, "end_line": 7},
+                    ]
+                },
+                "caller.py": {
+                    "symbols": [
+                        {"id": "caller.py::direct_caller", "name": "direct_caller", "kind": "function", "line": 1, "end_line": 3},
+                        {"id": "caller.py::hub_caller", "name": "hub_caller", "kind": "function", "line": 5, "end_line": 7},
+                    ]
+                },
+                "unrelated.py": {
+                    "symbols": [
+                        {"id": "unrelated.py::other_fn", "name": "other_fn", "kind": "function", "line": 1, "end_line": 3},
+                    ]
+                },
+            },
+            "callers_by_id": {
+                "core.py::target_fn": [{"file": "caller.py", "line": 2, "caller": "direct_caller", "confidence": "exact"}],
+                "core.py::hub_fn": [
+                    {"file": "caller.py", "line": 6, "caller": "hub_caller", "confidence": "exact"},
+                    {"file": "x1.py", "line": 1, "caller": "c1", "confidence": "exact"},
+                    {"file": "x2.py", "line": 1, "caller": "c2", "confidence": "exact"},
+                    {"file": "x3.py", "line": 1, "caller": "c3", "confidence": "exact"},
+                    {"file": "x4.py", "line": 1, "caller": "c4", "confidence": "exact"},
+                ],
+            },
+        }
+        changed_files = ["core.py", "caller.py", "unrelated.py"]
+        changed_syms = [
+            {"symbol_id": "core.py::target_fn", "name": "target_fn", "file": "core.py"},
+            {"symbol_id": "caller.py::direct_caller", "name": "direct_caller", "file": "caller.py"},
+            {"symbol_id": "unrelated.py::other_fn", "name": "other_fn", "file": "unrelated.py"},
+        ]
+
+        dc = _evaluate_declared_scope(data, "target_fn, nonexistent_sym", changed_files, changed_syms)
+        self.assertEqual(dc["in_scope"], ["core.py::target_fn", "caller.py::direct_caller"])
+        self.assertEqual(dc["out_of_scope"], ["unrelated.py::other_fn"])
+        self.assertEqual(dc["undeclared_files"], ["unrelated.py"])
+        self.assertEqual(dc["unknown_declared"], ["nonexistent_sym"])
+
+        # Hub guard: callers of a hub (>= 5 callers) go to out_of_scope_hub_callers
+        hub_dc = _evaluate_declared_scope(
+            data,
+            "hub_fn",
+            ["core.py", "caller.py"],
+            [
+                {"symbol_id": "core.py::hub_fn", "name": "hub_fn", "file": "core.py"},
+                {"symbol_id": "caller.py::hub_caller", "name": "hub_caller", "file": "caller.py"},
+            ],
+        )
+        self.assertEqual(hub_dc["in_scope"], ["core.py::hub_fn"])
+        self.assertEqual(hub_dc["out_of_scope_hub_callers"], ["caller.py::hub_caller"])
+
+        txt = format_diff_result({
+            "kind": "diff",
+            "base": "HEAD",
+            "changed_files": changed_files,
+            "changed_symbols": [],
+            "affected_modules": [],
+            "related_tests": [],
+            "declared_check": dc,
+        })
+        self.assertIn("Declared Scope Check:", txt)
+        self.assertIn("out_of_scope (1): unrelated.py::other_fn", txt)
+
 
 if __name__ == "__main__":
     unittest.main()

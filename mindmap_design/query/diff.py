@@ -8,7 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from ._base import _stale_note, _symbol_id
+from ._base import _find_definitions, _resolve_file_matches, _stale_note, _symbol_fan_in, _symbol_id
 from .basic import query_callers
 from .overview import _module_bucket
 from .relations import query_tests_for
@@ -47,12 +47,87 @@ def _parse_unified_diff(diff_text: str) -> dict[str, list[tuple[int, int]]]:
     return dict(changes)
 
 
+def _evaluate_declared_scope(
+    data: dict[str, Any],
+    declared: str,
+    changed_files: list[str],
+    changed_symbols: list[dict[str, Any]],
+    *,
+    hub_threshold: int = 5,
+) -> dict[str, Any]:
+    """Compare diff's changed symbols/files against a comma-separated ``declared`` target list."""
+    files = data.get("files") or {}
+    callers_by_id = data.get("callers_by_id") or {}
+    callers_map = data.get("callers") or {}
+    tokens = [t.strip() for t in declared.split(",") if t.strip()]
+
+    declared_files: set[str] = set()
+    declared_sym_ids: set[str] = set()
+    normal_caller_scopes: set[tuple[str, str]] = set()
+    hub_caller_scopes: set[tuple[str, str]] = set()
+    unknown_declared: list[str] = []
+
+    for tok in tokens:
+        norm = tok.replace("\\", "/").lstrip("./")
+        matched_any = False
+        if norm in files:
+            declared_files.add(norm)
+            matched_any = True
+        elif "/" in norm or norm.endswith((".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java")):
+            fmatches = _resolve_file_matches(files, norm)
+            if fmatches:
+                declared_files.update(fmatches)
+                matched_any = True
+
+        defs = _find_definitions(files, tok)
+        if defs:
+            matched_any = True
+            for rel, sym in defs:
+                sid = _symbol_id(rel, sym)
+                declared_sym_ids.add(sid)
+                fan_in = _symbol_fan_in(data, sid, sym["name"])
+                c_list = callers_by_id.get(sid) if (callers_by_id or "callers_by_id" in data) else callers_map.get(sym["name"], [])
+                dest = hub_caller_scopes if fan_in >= hub_threshold else normal_caller_scopes
+                for c in c_list or []:
+                    dest.add((c["file"], c.get("caller", "<module>")))
+
+        if not matched_any:
+            unknown_declared.append(tok)
+
+    in_scope: list[str] = []
+    out_of_scope: list[str] = []
+    out_of_scope_hub_callers: list[str] = []
+    in_scope_files: set[str] = set(declared_files)
+
+    for cs in changed_symbols:
+        sid = cs["symbol_id"]
+        scope_key = (cs["file"], cs["name"])
+        if sid in declared_sym_ids or cs["file"] in declared_files or scope_key in normal_caller_scopes:
+            in_scope.append(sid)
+            in_scope_files.add(cs["file"])
+        elif scope_key in hub_caller_scopes:
+            out_of_scope_hub_callers.append(sid)
+        else:
+            out_of_scope.append(sid)
+
+    undeclared_files = [f for f in changed_files if f not in in_scope_files]
+    return {
+        "declared": tokens,
+        "in_scope": in_scope,
+        "out_of_scope": out_of_scope,
+        "out_of_scope_hub_callers": out_of_scope_hub_callers,
+        "undeclared_files": undeclared_files,
+        "unknown_declared": unknown_declared,
+    }
+
+
 def query_diff(
     data: dict[str, Any],
     project_root: Path,
     base: str = "HEAD",
     *,
     limit: int = 40,
+    declared: str | None = None,
 ) -> dict[str, Any]:
     """Map read-only ``git diff`` changed line ranges to impacted symbols, callers, modules, and tests."""
     base_str = str(base or "").strip()
@@ -135,7 +210,7 @@ def query_diff(
     shown_syms = changed_symbols[:lim]
     related_tests = sorted(related_tests_map.values(), key=lambda t: (t.get("confidence") != "exact", t["file"]))[:lim]
 
-    return {
+    out: dict[str, Any] = {
         "kind": "diff",
         "base": base_str,
         "graph_digest": str(data.get("graph_digest") or ""),
@@ -147,6 +222,11 @@ def query_diff(
         "truncated": len(changed_symbols) > len(shown_syms),
         "stale": bool(data.get("_stale")),
     }
+    if declared is not None and str(declared).strip():
+        out["declared_check"] = _evaluate_declared_scope(
+            data, str(declared), changed_files, changed_symbols,
+        )
+    return out
 
 
 def format_diff_result(res: dict[str, Any], lang: str = "en") -> str:
@@ -183,6 +263,20 @@ def format_diff_result(res: dict[str, Any], lang: str = "en") -> str:
             lines.append(f"  {t['file']} [{t.get('confidence', 'name-only')}]")
     if res.get("truncated"):
         lines.append(f"... [truncated at {len(syms)} symbols]")
+    dc = res.get("declared_check")
+    if dc:
+        lines.append("İlan Kapsam Kontrolü:" if is_tr else "Declared Scope Check:")
+        lines.append(f"  in_scope ({len(dc['in_scope'])}): {', '.join(dc['in_scope']) or '(none)'}")
+        lines.append(f"  out_of_scope ({len(dc['out_of_scope'])}): {', '.join(dc['out_of_scope']) or '(none)'}")
+        if dc["out_of_scope_hub_callers"]:
+            lines.append(
+                f"  out_of_scope_hub_callers ({len(dc['out_of_scope_hub_callers'])}): "
+                + ", ".join(dc["out_of_scope_hub_callers"])
+            )
+        if dc["undeclared_files"]:
+            lines.append(f"  undeclared_files ({len(dc['undeclared_files'])}): {', '.join(dc['undeclared_files'])}")
+        if dc["unknown_declared"]:
+            lines.append(f"  unknown_declared: {', '.join(dc['unknown_declared'])}")
     return "\n".join(lines) + stale
 
 

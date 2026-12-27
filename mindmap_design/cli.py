@@ -636,7 +636,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
         else:
             print(format_dead_code_candidates(res, lang=args.lang))
         return 0
-    res = query_diff(data, proj_dir, base=args.base, limit=args.limit)
+    res = query_diff(data, proj_dir, base=args.base, limit=args.limit, declared=getattr(args, "declared", None))
     if args.json:
         print(json.dumps(res, indent=2, ensure_ascii=False))
     else:
@@ -833,6 +833,7 @@ def make_parser() -> argparse.ArgumentParser:
     df.add_argument("-c", "--config", help="path to mindmap.config.json")
     df.add_argument("--limit", type=_positive_int, default=40, help="max symbols/tests to show (default: 40)")
     df.add_argument("--lang", default="en", choices=["en", "tr"], help="output language (en or tr)")
+    df.add_argument("--declared", default=None, help="comma-separated declared symbols/files for drift check")
     df.add_argument("--json", action="store_true", help="print diff impact as JSON")
     df.add_argument("--dead-code-candidates", action="store_true",
                     help="experimental: list unreferenced symbol candidates with dynamic-call caveats")

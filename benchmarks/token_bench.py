@@ -312,11 +312,40 @@ def run_benchmark(
         )
         t4_mcp = [len(t4_ov_txt) + len(t4_aud_txt)]
 
-        def build_task_row(task_id: str, title: str, target_desc: str, full_c: list[int], sliced_c: list[int], mcp_c: list[int]) -> dict[str, Any]:
+        # Task 5 (B12c): Unknown target discovery + review (search -> declare -> review_context)
+        disc_needle = targets["review_symbol"].rsplit(".", 1)[-1]
+        disc_grep_full, disc_hits = _grep_repo(repo, targets["all_files"], disc_needle, max_hits=30)
+        detour_files = [rel for rel, _ in disc_hits if rel != targets["review_file"]][:2]
+        t5_full = [
+            len(disc_grep_full),
+            *(len(_read_text(repo, df)) for df in detour_files),
+            len(_read_text(repo, targets["review_file"])),
+        ]
+        t5_sliced = [
+            min(len(disc_grep_full), 8000),
+            *(len(_read_slice(repo, df, 1, 35)) for df in detour_files),
+            len(_read_slice(repo, targets["review_file"], targets["review_line"], 45)),
+        ]
+        t5_search_txt = call_tool(
+            "mindmap_query",
+            {"kind": "search", "target": f"sym:{disc_needle}", "project": str(repo), "limit": 5},
+            workspace_root="*",
+        )
+        t5_mcp = [len(t5_search_txt), len(t2_mcp_txt)]
+
+        def build_task_row(
+            task_id: str,
+            title: str,
+            target_desc: str,
+            full_c: list[int],
+            sliced_c: list[int],
+            mcp_c: list[int],
+            extra: dict[str, Any] | None = None,
+        ) -> dict[str, Any]:
             m_full = _cumulative_tokens(full_c, base_prompt_tokens)
             m_sliced = _cumulative_tokens(sliced_c, base_prompt_tokens)
             m_mcp = _cumulative_tokens(mcp_c, base_prompt_tokens)
-            return {
+            row: dict[str, Any] = {
                 "id": task_id,
                 "task": title,
                 "target": target_desc,
@@ -332,13 +361,40 @@ def run_benchmark(
                     "cumulative_pct": _pct_saving(m_sliced["cumulative_tokens"], m_mcp["cumulative_tokens"]),
                 },
             }
+            if extra:
+                row.update(extra)
+            return row
 
         tasks = [
             build_task_row("impact_analysis", "Impact analysis (hub callers)", targets["hub_symbol"], t1_full, t1_sliced, t1_mcp),
             build_task_row("deep_code_review", "Deep code review (1 complex symbol)", targets["review_symbol"], t2_full, t2_sliced, t2_mcp),
             build_task_row("module_bug_triage", f"Module bug triage ({len(mod_files)} files)", targets["triage_module_id"], t3_full, t3_sliced, t3_mcp),
             build_task_row("onboarding_and_audit", "Repo onboarding + structural audit", repo.name, t4_full, t4_sliced, t4_mcp),
+            build_task_row(
+                "target_discovery_and_review",
+                "Target discovery + review (unknown target)",
+                targets["review_symbol"],
+                t5_full,
+                t5_sliced,
+                t5_mcp,
+                extra={"wrong_file_detours": {"baseline": len(detour_files), "mcp": 0}},
+            ),
         ]
+
+        # B12d-4: Silent drift detection accuracy & verifier context size
+        from mindmap_design.query import load_graph_data
+        from mindmap_design.query.diff import _evaluate_declared_scope
+
+        gdata = load_graph_data(out_dir / "code_graph.json", project_root=repo)
+        drift_changed_files = [targets["review_file"], targets["hub_file"]]
+        drift_changed_syms = [
+            {"symbol_id": f"{targets['review_file']}::{targets['review_symbol']}", "name": targets["review_symbol"], "file": targets["review_file"]},
+            {"symbol_id": f"{targets['hub_file']}::{targets['hub_symbol']}", "name": targets["hub_symbol"], "file": targets["hub_file"]},
+        ]
+        dc = _evaluate_declared_scope(gdata, targets["review_symbol"], drift_changed_files, drift_changed_syms)
+        drift_detected = bool(dc["out_of_scope"] or dc["out_of_scope_hub_callers"])
+        verifier_ctx_chars = len(json.dumps(dc, ensure_ascii=False)) + len(targets["review_symbol"]) + 120
+        transcript_chars = sum(t5_full)
 
         schema_chars = len(json.dumps(TOOLS, ensure_ascii=False, separators=(",", ":")))
         return {
@@ -357,6 +413,13 @@ def run_benchmark(
                 "modules": targets["modules_count"],
             },
             "tasks": tasks,
+            "drift_detection": {
+                "declared": targets["review_symbol"],
+                "drift_detected": drift_detected,
+                "out_of_scope_count": len(dc["out_of_scope"]) + len(dc["out_of_scope_hub_callers"]),
+                "verifier_context_tokens": _tok(verifier_ctx_chars),
+                "full_transcript_tokens": _tok(transcript_chars),
+            },
         }
 
 

@@ -380,8 +380,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_diff",
         "description": (
-            "Run 'git diff' against 'base' and map changed hunks to enclosing symbols, callers, "
-            "modules, and related test files. Use for pre-commit or PR blast-radius checks."
+            "Map 'git diff' against 'base' to symbols, callers, modules, and tests; "
+            "pass 'declared' to check scope drift."
         ),
         "inputSchema": {
             "type": "object",
@@ -398,6 +398,10 @@ TOOLS: list[dict[str, Any]] = [
                     "maximum": 200,
                     "default": 40,
                     "description": "Max symbols and tests.",
+                },
+                "declared": {
+                    "type": "string",
+                    "description": "Declared symbols/files.",
                 },
                 "lang": _LANG,
             },
@@ -845,9 +849,10 @@ def _call_diff(args: dict[str, Any], workspace_root: Path | str | None) -> tuple
     base = str(args.get("base") or "HEAD")
     limit = _validate_clamped_limit(args.get("limit"), 40)
     lang_val = _validate_lang(args.get("lang") or "en")
+    declared = str(args["declared"]) if args.get("declared") is not None else None
     proj_path = Path(project)
     data = load_graph_data(project_root=proj_path)
-    res = query_diff(data, proj_path, base=base, limit=limit)
+    res = query_diff(data, proj_path, base=base, limit=limit, declared=declared)
     return _truncate_text(format_diff_result(res, lang=lang_val)), res
 
 
