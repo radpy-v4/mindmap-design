@@ -1,0 +1,56 @@
+{
+  "name": "MindMap Design",
+  "modules": [
+    {
+      "id": "core",
+      "title": "Core Engine",
+      "layer": "domain",
+      "include": [
+        "mindmap_design/config.py",
+        "mindmap_design/scanner.py",
+        "mindmap_design/modules.py",
+        "mindmap_design/flow.py",
+        "mindmap_design/remediation.py",
+        "mindmap_design/docs.py",
+        "mindmap_design/outline.py",
+        "mindmap_design/parser.py",
+        "mindmap_design/render.py"
+      ]
+    },
+    {
+      "id": "query",
+      "title": "Query & Diagnostics",
+      "layer": "application",
+      "include": [
+        "mindmap_design/query/**",
+        "mindmap_design/diagnostics.py",
+        "mindmap_design/autospec.py"
+      ]
+    },
+    {
+      "id": "interfaces",
+      "title": "CLI & MCP Server",
+      "layer": "presentation",
+      "include": [
+        "mindmap_design/cli.py",
+        "mindmap_design/mcp_server.py",
+        "mindmap_design/__init__.py",
+        "mindmap_design/__main__.py",
+        "mindmap.py"
+      ]
+    },
+    {
+      "id": "tooling",
+      "title": "Benchmarks & Scripts",
+      "layer": "tooling",
+      "include": [
+        "benchmarks/**",
+        "scripts/**"
+      ]
+    }
+  ],
+  "forbid_deps": {
+    "core": ["query", "interfaces"],
+    "query": ["interfaces"]
+  }
+}

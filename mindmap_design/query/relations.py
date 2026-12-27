@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from ..scanner import is_test_file
@@ -17,6 +17,11 @@ from ._base import (
 )
 
 # --------------------------------------------------------------------------- tests_for & subclasses
+
+
+_BARREL_NAMES = frozenset({
+    "__init__.py", "index.ts", "index.tsx", "index.js", "index.jsx", "index.mjs", "index.cjs",
+})
 
 
 def _naming_matches_test(test_rel: str, target_stem: str) -> bool:
@@ -82,21 +87,36 @@ def query_tests_for(data: dict[str, Any], target: str, limit: int = 40) -> dict[
             if c["file"] in test_set:
                 record(c["file"], "exact", 0, f"calls {sid} @ L{c['line']}")
 
+    edge_pairs = {(src, dst) for src, dst, _w in edges}
+    barrel_targets: dict[str, str] = {}
+    for tf in target_files:
+        p = PurePosixPath(tf)
+        if p.name in _BARREL_NAMES:
+            continue
+        parent = p.parent
+        for bname in _BARREL_NAMES:
+            barrel = bname if parent == PurePosixPath(".") else f"{parent.as_posix()}/{bname}"
+            if barrel in files and (barrel, tf) in edge_pairs:
+                barrel_targets.setdefault(barrel, tf)
+
     for src, dst, _w in edges:
-        if src in test_set and dst in target_files:
-            record(src, "import", 1, f"imports {dst}")
+        if src in test_set:
+            if dst in target_files:
+                record(src, "import", 1, f"imports {dst}")
+            elif dst in barrel_targets:
+                record(src, "re-export", 2, f"imports {dst} -> {barrel_targets[dst]}")
 
     for name in target_names:
         for c in callers_map.get(name, []):
             if c["file"] in test_set:
-                record(c["file"], "name-only", 2, f"calls {name} @ L{c['line']}")
+                record(c["file"], "name-only", 3, f"calls {name} @ L{c['line']}")
 
     if not hits:
         stems = {Path(tf).stem for tf in target_files if Path(tf).stem != "__init__"}
         for tf in test_files:
             for st in stems:
                 if _naming_matches_test(tf, st):
-                    record(tf, "naming", 3, f"matches filename '{st}'")
+                    record(tf, "naming", 4, f"matches filename '{st}'")
 
     ordered = sorted(hits.values(), key=lambda x: (x["_rank"], x["file"]))
     for item in ordered:

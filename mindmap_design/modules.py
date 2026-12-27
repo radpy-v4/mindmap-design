@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from .config import Config, load_config, slugify
+from .config import CONFIG_NAMES, Config, load_config, slugify
 from .scanner import CodeGraph, glob_match, is_test_file, match_route_url
 
 SHARED_TITLE = "Shared & Unassigned"
@@ -705,9 +705,20 @@ def snapshot_arch_metrics(path: str | Path) -> dict[str, Any]:
     symbols = sum(len(info.get("symbols") or []) for info in files.values() if isinstance(info, dict))
     edges = [e for e in (data.get("edges") or []) if len(e) >= 2 and e[0] in code_files and e[1] in code_files]
 
-    raw_root = data.get("root")
-    root_path = Path(raw_root) if raw_root else Path(".")
-    cfg = load_config(root_path) if root_path.is_dir() else Config(root=root_path)
+    raw_root = str(data.get("root") or "")
+    cfg_root: Path | None = None
+    for cand in (Path(raw_root) if raw_root else None, graph_p.parent.parent, Path.cwd()):
+        if (
+            cand is not None
+            and cand.is_dir()
+            and (not raw_root or cand.name == raw_root)
+            and any((cand / n).is_file() for n in CONFIG_NAMES)
+        ):
+            cfg_root = cand
+            break
+    if cfg_root is None and raw_root and Path(raw_root).is_dir():
+        cfg_root = Path(raw_root)
+    cfg = load_config(cfg_root) if cfg_root is not None else Config(root=Path(raw_root or "."))
     gview = CodeGraph(cfg)
     gview.files = files
     gview.edges = {

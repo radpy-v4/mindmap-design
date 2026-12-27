@@ -313,6 +313,37 @@ class QueryV232Tests(unittest.TestCase):
         elapsed = time.perf_counter() - t0
         self.assertLess(elapsed, 1.5, f"_did_you_mean took {elapsed:.3f}s on 100k symbols")
 
+    def test_d2_barrel_reexport_tests_for_and_blind_spots(self):
+        from mindmap_design.config import Config
+        from mindmap_design.diagnostics import compute_blind_spots
+        from mindmap_design.modules import build_modules
+        from mindmap_design.query import query_tests_for
+        from mindmap_design.scanner import CodeGraph
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            (proj / "pkg").mkdir(parents=True)
+            (proj / "tests").mkdir(parents=True)
+            (proj / "pkg" / "__init__.py").write_text("from .sub import helper\n", encoding="utf-8")
+            (proj / "pkg" / "sub.py").write_text("def helper():\n    return 1\n", encoding="utf-8")
+            (proj / "pkg" / "a.py").write_text("from pkg.sub import helper\n", encoding="utf-8")
+            (proj / "pkg" / "b.py").write_text("from pkg.sub import helper\n", encoding="utf-8")
+            (proj / "tests" / "test_pkg.py").write_text("from pkg import helper\n", encoding="utf-8")
+
+            data = load_graph_data(project_root=proj)
+            res = query_tests_for(data, "pkg/sub.py")
+            self.assertTrue(res["found"])
+            self.assertTrue(any(t["file"] == "tests/test_pkg.py" and t["confidence"] == "re-export" for t in res["tests"]))
+
+            cfg = Config(root=proj)
+            gview = CodeGraph(cfg)
+            gview.files = data["files"]
+            gview.edges = {(a, b): int(w) for a, b, w in data["edges"]}
+            mods = build_modules(gview, cfg)
+            bs = compute_blind_spots(data, mods)
+            self.assertEqual(bs["untested_hubs"], [])
+            self.assertEqual(bs["tested_hub_ratio"], 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()

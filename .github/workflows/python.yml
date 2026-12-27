@@ -42,6 +42,10 @@ jobs:
         run: pip install ruff
       - name: Ruff check
         run: ruff check mindmap_design tests
+      - name: Self architecture check
+        run: |
+          python mindmap.py build . -o _ci-out --no-html --fail-on-arch-violations
+          python mindmap.py diff-arch _ci-out _ci-out --fail-on-regression
 
   browser-smoke:
     runs-on: ubuntu-24.04
