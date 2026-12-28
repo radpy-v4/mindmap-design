@@ -41,7 +41,7 @@ Herhangi bir kod tabanını gösterin; tek bir **3 sekmeli çevrimdışı HTML s
 | :-- | :-- |
 | `index.html` | Birleşik 3 sekmeli stüdyo (`1` Zihin Haritası · `2` Mimari Harita · `3` Kod Akışı) — `?` hızlı rehber/lejand, tıklanabilir `1–3` kısayolları, görünümler arası derinleşme ve ortak Koyu/Açık tema |
 | `mindmap.html` | `proje → modüller → dosyalar → sınıf / fonksiyonlar`; katlanabilir (büyük repolarda kademeli açılım), aranabilir (`Ctrl+K`), `★` hub ve `🔴`/`🟡` AI karar rozetleri, kaynak alıntısı + **AI Bağlamı Kopyala** |
-| `architecture.html` | katmanlı modüller (büyük repolarda üst klasör ayrımıyla), bağımlılık ve SQL/API köprü okları, Renk Lejandı, `Katmanlar ▾` & **Tanı Modu** kadranları, detay çekmecesi ve adım adım *Bağımlılık* & *Düzeltme Sırası* turları |
+| `architecture.html` | katmanlı modüller (büyük repolarda üst klasör ayrımı ve `80+` modülde katlanabilir klasör kümelemesiyle), bağımlılık ve SQL/API köprü okları, Renk Lejandı, `Katmanlar ▾` & **Tanı Modu** kadranları, detay çekmecesi ve adım adım *Bağımlılık* & *Düzeltme Sırası* turları |
 | `mindmap flow <dosya.py>` | 3 panelli VS Code tarzı Kod Akışı (`Çekirdek→UI` Dosya Kuyruğu + `ÇEKİRDEK / SERVİS / YAPRAK` rolleri, `Uyarılı \| Tümü` fonksiyon filtresi, tıklanan uyarıya odaklanan CFG kamerası, açık çekirdek bağımlılığı bandı, AI kararları & senkron kod) + **AI Hata Analizi Kopyala** |
 | `static_findings.md` | Projedeki **tüm** statik sinyaller **Hata riski adayları** ve **Bakım sinyalleri** olarak ayrılmış tabloda (Kod Akışı haritası uyarılı/hata-riskli adaylara öncelik vererek ilk 20 benzersiz Python dosyasını gömer). *Doğrulanmamış adaylar*: gerçek hata doğrulaması AI inceleme katmanına (`reviews.json` / `audit_report.md`) aittir |
 

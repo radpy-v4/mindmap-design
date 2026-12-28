@@ -97,7 +97,10 @@ class TestDiagnosticsEngine(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            self.assertEqual(cli_main(["build", str(proj), "-o", str(proj / "mindmap-out"), "--cache"]), 0)
+            build_buf = io.StringIO()
+            with redirect_stdout(build_buf):
+                self.assertEqual(cli_main(["build", str(proj), "-o", str(proj / "mindmap-out"), "--cache"]), 0)
+            self.assertIn("Scanned", build_buf.getvalue())
 
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -122,7 +125,10 @@ class TestDiagnosticsEngine(unittest.TestCase):
 
             # Scoped build writes static_findings.json under scopes/<dir>/; audit --scope must load it
             scoped_out = proj / "scoped-out"
-            self.assertEqual(cli_main(["build", str(proj), "-o", str(scoped_out), "--scope", "core", "--cache"]), 0)
+            scoped_buf = io.StringIO()
+            with redirect_stdout(scoped_buf):
+                self.assertEqual(cli_main(["build", str(proj), "-o", str(scoped_out), "--scope", "core", "--cache"]), 0)
+            self.assertIn("Scoped output", scoped_buf.getvalue())
             self.assertFalse((scoped_out / "static_findings.json").exists())
             resp_scoped = mcp_handle(
                 {"jsonrpc": "2.0", "id": 2, "method": "tools/call",

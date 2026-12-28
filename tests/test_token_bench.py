@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -38,8 +40,11 @@ class TokenBenchmarkTests(unittest.TestCase):
     def test_cli_synthetic_mode_writes_json_report(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
             out_json = Path(tmp) / "bench.json"
-            rc = bench_main(["--files", "80", "--json-out", str(out_json), "--markdown"])
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = bench_main(["--files", "80", "--json-out", str(out_json), "--markdown"])
             self.assertEqual(rc, 0)
+            self.assertIn("Targeted-Slice Baseline", buf.getvalue())
             payload = json.loads(out_json.read_text(encoding="utf-8"))
             self.assertGreaterEqual(payload["repo_stats"]["files"], 80)
             self.assertEqual(len(payload["tasks"]), 5)

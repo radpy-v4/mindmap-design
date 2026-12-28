@@ -237,7 +237,8 @@ class QueryV232Tests(unittest.TestCase):
             src = proj / "mod.py"
             src.write_text("def alpha():\n    return 1\n", encoding="utf-8")
             out_dir = Path(tmp) / "out"
-            cli_main(["build", str(proj), "-o", str(out_dir), "--no-html"])
+            with contextlib.redirect_stdout(io.StringIO()):
+                cli_main(["build", str(proj), "-o", str(out_dir), "--no-html"])
 
             # Touch source file so graph becomes stale
             time.sleep(0.05)
@@ -456,11 +457,13 @@ class QueryV232Tests(unittest.TestCase):
 
             out1 = Path(tmp) / "out1"
             out2 = Path(tmp) / "out2"
-            cli_main(["build", str(proj), "-o", str(out1), "--no-html"])
+            with contextlib.redirect_stdout(io.StringIO()):
+                cli_main(["build", str(proj), "-o", str(out1), "--no-html"])
             # Touch mtime without changing content, build with --cache
             st = f.stat()
             os.utime(f, ns=(st.st_atime_ns + 1_000_000_000, st.st_mtime_ns + 1_000_000_000))
-            cli_main(["build", str(proj), "-o", str(out2), "--no-html", "--cache"])
+            with contextlib.redirect_stdout(io.StringIO()):
+                cli_main(["build", str(proj), "-o", str(out2), "--no-html", "--cache"])
 
             d1 = json.loads((out1 / "code_graph.json").read_text(encoding="utf-8"))["graph_digest"]
             d2 = json.loads((out2 / "code_graph.json").read_text(encoding="utf-8"))["graph_digest"]
@@ -474,7 +477,8 @@ class QueryV232Tests(unittest.TestCase):
             # 1-byte change -> different digest
             f.write_text("def hello():\n    return 2\n", encoding="utf-8")
             out3 = Path(tmp) / "out3"
-            cli_main(["build", str(proj), "-o", str(out3), "--no-html"])
+            with contextlib.redirect_stdout(io.StringIO()):
+                cli_main(["build", str(proj), "-o", str(out3), "--no-html"])
             d3 = json.loads((out3 / "code_graph.json").read_text(encoding="utf-8"))["graph_digest"]
             self.assertNotEqual(d1, d3)
 

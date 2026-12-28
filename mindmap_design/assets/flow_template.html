@@ -800,8 +800,8 @@
   </main>
 
   <script>
-    const FLOW_DATA = __FLOW_DATA_JSON__;
-    const REVIEWS_DATA = __REVIEWS_JSON__;
+    let FLOW_DATA = __FLOW_DATA_JSON__;
+    let REVIEWS_DATA = __REVIEWS_JSON__;
     const I18N = {
       en: {
         cc: "Complexity", depth: "Max Depth", risks: "Flags",
@@ -873,7 +873,8 @@
     });
 
     // "Top N of M": the selector lists only the riskiest functions; say so (textContent only, never innerHTML).
-    (function () {
+    function renderScopePill() {
+      if (!FLOW_DATA) return;
       const total = Number(FLOW_DATA.total_functions) || 0;
       const shown = (FLOW_DATA.functions || []).length;
       if (!FLOW_DATA.multi_file || total <= shown) return;
@@ -896,7 +897,7 @@
       const pill = document.getElementById("metricScope");
       pill.textContent = text;
       pill.style.display = "";
-    })();
+    }
 
     const fnSelect = document.getElementById("fnSelect");
     const flowBreadcrumb = document.getElementById("flowBreadcrumb");
@@ -950,39 +951,16 @@
     let queueSortMode = "fix";
     let outlineFilterMode = "flagged";
     document.body.classList.add("explorer-open");
-    const allFunctions = Array.isArray(FLOW_DATA.functions) ? FLOW_DATA.functions : [];
-    const rawFileQueue = Array.isArray(FLOW_DATA.file_queue) && FLOW_DATA.file_queue.length
-      ? FLOW_DATA.file_queue
-      : (allFunctions.length ? [{
-          file: String(allFunctions[0].file || FLOW_DATA.file || "module.py"),
-          fn_count: allFunctions.length,
-          shown_fn_count: allFunctions.length,
-          flag_count: allFunctions.reduce((acc, f) => acc + ((f.findings && f.findings.length) || 0), 0),
-          bug_risk_count: 0,
-          open_review_count: 0,
-          role: "service",
-          file_fan_in: 0,
-          symbol_fan_in: 0,
-          fix_rank: 1,
-          flag_rank: 1,
-          core_deps: [],
-          dependents_sample: [],
-          function_indices: allFunctions.map((_, i) => i),
-        }] : []);
+    let allFunctions = [];
+    let rawFileQueue = [];
     const fileMetaByPath = {};
-    rawFileQueue.forEach(item => { fileMetaByPath[item.file] = item; });
     let activeFnIdx = 0;
-    let activeFn = allFunctions[0] || null;
-    let activeFile = (activeFn && activeFn.file) || (rawFileQueue[0] && rawFileQueue[0].file) || "";
+    let activeFn = null;
+    let activeFile = "";
     let nodePositions = {};
     let extraGraphBounds = [];
     let focusAnimRaf = 0;
-
-    const projSeed = [
-      String(FLOW_DATA.file || ""),
-      document.title || "",
-      rawFileQueue.slice(0, 5).map(e => e.file).join("|"),
-    ].join("::");
+    let projSeed = "";
     let projHash = 2166136261;
     for (let i = 0; i < projSeed.length; i++) {
       projHash ^= projSeed.charCodeAt(i);
@@ -1467,15 +1445,6 @@
       updateTransform();
     }, { passive: false });
 
-    // Populate function selector
-    (FLOW_DATA.functions || []).forEach((fn, idx) => {
-      const opt = document.createElement("option");
-      opt.value = String(idx);
-      const warnTag = fn.findings.length ? ` [⚠ ${fn.findings.length}]` : "";
-      const prefix = (FLOW_DATA.multi_file && fn.file) ? `${fn.file.split("/").pop()} :: ` : "";
-      opt.textContent = `${prefix}${fn.name} (L${fn.line}, CC:${fn.complexity})${warnTag}`;
-      fnSelect.appendChild(opt);
-    });
     fnSelect.addEventListener("change", () => {
       const idx = Number(fnSelect.value);
       selectFunction(FLOW_DATA.functions[idx], idx);
@@ -2027,7 +1996,11 @@
     window.addEventListener("message", (e) => {
       const msg = e.data;
       if (!msg || typeof msg !== "object") return;
-      if (msg.type === "studio:theme") {
+      if (msg.type === "studio:init" && msg.data) {
+        FLOW_DATA = msg.data;
+        REVIEWS_DATA = Array.isArray(msg.reviews) ? msg.reviews : [];
+        bootFlow();
+      } else if (msg.type === "studio:theme") {
         document.documentElement.classList.toggle("light", msg.theme === "light");
       } else if (msg.type === "studio:toggle-code-pane") {
         toggleCodePane();
@@ -2090,24 +2063,72 @@
       }
     });
 
-    const savedW = parseFloat(loadPref(PREF_CODE_W));
-    if (!Number.isNaN(savedW) && savedW >= 25 && savedW <= 65) {
-      setCodePaneWidth(savedW, false);
+    function bootFlow() {
+      if (!FLOW_DATA) return;
+      renderScopePill();
+      allFunctions = Array.isArray(FLOW_DATA.functions) ? FLOW_DATA.functions : [];
+      rawFileQueue = Array.isArray(FLOW_DATA.file_queue) && FLOW_DATA.file_queue.length
+        ? FLOW_DATA.file_queue
+        : (allFunctions.length ? [{
+            file: String(allFunctions[0].file || FLOW_DATA.file || "module.py"),
+            fn_count: allFunctions.length,
+            shown_fn_count: allFunctions.length,
+            flag_count: allFunctions.reduce((acc, f) => acc + ((f.findings && f.findings.length) || 0), 0),
+            bug_risk_count: 0,
+            open_review_count: 0,
+            role: "service",
+            file_fan_in: 0,
+            symbol_fan_in: 0,
+            fix_rank: 1,
+            flag_rank: 1,
+            core_deps: [],
+            dependents_sample: [],
+            function_indices: allFunctions.map((_, i) => i),
+          }] : []);
+      Object.keys(fileMetaByPath).forEach(k => { delete fileMetaByPath[k]; });
+      rawFileQueue.forEach(item => { fileMetaByPath[item.file] = item; });
+      activeFnIdx = 0;
+      activeFn = allFunctions[0] || null;
+      activeFile = (activeFn && activeFn.file) || (rawFileQueue[0] && rawFileQueue[0].file) || "";
+      projSeed = [
+        String(FLOW_DATA.file || ""),
+        document.title || "",
+        rawFileQueue.slice(0, 5).map(e => e.file).join("|"),
+      ].join("::");
+
+      fnSelect.textContent = "";
+      allFunctions.forEach((fn, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        const warnTag = fn.findings.length ? ` [⚠ ${fn.findings.length}]` : "";
+        const prefix = (FLOW_DATA.multi_file && fn.file) ? `${fn.file.split("/").pop()} :: ` : "";
+        opt.textContent = `${prefix}${fn.name} (L${fn.line}, CC:${fn.complexity})${warnTag}`;
+        fnSelect.appendChild(opt);
+      });
+
+      const savedW = parseFloat(loadPref(PREF_CODE_W));
+      if (!Number.isNaN(savedW) && savedW >= 25 && savedW <= 65) {
+        setCodePaneWidth(savedW, false);
+      }
+      const savedHidden = loadPref(PREF_CODE_H) === "1";
+      if (savedHidden) {
+        setCodePaneHidden(true, { refit: false, persist: false });
+      }
+      const savedExp = loadPref(PREF_EXP_H);
+      const defaultExpHidden = savedExp !== null ? (savedExp === "1") : (!FLOW_DATA.multi_file && rawFileQueue.length <= 1);
+      if (defaultExpHidden) {
+        setExplorerHidden(true, { refit: false, persist: false });
+      } else {
+        renderExplorer();
+      }
+      if (activeFn) {
+        selectFunction(activeFn, activeFnIdx);
+        if (savedHidden || defaultExpHidden) refitFlow();
+      }
     }
-    const savedHidden = loadPref(PREF_CODE_H) === "1";
-    if (savedHidden) {
-      setCodePaneHidden(true, { refit: false, persist: false });
-    }
-    const savedExp = loadPref(PREF_EXP_H);
-    const defaultExpHidden = savedExp !== null ? (savedExp === "1") : (!FLOW_DATA.multi_file && rawFileQueue.length <= 1);
-    if (defaultExpHidden) {
-      setExplorerHidden(true, { refit: false, persist: false });
-    } else {
-      renderExplorer();
-    }
-    if (activeFn) {
-      selectFunction(activeFn, activeFnIdx);
-      if (savedHidden || defaultExpHidden) refitFlow();
+
+    if (FLOW_DATA) {
+      bootFlow();
     }
   </script>
 </body>

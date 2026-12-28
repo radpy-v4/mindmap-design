@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.6.2] - 2026-12-28
+
+### Added
+
+- **Studio `postMessage` data bootstrap (`render.py`, `unified_template.html`, `*_template.html`):** `index.html` now embeds a single `<script type="application/json" id="studioData">` payload and initializes child view iframes lazily via `studio:init` `postMessage`, eliminating double-JSON-escaping and 3x `reviews` duplication (`<= 2.0 MB` on 1,020 synthetic files).
+- **Large-repo visual clustering & parallel cold scan (`archmap_template.html`, `scanner.py`):** Architecture Map automatically collapses top-directory module groups (`>= 2` nodes) when a project has `> 80` modules (expanding on click or node selection), and `CodeGraph.scan()` uses `ProcessPoolExecutor` for cold parsing when `>= 2,000` uncached files are scanned (with sequential fallback on restricted environments).
+- **CI coverage gate (`.github/workflows/python.yml`):** added a CI-only `coverage` job (`--fail-under=70`) while preserving zero runtime dependencies.
+- **Studio empty-state banner & clean test `stdout` (`tests/`):** added `test_browser_smoke.py` coverage for `#studioReviewBanner` when `--reviews` is omitted and captured CLI/benchmark `stdout` across test suites with `redirect_stdout`.
+
+### Changed
+
+- **Leaner `code_graph.json` (`scanner.py`):** bumped `CACHE_VERSION` to `12` and moved query-unused `import_lines` and `called` maps from `code_graph.json` into `scan_cache.json`.
+
 ## [2.6.1] - 2026-12-28
 
 ### Fixed

@@ -416,9 +416,18 @@ class BrowserSmokeTests(unittest.TestCase):
             self.assertIn("pricing.py", unqueued_txt)
             self.assertIn("mindmap flow", unqueued_txt)
 
-            # !FLOW_HTML fallback toast on JS/TS-only project
+            # UX-1: --reviews present -> empty-state review banner hidden
+            self.assertFalse(page.locator("#studioReviewBanner").is_visible())
+
+            # !FLOW_HTML fallback toast on JS/TS-only project (no --reviews -> UX-1 empty-state banner visible)
             page2 = browser.new_page(viewport={"width": 1366, "height": 768})
             ce2, pe2 = self._open_and_track_errors(page2, js_only_url)
+            self.assertTrue(page2.locator("#studioReviewBanner").is_visible())
+            banner_msg = page2.locator("#studioReviewBannerText").inner_text()
+            self.assertIn("static_findings", banner_msg)
+            self.assertIn("reviews.json", banner_msg)
+            page2.locator("#btnCloseReviewBanner").click()
+            self.assertFalse(page2.locator("#studioReviewBanner").is_visible())
             self.assertEqual(
                 page2.locator("#tabFlow").evaluate("el => getComputedStyle(el).display"),
                 "none",

@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import re
 import sys
@@ -28,6 +30,13 @@ def write(base: Path, files: dict) -> None:
         p = base / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding="utf-8")
+
+
+def _run_cli(argv: list[str]) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        rc = cli_main(argv)
+    return rc, out.getvalue(), err.getvalue()
 
 
 def scan(path: Path, **cfg) -> CodeGraph:
@@ -209,25 +218,32 @@ class RenderTests(unittest.TestCase):
 class EndToEndTests(unittest.TestCase):
     def test_cli_build_on_sample_project(self):
         with tempfile.TemporaryDirectory() as d:
-            code = cli_main(["build", str(SAMPLE), "-o", d, "--docs", "--cache"])
+            code, stdout, _ = _run_cli(["build", str(SAMPLE), "-o", d, "--docs", "--cache"])
             self.assertEqual(code, 0)
+            self.assertIn("Scanned", stdout)
             for name in ("mindmap.md", "mindmap.html", "architecture.html", "index.html", "code_graph.json", "docs/README.md"):
                 self.assertTrue((Path(d) / name).exists(), name)
 
     def test_shorthand_and_empty_project(self):
         with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as empty:
-            self.assertEqual(cli_main([str(SAMPLE), "-o", d]), 0)
-            self.assertEqual(cli_main(["build", empty, "-o", d]), 1)
+            rc_ok, out_ok, _ = _run_cli([str(SAMPLE), "-o", d])
+            self.assertEqual(rc_ok, 0)
+            self.assertIn("Scanned", out_ok)
+            rc_empty, _, err_empty = _run_cli(["build", empty, "-o", d])
+            self.assertEqual(rc_empty, 1)
+            self.assertIn("no source files found", err_empty)
 
     def test_turkish_ui_language(self):
         with tempfile.TemporaryDirectory() as d:
-            cli_main(["build", str(SAMPLE), "-o", d, "--lang", "tr"])
+            rc, _, _ = _run_cli(["build", str(SAMPLE), "-o", d, "--lang", "tr"])
+            self.assertEqual(rc, 0)
             self.assertIn('lang="tr"', (Path(d) / "architecture.html").read_text(encoding="utf-8"))
             self.assertIn("modül", (Path(d) / "mindmap.md").read_text(encoding="utf-8"))
 
     def test_html_contains_ai_context_buttons(self):
         with tempfile.TemporaryDirectory() as d:
-            cli_main(["build", str(SAMPLE), "-o", d])
+            rc, _, _ = _run_cli(["build", str(SAMPLE), "-o", d])
+            self.assertEqual(rc, 0)
             mm = (Path(d) / "mindmap.html").read_text(encoding="utf-8")
             am = (Path(d) / "architecture.html").read_text(encoding="utf-8")
             self.assertIn('id="btnCopyContext"', mm)
@@ -266,7 +282,8 @@ class EndToEndTests(unittest.TestCase):
         import io
         from contextlib import redirect_stdout
         with tempfile.TemporaryDirectory() as d:
-            cli_main(["build", str(SAMPLE), "-o", d, "--cache"])
+            rc_b, _, _ = _run_cli(["build", str(SAMPLE), "-o", d, "--cache"])
+            self.assertEqual(rc_b, 0)
             graph_file = str(Path(d) / "code_graph.json")
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -299,7 +316,7 @@ class EndToEndTests(unittest.TestCase):
                 "nodes": [{"id": "n1", "zone_id": "z1", "title": "Node", "file": "a.py"}],
                 "edges": [],
             }), encoding="utf-8")
-            code = cli_main(["merge", str(md_path), str(spec_path), "-o", str(out_path), "--lang", "tr", "-t", f"T {evil}"])
+            code, _, _ = _run_cli(["merge", str(md_path), str(spec_path), "-o", str(out_path), "--lang", "tr", "-t", f"T {evil}"])
             self.assertEqual(code, 0)
             html = out_path.read_text(encoding="utf-8")
             self.assertIn('lang="tr"', html)
@@ -374,8 +391,9 @@ def deep_and_complex(a, b, c, d, e):
 
         with tempfile.TemporaryDirectory() as d:
             out_html = Path(d) / "flow.html"
-            code2 = cli_main(["flow", str(checkout), "-o", str(out_html), "--lang", "tr"])
+            code2, flow_out, _ = _run_cli(["flow", str(checkout), "-o", str(out_html), "--lang", "tr"])
             self.assertEqual(code2, 0)
+            self.assertIn("Flow map", flow_out)
             html = out_html.read_text(encoding="utf-8")
             self.assertIn('lang="tr"', html)
             self.assertIn('id="btnCopyBugPrompt"', html)
@@ -401,7 +419,7 @@ def deep_and_complex(a, b, c, d, e):
                 "nodes": [{"id": "n1", "zone_id": "z1", "title": "Orders", "file": "src/shop/services/orders.py"}],
                 "edges": [],
             }), encoding="utf-8")
-            code = cli_main(["merge", str(md_path), str(spec_path), "--flow", str(orders), "-o", str(out_path), "--lang", "tr"])
+            code, _, _ = _run_cli(["merge", str(md_path), str(spec_path), "--flow", str(orders), "-o", str(out_path), "--lang", "tr"])
             self.assertEqual(code, 0)
             html = out_path.read_text(encoding="utf-8")
             self.assertIn("FLOW-MAP", html)
@@ -413,8 +431,8 @@ def deep_and_complex(a, b, c, d, e):
             base = Path(d)
             flow_en = base / "flow_en.html"
             flow_tr = base / "flow_tr.html"
-            self.assertEqual(cli_main(["flow", str(orders), "-o", str(flow_en), "--lang", "en"]), 0)
-            self.assertEqual(cli_main(["flow", str(orders), "-o", str(flow_tr), "--lang", "tr"]), 0)
+            self.assertEqual(_run_cli(["flow", str(orders), "-o", str(flow_en), "--lang", "en"])[0], 0)
+            self.assertEqual(_run_cli(["flow", str(orders), "-o", str(flow_tr), "--lang", "tr"])[0], 0)
 
             for path in (flow_en, flow_tr):
                 html = path.read_text(encoding="utf-8")
@@ -444,7 +462,7 @@ def deep_and_complex(a, b, c, d, e):
                 self.assertNotIn("googleapis", html)
 
             studio_dir = base / "studio"
-            self.assertEqual(cli_main(["build", str(SAMPLE), "-o", str(studio_dir), "--lang", "tr"]), 0)
+            self.assertEqual(_run_cli(["build", str(SAMPLE), "-o", str(studio_dir), "--lang", "tr"])[0], 0)
             studio_html = (studio_dir / "index.html").read_text(encoding="utf-8")
             self.assertIn("studio:toggle-code-pane", studio_html)
 
@@ -457,7 +475,7 @@ class EdgeCaseTests(unittest.TestCase):
                 "şube/çalışan.py": '"""Çalışan yönetim modülü 🚀."""\ndef maaş_hesapla():\n    """日本語テスト"""\n    return 42\n',
             })
             out_dir = base / "out"
-            code = cli_main(["build", str(base), "-o", str(out_dir), "--docs", "--lang", "tr"])
+            code, _, _ = _run_cli(["build", str(base), "-o", str(out_dir), "--docs", "--lang", "tr"])
             self.assertEqual(code, 0)
             for fname in ("mindmap.html", "architecture.html", "index.html"):
                 html = (out_dir / fname).read_text(encoding="utf-8")
@@ -497,7 +515,9 @@ class EdgeCaseTests(unittest.TestCase):
             # Syntax error in mindmap flow fails cleanly (exit 1, no traceback crash)
             syntax_err = base / "bad_syntax.py"
             syntax_err.write_text("def broken(:\n    pass\n", encoding="utf-8")
-            self.assertEqual(cli_main(["flow", str(syntax_err)]), 1)
+            rc_syn, _, err_syn = _run_cli(["flow", str(syntax_err)])
+            self.assertEqual(rc_syn, 1)
+            self.assertIn("invalid syntax", err_syn)
 
             # Empty Markdown outline falls back to Central Topic
             root = MarkdownMindMapParser().parse_markdown("   \n\n")
@@ -522,7 +542,7 @@ class EdgeCaseTests(unittest.TestCase):
             self.assertEqual(loaded[0]["verdict"], "risk")
 
             out_dir = base / "out"
-            code = cli_main(["build", str(SAMPLE), "-o", str(out_dir), "--reviews", str(reviews_file), "--lang", "tr"])
+            code, _, _ = _run_cli(["build", str(SAMPLE), "-o", str(out_dir), "--reviews", str(reviews_file), "--lang", "tr"])
             self.assertEqual(code, 0)
             mm = (out_dir / "mindmap.html").read_text(encoding="utf-8")
             am = (out_dir / "architecture.html").read_text(encoding="utf-8")
@@ -536,7 +556,7 @@ class EdgeCaseTests(unittest.TestCase):
             self.assertIn("btnFlowOpenArch", idx)
 
             rep_path = base / "audit_tr.md"
-            self.assertEqual(cli_main(["report", str(reviews_file), "-o", str(rep_path), "--title", "Sample Shop", "--lang", "tr"]), 0)
+            self.assertEqual(_run_cli(["report", str(reviews_file), "-o", str(rep_path), "--title", "Sample Shop", "--lang", "tr"])[0], 0)
             rep_text = rep_path.read_text(encoding="utf-8")
             self.assertIn("Öncelikli Hata, Kural İhlali ve Çözüm Planı", rep_text)
             self.assertIn("F-01", rep_text)
@@ -550,7 +570,7 @@ class EdgeCaseTests(unittest.TestCase):
                 {"target": "fn_b", "file": "b.py", "line": 20, "verdict": "ok",
                  "title": "Intentional", "explanation": "Safe"},
             ]), encoding="utf-8")
-            self.assertEqual(cli_main(["report", str(reviews_file), "-o", str(rep_en), "--lang", "en"]), 0)
+            self.assertEqual(_run_cli(["report", str(reviews_file), "-o", str(rep_en), "--lang", "en"])[0], 0)
             en_text = rep_en.read_text(encoding="utf-8")
             self.assertIn("LOCK-01", en_text)
             self.assertIn("```python", en_text)
@@ -580,20 +600,22 @@ class EdgeCaseTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             # 1. Custom parent dir installs into <tmp>/mindmap-design/
-            self.assertEqual(cli_main(["install-skill", tmp]), 0)
+            rc1, out1, _ = _run_cli(["install-skill", tmp])
+            self.assertEqual(rc1, 0)
+            self.assertIn("Installed mindmap-design skill", out1)
             for rel in SKILL_FILES:
                 self.assertTrue((Path(tmp) / "mindmap-design" / rel).is_file())
 
             # 2. Dir already named mindmap-design does not double-nest
             direct = Path(tmp) / "custom" / "mindmap-design"
-            self.assertEqual(cli_main(["install-skill", str(direct)]), 0)
+            self.assertEqual(_run_cli(["install-skill", str(direct)])[0], 0)
             self.assertTrue((direct / "SKILL.md").is_file())
             self.assertFalse((direct / "mindmap-design").exists())
 
             # 3. --agent antigravity --global targets ~/.gemini/config/skills/mindmap-design
             fake_home = Path(tmp) / "home"
             with mock.patch.object(Path, "home", return_value=fake_home):
-                self.assertEqual(cli_main(["install-skill", "--agent", "antigravity", "--global"]), 0)
+                self.assertEqual(_run_cli(["install-skill", "--agent", "antigravity", "--global"])[0], 0)
             for rel in SKILL_FILES:
                 self.assertTrue((fake_home / ".gemini" / "config" / "skills" / "mindmap-design" / rel).is_file())
 
@@ -878,7 +900,7 @@ def trapped(xs):
     def test_drawer_and_panel_accordion_with_review_tabs(self):
         with tempfile.TemporaryDirectory() as d:
             out_dir = Path(d) / "out"
-            code = cli_main(["build", str(SAMPLE), "-o", str(out_dir), "--lang", "tr"])
+            code, _, _ = _run_cli(["build", str(SAMPLE), "-o", str(out_dir), "--lang", "tr"])
             self.assertEqual(code, 0)
 
             arch_html = (out_dir / "architecture.html").read_text(encoding="utf-8")

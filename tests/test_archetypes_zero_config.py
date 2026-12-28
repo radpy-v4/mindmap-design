@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -201,8 +203,11 @@ class ZeroConfigArchetypesTests(unittest.TestCase):
             },
         )
         out = self.root / "ds_out"
-        rc = cli_main(["build", str(proj), "-o", str(out), "--name", "DS CLI"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+            rc = cli_main(["build", str(proj), "-o", str(out), "--name", "DS CLI"])
         self.assertEqual(rc, 0)
+        self.assertIn("Scanned", buf.getvalue())
         self.assertTrue((out / "index.html").is_file())
         self.assertTrue((out / "architecture.html").is_file())
         self.assertTrue((out / "mindmap.html").is_file())

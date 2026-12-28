@@ -579,23 +579,26 @@ def format_review_validation(res: dict[str, Any], *, strict: bool = False) -> li
     return lines
 
 
-def render_mindmap_html(input_path: str | Path | MindMapNode, title: str | None = None, lang: str = "en",
-                        reviews: list[dict[str, Any]] | None = None) -> tuple[str, str]:
-    """Return ``(html, resolved_title)`` for a Markdown outline or direct ``MindMapNode`` IR."""
+def _resolve_mindmap_tree(input_path: str | Path | MindMapNode, title: str | None = None) -> tuple[MindMapNode, str]:
     if isinstance(input_path, MindMapNode):
         tree = input_path
-        map_title = str(title or tree.label or "MindMap")
-    else:
-        in_file = Path(input_path)
-        if not in_file.exists():
-            raise FileNotFoundError(f"Input file not found: {input_path}")
-        tree = MarkdownMindMapParser().parse_markdown(in_file.read_text(encoding="utf-8"))
-        map_title = str(title or tree.label or in_file.stem.replace("_", " ").title())
+        return tree, str(title or tree.label or "MindMap")
+    in_file = Path(input_path)
+    if not in_file.exists():
+        raise FileNotFoundError(f"Input file not found: {input_path}")
+    tree = MarkdownMindMapParser().parse_markdown(in_file.read_text(encoding="utf-8"))
+    return tree, str(title or tree.label or in_file.stem.replace("_", " ").title())
+
+
+def render_mindmap_html(input_path: str | Path | MindMapNode, title: str | None = None, lang: str = "en",
+                        reviews: list[dict[str, Any]] | None = None, *, embed_data: bool = True) -> tuple[str, str]:
+    """Return ``(html, resolved_title)`` for a Markdown outline or direct ``MindMapNode`` IR."""
+    tree, map_title = _resolve_mindmap_tree(input_path, title)
     html = _fill(_asset("mindmap_template.html"), r"\{\{(TITLE|LANG|DATA_JSON|REVIEWS_JSON)\}\}", {
         "TITLE": escape(map_title, quote=True),
         "LANG": _lang(lang),
-        "DATA_JSON": safe_json(tree),
-        "REVIEWS_JSON": safe_json(reviews or []),
+        "DATA_JSON": safe_json(tree) if embed_data else "null",
+        "REVIEWS_JSON": safe_json(reviews or []) if embed_data else "[]",
     })
     return html, map_title
 
@@ -646,7 +649,7 @@ def validate_spec(spec: dict[str, Any]) -> dict[str, Any]:
 
 
 def render_archmap_html(spec: dict[str, Any], title: str | None = None,
-                        reviews: list[dict[str, Any]] | None = None) -> tuple[str, str]:
+                        reviews: list[dict[str, Any]] | None = None, *, embed_data: bool = True) -> tuple[str, str]:
     """Return ``(html, resolved_title)`` for an architecture spec."""
     spec = validate_spec(spec)
     name = str(spec.get("system_name") or title or "Architecture Map")
@@ -657,8 +660,8 @@ def render_archmap_html(spec: dict[str, Any], title: str | None = None,
         "LANG": _lang(str(spec.get("lang", "en"))),
         "SYSTEM_NAME": escape(name),
         "VERSION": escape(f"v{version}" if version and not version.startswith("v") else version),
-        "ARCH_DATA_JSON": safe_json(spec),
-        "REVIEWS_JSON": safe_json(reviews or []),
+        "ARCH_DATA_JSON": safe_json(spec) if embed_data else "null",
+        "REVIEWS_JSON": safe_json(reviews or []) if embed_data else "[]",
     })
     return html, resolved_title
 
@@ -674,14 +677,14 @@ def build_archmap(spec: dict[str, Any], output_path: str | Path, title: str | No
 
 
 def render_flow_html(flow_data: dict[str, Any], title: str | None = None,
-                     reviews: list[dict[str, Any]] | None = None) -> tuple[str, str]:
+                     reviews: list[dict[str, Any]] | None = None, *, embed_data: bool = True) -> tuple[str, str]:
     """Return ``(html, resolved_title)`` for a Visustin-style control-flow chart."""
     resolved_title = str(title or Path(str(flow_data.get("file", "FlowMap"))).name)
     html = _fill(_asset("flow_template.html"), r"__(TITLE|LANG|FLOW_DATA_JSON|REVIEWS_JSON)__", {
         "TITLE": escape(resolved_title, quote=True),
         "LANG": _lang(str(flow_data.get("lang", "en"))),
-        "FLOW_DATA_JSON": safe_json(flow_data),
-        "REVIEWS_JSON": safe_json(reviews or []),
+        "FLOW_DATA_JSON": safe_json(flow_data) if embed_data else "null",
+        "REVIEWS_JSON": safe_json(reviews or []) if embed_data else "[]",
     })
     return html, resolved_title
 
@@ -704,20 +707,32 @@ def build_unified(input_path: str | Path | MindMapNode, spec: dict[str, Any], ou
                   flow_data: dict[str, Any] | None = None,
                   reviews: list[dict[str, Any]] | None = None) -> Path:
     """Combine mind map + architecture map (+ optional flow map) into a single-file offline HTML studio."""
-    mindmap_html, mm_title = render_mindmap_html(input_path, title=title, lang=lang, reviews=reviews)
-    archmap_html, _ = render_archmap_html(spec, title=title, reviews=reviews)
-    flow_html = ""
-    if flow_data and flow_data.get("functions"):
-        flow_html, _ = render_flow_html(flow_data, title=title, reviews=reviews)
-    resolved_title = str(title or spec.get("system_name") or mm_title or "MindMap Design")
-    html = _fill(_asset("unified_template.html"), r"__(TITLE|LANG|HAS_REVIEWS|MINDMAP_HTML_JSON|ARCHMAP_HTML_JSON|FLOW_HTML_JSON)__", {
-        "TITLE": escape(resolved_title, quote=True),
-        "LANG": _lang(lang or str(spec.get("lang", "en"))),
-        "HAS_REVIEWS": "true" if reviews else "false",
-        "MINDMAP_HTML_JSON": safe_json(mindmap_html),
-        "ARCHMAP_HTML_JSON": safe_json(archmap_html),
-        "FLOW_HTML_JSON": safe_json(flow_html),
-    })
+    tree, mm_title = _resolve_mindmap_tree(input_path, title)
+    validated_spec = validate_spec(spec)
+    has_flow = bool(flow_data and flow_data.get("functions"))
+    mindmap_html, _ = render_mindmap_html(tree, title=mm_title, lang=lang, embed_data=False)
+    archmap_html, _ = render_archmap_html(validated_spec, title=title, embed_data=False)
+    flow_html = render_flow_html(flow_data, title=title, embed_data=False)[0] if (has_flow and flow_data) else ""
+    studio_data = {
+        "reviews": reviews or [],
+        "mindmap": tree,
+        "archmap": validated_spec,
+        "flow": flow_data if has_flow else None,
+    }
+    resolved_title = str(title or validated_spec.get("system_name") or mm_title or "MindMap Design")
+    html = _fill(
+        _asset("unified_template.html"),
+        r"__(TITLE|LANG|HAS_REVIEWS|STUDIO_DATA_JSON|MINDMAP_HTML_JSON|ARCHMAP_HTML_JSON|FLOW_HTML_JSON)__",
+        {
+            "TITLE": escape(resolved_title, quote=True),
+            "LANG": _lang(lang or str(validated_spec.get("lang", "en"))),
+            "HAS_REVIEWS": "true" if reviews else "false",
+            "STUDIO_DATA_JSON": safe_json(studio_data),
+            "MINDMAP_HTML_JSON": safe_json(mindmap_html),
+            "ARCHMAP_HTML_JSON": safe_json(archmap_html),
+            "FLOW_HTML_JSON": safe_json(flow_html),
+        },
+    )
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")

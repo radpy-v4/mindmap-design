@@ -778,8 +778,8 @@
 
   <!-- TREE DATA & ENGINE -->
   <script>
-    const RAW_DATA = {{DATA_JSON}};
-    const REVIEWS_DATA = {{REVIEWS_JSON}};
+    let RAW_DATA = {{DATA_JSON}};
+    let REVIEWS_DATA = {{REVIEWS_JSON}};
     const I18N = {
       en: { expand: "Expand (+)", collapse: "Collapse (-)", expand_t: "Expand all", expand_step_t: "Expand next depth level", collapse_t: "Collapse all",
             layout_t: "Layout direction (horizontal / vertical)", reset: "Reset", reset_t: "Re-center", theme_t: "Toggle theme",
@@ -934,18 +934,13 @@
       node._rollupIndices = Array.from(allSet);
       return { bugSet, riskSet, allSet };
     }
-    computeReviewRollup(RAW_DATA);
-
     function countTreeNodes(node) {
       let n = 1;
-      if (node.children) node.children.forEach(ch => { n += countTreeNodes(ch); });
+      if (node && node.children) node.children.forEach(ch => { n += countTreeNodes(ch); });
       return n;
     }
-    const totalTreeNodes = countTreeNodes(RAW_DATA);
+    let totalTreeNodes = 0;
     const btnExpandAll = document.getElementById('btnExpandAll');
-    if (btnExpandAll && totalTreeNodes > 250) {
-      btnExpandAll.title = L.expand_step_t;
-    }
 
     // DEFAULT INITIAL STATE: COLLAPSE LEVEL 1+ CHILDREN (Users expand step-by-step)
     function initCollapsedState(node) {
@@ -956,7 +951,21 @@
         node.children.forEach(initCollapsedState);
       }
     }
-    initCollapsedState(RAW_DATA);
+
+    function bootMindmap() {
+      if (!RAW_DATA) return;
+      computeReviewRollup(RAW_DATA);
+      totalTreeNodes = countTreeNodes(RAW_DATA);
+      if (btnExpandAll && totalTreeNodes > 250) {
+        btnExpandAll.title = L.expand_step_t;
+      }
+      initCollapsedState(RAW_DATA);
+      render(true);
+      if (searchInput && searchInput.value.trim()) {
+        const matched = jumpToNodeByQuery(searchInput.value);
+        updateSearchFeedback(searchInput.value, matched);
+      }
+    }
 
     function updateTransform() {
       viewport.setAttribute('transform', `translate(${translateX}, ${translateY}) scale(${currentScale})`);
@@ -1557,7 +1566,11 @@
     window.addEventListener('message', (e) => {
       const msg = e.data;
       if (!msg || typeof msg !== 'object') return;
-      if (msg.type === 'studio:theme') {
+      if (msg.type === 'studio:init' && msg.data) {
+        RAW_DATA = msg.data;
+        REVIEWS_DATA = Array.isArray(msg.reviews) ? msg.reviews : [];
+        bootMindmap();
+      } else if (msg.type === 'studio:theme') {
         document.documentElement.classList.toggle('light', msg.theme === 'light');
       } else if (msg.type === 'studio:jump-mindmap' && msg.query) {
         jumpToNodeByQuery(String(msg.query));
@@ -1936,11 +1949,9 @@
       downloadStandaloneSvg(svg, viewport, 'mindmap.svg');
     });
 
-    // INITIAL RENDER
-    render(true);
-    if (searchInput && searchInput.value.trim()) {
-      const matched = jumpToNodeByQuery(searchInput.value);
-      updateSearchFeedback(searchInput.value, matched);
+    // INITIAL RENDER (standalone mode; embedded mode waits for studio:init)
+    if (RAW_DATA) {
+      bootMindmap();
     }
   </script>
 </body>

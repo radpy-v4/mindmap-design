@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -93,8 +95,11 @@ class TestArchRules(unittest.TestCase):
             proj = Path(tmp) / "proj"
             self._make_layered_project(proj, {"forbid_deps": {"domain": ["presentation"]}})
             out_dir = proj / "mindmap-out"
-            rc_fail = cli_main(["build", str(proj), "-o", str(out_dir), "--fail-on-arch-violations"])
+            buf_fail = io.StringIO()
+            with contextlib.redirect_stdout(buf_fail), contextlib.redirect_stderr(io.StringIO()):
+                rc_fail = cli_main(["build", str(proj), "-o", str(out_dir), "--fail-on-arch-violations"])
             self.assertEqual(rc_fail, 1)
+            self.assertIn("Arch violations", buf_fail.getvalue())
 
             sf_md = (out_dir / "static_findings.md").read_text(encoding="utf-8")
             self.assertIn("Architectural Rule Violations", sf_md)
@@ -105,8 +110,11 @@ class TestArchRules(unittest.TestCase):
 
             # Without violations -> exit 0
             self._make_layered_project(proj, {"forbid_deps": {"presentation": ["domain"]}})
-            rc_ok = cli_main(["build", str(proj), "-o", str(out_dir), "--fail-on-arch-violations"])
+            buf_ok = io.StringIO()
+            with contextlib.redirect_stdout(buf_ok), contextlib.redirect_stderr(io.StringIO()):
+                rc_ok = cli_main(["build", str(proj), "-o", str(out_dir), "--fail-on-arch-violations"])
             self.assertEqual(rc_ok, 0)
+            self.assertIn("Scanned", buf_ok.getvalue())
 
 
 if __name__ == "__main__":

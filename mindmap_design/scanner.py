@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import builtins
+import concurrent.futures
 import contextlib
 import fnmatch
 import hashlib
@@ -28,7 +29,7 @@ from .config import LANGUAGES, NOISE_EXCLUDE_DIRS, Config
 MAX_CALLS_PER_FILE = 4000
 _NOISE_DIRS = frozenset(NOISE_EXCLUDE_DIRS)
 MAX_CALLERS_PER_SYMBOL = 40
-CACHE_VERSION = 11
+CACHE_VERSION = 12
 
 # Names that shadow Python builtins: an unresolved bare ``len(...)`` / ``open(...)`` is the builtin.
 _BUILTIN_NAMES = frozenset(n for n in dir(builtins) if not n.startswith("_"))
@@ -302,6 +303,31 @@ _IDENT = re.compile(r"\b[A-Z][A-Za-z0-9_]{2,}\b")
 _SQL_TABLE_DEF = re.compile(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[\"`\[]?(?:\w+\.)?(\w+)", re.I)
 _SQL_TABLE_USE = re.compile(r"\b(?:FROM|JOIN|INTO|UPDATE)\s+[\"`\[]?(?:\w+\.)?([A-Za-z_]\w*)", re.I)
 _HTTP_METHODS = {"get", "post", "put", "delete", "patch", "route", "head", "options"}
+_PARALLEL_THRESHOLD = 2000
+
+
+def _parse_file_worker(
+    task: tuple[Path, list[str], set[str], set[str], Path, str, int, int, str | None, bytes | None, str],
+) -> tuple[str, dict[str, Any] | None, str, dict[str, Any] | None, dict[str, Any] | None, bool, bool]:
+    """Process-pool worker for cold parsing of a single source file."""
+    root, test_patterns, known_tables, table_lookup, path, rel, mtime_ns, size, lang, raw, blob = task
+    g = CodeGraph(Config(root=root, test_patterns=test_patterns))
+    g.known_tables = known_tables
+    g._table_lookup = table_lookup
+    st = os.stat_result((0, 0, 0, 0, 0, 0, size, 0, 0, 0))
+    info = g._parse_file(path, rel, st, lang, raw, blob)
+    if info is not None:
+        info["mtime_ns"] = mtime_ns
+        info["size"] = size
+    return (
+        rel,
+        info,
+        g._raw_blobs.get(rel, ""),
+        g._raw_py_meta.get(rel),
+        g._raw_js_mounts.get(rel),
+        rel in g.truncated_files,
+        rel in g.unparsed_files,
+    )
 
 
 # --------------------------------------------------------------------------- graph
@@ -346,14 +372,24 @@ class CodeGraph:
         self.known_tables = self._load_schema_tables()
         self._table_lookup = {t.lower() for t in self.known_tables}
         cache = self._load_cache(cache_path)
+        uncached: list[tuple[Path, str, os.stat_result, str | None, bytes | None, str]] = []
         for path, rel, st in iter_source_file_stats(self.cfg, self.skipped_noise_dirs):
             lang = LANGUAGES.get(path.suffix.lower())
             info, raw, blob = self._reuse_cached(path, rel, st, lang, cache)
             if info is None:
+                uncached.append((path, rel, st, lang, raw, blob))
+            else:
+                self.files[rel] = info
+
+        if len(uncached) >= _PARALLEL_THRESHOLD:
+            self._scan_parallel(uncached)
+        else:
+            for path, rel, st, lang, raw, blob in uncached:
                 info = self._parse_file(path, rel, st, lang, raw, blob)
-                if info is None:
-                    continue
-            self.files[rel] = info
+                if info is not None:
+                    self.files[rel] = info
+
+        for rel, info in self.files.items():
             for sym in info["symbols"]:
                 self.definitions[sym["name"]].append({**sym, "file": rel})
         self._tsconfigs = self._load_tsconfig_paths()
@@ -362,9 +398,52 @@ class CodeGraph:
         self._resolve_edges()
         return self
 
+    def _scan_parallel(
+        self, uncached: list[tuple[Path, str, os.stat_result, str | None, bytes | None, str]],
+    ) -> None:
+        tasks = [
+            (
+                self.root,
+                self.cfg.test_patterns,
+                self.known_tables,
+                self._table_lookup,
+                path,
+                rel,
+                st.st_mtime_ns,
+                st.st_size,
+                lang,
+                raw,
+                blob,
+            )
+            for path, rel, st, lang, raw, blob in uncached
+        ]
+        try:
+            workers = min(os.cpu_count() or 2, 8)
+            with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+                for rel, info, blob, py_meta, js_mounts, trunc, unp in pool.map(_parse_file_worker, tasks, chunksize=64):
+                    if unp:
+                        self.unparsed_files.append(rel)
+                    if info is None:
+                        continue
+                    self.files[rel] = info
+                    if blob:
+                        self._raw_blobs[rel] = blob
+                    if py_meta is not None:
+                        self._raw_py_meta[rel] = py_meta
+                    if js_mounts is not None:
+                        self._raw_js_mounts[rel] = js_mounts
+                    if trunc:
+                        self.truncated_files.add(rel)
+        except (PermissionError, OSError, NotImplementedError):
+            for path, rel, st, lang, raw, blob in uncached:
+                info = self._parse_file(path, rel, st, lang, raw, blob)
+                if info is not None:
+                    self.files[rel] = info
+
     def _load_cache(self, cache_path: Path | None) -> dict[str, Any]:
         """Load ``code_graph.json`` + ``scan_cache.json`` if both match ``CACHE_VERSION`` and the schema tables."""
-        empty: dict[str, Any] = {"files": {}, "calls": {}, "idents": {}, "py_meta": {}, "js_mounts": {},
+        empty: dict[str, Any] = {"files": {}, "calls": {}, "idents": {}, "import_lines": {}, "called": {},
+                                 "py_meta": {}, "js_mounts": {},
                                  "blobs": {}, "has_js_mounts": False, "truncated": set(), "unparsed": set()}
         if cache_path is None or not cache_path.is_file():
             return empty
@@ -385,6 +464,8 @@ class CodeGraph:
                 "files": payload.get("files") or {},
                 "calls": sc_payload.get("file_calls") or {},
                 "idents": sc_payload.get("file_idents") or {},
+                "import_lines": sc_payload.get("file_import_lines") or {},
+                "called": sc_payload.get("file_called") or {},
                 "py_meta": sc_payload.get("file_py_meta") or {},
                 "js_mounts": sc_payload.get("file_js_mounts") or {},
                 "blobs": blobs if isinstance(blobs, dict) else {},
@@ -422,7 +503,9 @@ class CodeGraph:
                 return None, raw, blob
             self.hash_hits += 1
         info = {**prev, "mtime_ns": st.st_mtime_ns,
-                "calls": list(cache["calls"][rel]), "idents": list(cache["idents"].get(rel) or [])}
+                "calls": list(cache["calls"][rel]), "idents": list(cache["idents"].get(rel) or []),
+                "import_lines": dict(cache["import_lines"].get(rel) or {}),
+                "called": list(cache["called"].get(rel) or [])}
         self._raw_blobs[rel] = blob or cache["blobs"].get(rel, "")
         if rel in cache["py_meta"]:
             self._raw_py_meta[rel] = cache["py_meta"][rel]
@@ -1212,7 +1295,7 @@ class CodeGraph:
     def save(self, path: Path, *, scan_cache: bool = True) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         compact_files = {
-            rel: {k: v for k, v in info.items() if k not in ("calls", "idents")}
+            rel: {k: v for k, v in info.items() if k not in ("calls", "idents", "import_lines", "called")}
             for rel, info in self.files.items()
         }
         payload = {
@@ -1245,6 +1328,8 @@ class CodeGraph:
             "tables": sorted(self.known_tables),
             "file_calls": self._raw_calls,
             "file_idents": self._raw_idents,
+            "file_import_lines": {rel: info["import_lines"] for rel, info in self.files.items() if info.get("import_lines")},
+            "file_called": {rel: info["called"] for rel, info in self.files.items() if info.get("called")},
             "file_py_meta": self._raw_py_meta,
             "file_js_mounts": self._raw_js_mounts,
             "file_blobs": self._raw_blobs,

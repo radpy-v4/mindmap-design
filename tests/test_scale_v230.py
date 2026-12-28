@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 import tempfile
@@ -84,6 +85,13 @@ class ScaleAndModulesV230Tests(unittest.TestCase):
                 second = load_graph_data(project_root=proj)
             self.assertEqual(second["root"], first["root"])
             _ = out
+
+            # R5: unified index.html uses single studioData JSON + postMessage and stays below 2.0 MB on 1,020 files
+            from mindmap_design.cli import main as cli_main
+            with mock.patch("sys.stdout", new=io.StringIO()):
+                rc = cli_main(["build", str(proj), "-o", str(out)])
+            self.assertEqual(rc, 0)
+            self.assertLessEqual((out / "index.html").stat().st_size, 2_000_000)
 
     def test_unicode_slug_normalization_and_readme_migration(self):
         self.assertEqual(slugify("App — Çekirdek"), "app_cekirdek")
@@ -273,9 +281,26 @@ class PrecisionAndCfgV230Tests(unittest.TestCase):
 
     def test_unified_template_lazy_srcdoc(self):
         uni = (ROOT / "mindmap_design" / "assets" / "unified_template.html").read_text(encoding="utf-8")
+        self.assertIn('id="studioData"', uni)
+        self.assertIn('"studio:init"', uni)
         self.assertIn("frameMindmap.srcdoc = MINDMAP_HTML", uni)
         self.assertIn("function ensureLoaded(which)", uni)
         self.assertIn("frameArchmap.srcdoc = ARCHMAP_HTML", uni)
+
+    def test_s5_parallel_scan_and_archmap_clustering(self):
+        from mindmap_design import scanner as scanner_mod
+
+        sample = ROOT / "examples" / "sample-shop"
+        seq = CodeGraph(load_config(sample)).scan()
+        with mock.patch.object(scanner_mod, "_PARALLEL_THRESHOLD", 5):
+            par = CodeGraph(load_config(sample)).scan()
+        self.assertEqual(set(par.files.keys()), set(seq.files.keys()))
+        self.assertEqual(par.graph_digest, seq.graph_digest)
+
+        arch = (ROOT / "mindmap_design" / "assets" / "archmap_template.html").read_text(encoding="utf-8")
+        self.assertIn("CLUSTER_THRESHOLD = 80", arch)
+        self.assertIn("collapsedClusters", arch)
+        self.assertIn("function renderClusteredMap()", arch)
 
 
 if __name__ == "__main__":

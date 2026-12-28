@@ -332,6 +332,7 @@
     <iframe id="frameFlow" class="is-hidden" title="Flow Map"></iframe>
   </main>
 
+  <script type="application/json" id="studioData">__STUDIO_DATA_JSON__</script>
   <script>
     const I18N = {
       en: {
@@ -387,6 +388,8 @@
       if (L[el.dataset.i18nTitle]) el.title = L[el.dataset.i18nTitle];
     });
 
+    const studioDataEl = document.getElementById("studioData");
+    const STUDIO_DATA = studioDataEl ? JSON.parse(studioDataEl.textContent) : {};
     const MINDMAP_HTML = __MINDMAP_HTML_JSON__;
     const ARCHMAP_HTML = __ARCHMAP_HTML_JSON__;
     const FLOW_HTML = __FLOW_HTML_JSON__;
@@ -423,14 +426,26 @@
     const pending = { mindmap: [], archmap: [], flow: [] };
     let currentTheme = "dark";
 
+    function initFrame(frame, key) {
+      if (!frame.contentWindow) return;
+      if (STUDIO_DATA && STUDIO_DATA[key]) {
+        frame.contentWindow.postMessage({
+          type: "studio:init",
+          data: STUDIO_DATA[key],
+          reviews: Array.isArray(STUDIO_DATA.reviews) ? STUDIO_DATA.reviews : [],
+        }, "*");
+      }
+      if (currentTheme !== "dark") {
+        frame.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
+      }
+      pending[key].splice(0).forEach(msg => {
+        frame.contentWindow.postMessage(msg, "*");
+      });
+    }
+
     frameMindmap.addEventListener("load", () => {
       loaded.mindmap = true;
-      if (currentTheme !== "dark" && frameMindmap.contentWindow) {
-        frameMindmap.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
-      }
-      pending.mindmap.splice(0).forEach(msg => {
-        if (frameMindmap.contentWindow) frameMindmap.contentWindow.postMessage(msg, "*");
-      });
+      initFrame(frameMindmap, "mindmap");
     }, { once: true });
     frameMindmap.srcdoc = MINDMAP_HTML;
     if (!FLOW_HTML) {
@@ -484,24 +499,14 @@
         started.archmap = true;
         frameArchmap.addEventListener("load", () => {
           loaded.archmap = true;
-          if (currentTheme !== "dark" && frameArchmap.contentWindow) {
-            frameArchmap.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
-          }
-          pending.archmap.splice(0).forEach(msg => {
-            if (frameArchmap.contentWindow) frameArchmap.contentWindow.postMessage(msg, "*");
-          });
+          initFrame(frameArchmap, "archmap");
         }, { once: true });
         frameArchmap.srcdoc = ARCHMAP_HTML;
       } else if (which === "flow" && FLOW_HTML) {
         started.flow = true;
         frameFlow.addEventListener("load", () => {
           loaded.flow = true;
-          if (currentTheme !== "dark" && frameFlow.contentWindow) {
-            frameFlow.contentWindow.postMessage({ type: "studio:theme", theme: currentTheme }, "*");
-          }
-          pending.flow.splice(0).forEach(msg => {
-            if (frameFlow.contentWindow) frameFlow.contentWindow.postMessage(msg, "*");
-          });
+          initFrame(frameFlow, "flow");
         }, { once: true });
         frameFlow.srcdoc = FLOW_HTML;
       }

@@ -528,7 +528,7 @@ class TurkishHtmlAuditTests(unittest.TestCase):
                 )
 
             mindmap_html = (out_dir / "mindmap.html").read_text(encoding="utf-8")
-            raw_data_m = re.search(r"const RAW_DATA = (\{.*?\});\n", mindmap_html)
+            raw_data_m = re.search(r"(?:const|let) RAW_DATA = (\{.*?\});\n", mindmap_html)
             self.assertIsNotNone(raw_data_m)
             assert raw_data_m is not None
             raw_data_text = json.dumps(json.loads(raw_data_m.group(1)), ensure_ascii=False)
@@ -544,7 +544,7 @@ class TurkishHtmlAuditTests(unittest.TestCase):
                 self.assertIn(tr_marker, mindmap_html, f"Missing TR MindMap marker: {tr_marker}")
 
             arch_html = (out_dir / "architecture.html").read_text(encoding="utf-8")
-            arch_data_m = re.search(r"const ARCH_DATA = (\{.*?\});\n", arch_html)
+            arch_data_m = re.search(r"(?:const|let) ARCH_DATA = (\{.*?\});\n", arch_html)
             self.assertIsNotNone(arch_data_m)
             assert arch_data_m is not None
             arch_data_text = json.dumps(json.loads(arch_data_m.group(1)), ensure_ascii=False)

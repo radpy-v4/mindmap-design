@@ -1508,13 +1508,14 @@
 
   <!-- EMBEDDED ARCHITECTURE DATA -->
   <script>
-    const ARCH_DATA = __ARCH_DATA_JSON__;
-    const REVIEWS_DATA = __REVIEWS_JSON__;
+    let ARCH_DATA = __ARCH_DATA_JSON__;
+    let REVIEWS_DATA = __REVIEWS_JSON__;
   </script>
 
   <!-- INTERACTIVE APPLICATION SCRIPT -->
   <script>
     document.addEventListener("DOMContentLoaded", () => {
+      function bootArchmap() {
       // --- STATE ---
       if (window.parent !== window) {
         document.body.classList.add("in-studio");
@@ -1646,38 +1647,91 @@
       document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = L[el.dataset.i18nTitle]; });
       document.getElementById("btnPlayScenario").textContent = L.play;
 
-      // ---- Auto layout ----------------------------------------------------
+      // ---- Auto layout & >80-module top-directory clustering -------------
       // Zones are stacked top-to-bottom; nodes flow left-to-right inside a zone.
       // A node may pin itself with numeric "x"/"y" in the spec.
       const NODE_W = 230, NODE_H = 80, GAP_X = 36, GAP_Y = 28, ZONE_PAD_X = 40, ZONE_HEAD = 64, ZONE_PAD_B = 28, ZONE_GAP = 36;
       const COLS = Math.max(1, (ARCH_DATA.layout && ARCH_DATA.layout.columns) || 7);
+      const CLUSTER_THRESHOLD = 80;
+      const enableClusters = ARCH_DATA.nodes.length > CLUSTER_THRESHOLD;
+      const clusterGroups = {};
+      const nodeClusterKey = {};
+      const collapsedClusters = new Set();
+      if (enableClusters) {
+        ARCH_DATA.nodes.forEach(n => {
+          const f = n.file || (Array.isArray(n.files) && n.files[0]) || "";
+          const topDir = f.includes("/") ? f.split("/")[0] : "(root)";
+          const ck = `${n.zone_id}::${topDir}`;
+          (clusterGroups[ck] = clusterGroups[ck] || []).push(n);
+          nodeClusterKey[n.id] = ck;
+        });
+        Object.entries(clusterGroups).forEach(([ck, members]) => {
+          if (members.length >= 2) collapsedClusters.add(ck);
+        });
+      }
       const nodePositions = {};
       const zoneBounds = [];
       const zoneColor = {};
-      (function computeLayout() {
-        const maxCols = Math.min(COLS, Math.max(1, ...ARCH_DATA.zones.map(z => ARCH_DATA.nodes.filter(n => n.zone_id === z.id).length)));
+      function getVisibleZoneItems(zoneId) {
+        const members = ARCH_DATA.nodes.filter(n => n.zone_id === zoneId);
+        if (!enableClusters) return members;
+        const items = [];
+        const seenCluster = new Set();
+        members.forEach(n => {
+          const ck = nodeClusterKey[n.id];
+          if (ck && collapsedClusters.has(ck)) {
+            if (!seenCluster.has(ck)) {
+              seenCluster.add(ck);
+              const grp = clusterGroups[ck] || [n];
+              items.push({
+                isCluster: true,
+                id: `cluster::${ck}`,
+                key: ck,
+                topDir: ck.split("::").slice(1).join("::"),
+                zone_id: zoneId,
+                count: grp.length,
+                members: grp,
+              });
+            }
+          } else {
+            items.push(n);
+          }
+        });
+        return items;
+      }
+      function computeLayout() {
+        zoneBounds.length = 0;
+        Object.keys(nodePositions).forEach(k => delete nodePositions[k]);
+        const zoneItemsMap = {};
+        ARCH_DATA.zones.forEach(z => { zoneItemsMap[z.id] = getVisibleZoneItems(z.id); });
+        const maxCols = Math.min(COLS, Math.max(1, ...ARCH_DATA.zones.map(z => zoneItemsMap[z.id].length)));
         const zoneWidth = ZONE_PAD_X * 2 + maxCols * NODE_W + (maxCols - 1) * GAP_X;
         let y = 40;
         ARCH_DATA.zones.forEach(z => {
           zoneColor[z.id] = z.color || "#38BDF8";
-          const members = ARCH_DATA.nodes.filter(n => n.zone_id === z.id);
-          const rows = Math.max(1, Math.ceil(members.length / maxCols));
+          const items = zoneItemsMap[z.id];
+          const rows = Math.max(1, Math.ceil(items.length / maxCols));
           const height = ZONE_HEAD + rows * NODE_H + (rows - 1) * GAP_Y + ZONE_PAD_B;
-          members.forEach((n, i) => {
+          items.forEach((item, i) => {
             const col = i % maxCols, row = Math.floor(i / maxCols);
             const autoX = 40 + ZONE_PAD_X + col * (NODE_W + GAP_X);
             const autoY = y + ZONE_HEAD + row * (NODE_H + GAP_Y);
-            nodePositions[n.id] = {
-              x: Number.isFinite(n.x) ? n.x : autoX,
-              y: Number.isFinite(n.y) ? n.y : autoY,
-              width: NODE_W, height: NODE_H
+            const pos = {
+              x: (!item.isCluster && Number.isFinite(item.x)) ? item.x : autoX,
+              y: (!item.isCluster && Number.isFinite(item.y)) ? item.y : autoY,
+              width: NODE_W, height: NODE_H,
             };
+            nodePositions[item.id] = pos;
+            if (item.isCluster) {
+              item.members.forEach(m => { nodePositions[m.id] = pos; });
+            }
           });
           zoneBounds.push({ id: z.id, x: 40, y: y, width: zoneWidth, height: height,
                             color: z.color || "#38BDF8", title: z.name || z.id, sub: z.subtitle || "" });
           y += height + ZONE_GAP;
         });
-      })();
+        return zoneItemsMap;
+      }
 
       // DOM Elements
       const container = document.getElementById("canvasContainer");
@@ -1693,89 +1747,98 @@
       const floatingStepTitle = document.getElementById("floatingStepTitle");
       const floatingStepDesc = document.getElementById("floatingStepDesc");
 
-      // --- RENDER ZONES ---
-      zoneBounds.forEach(z => {
-        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-        
-        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        rect.setAttribute("class", "zone-rect");
-        rect.setAttribute("x", z.x);
-        rect.setAttribute("y", z.y);
-        rect.setAttribute("width", z.width);
-        rect.setAttribute("height", z.height);
-        rect.setAttribute("fill", `rgba(${hexToRgb(z.color)}, 0.03)`);
-        rect.setAttribute("stroke", `rgba(${hexToRgb(z.color)}, 0.35)`);
-        rect.style.setProperty("--zone-bg", `rgba(${hexToRgb(z.color)}, 0.03)`);
-        rect.style.setProperty("--zone-border", `rgba(${hexToRgb(z.color)}, 0.35)`);
+      // --- RENDER ZONES & EDGES ---
+      function renderZonesAndEdges() {
+        zonesLayer.textContent = "";
+        edgesLayer.textContent = "";
+        zoneBounds.forEach(z => {
+          const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          
+          const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          rect.setAttribute("class", "zone-rect");
+          rect.setAttribute("x", z.x);
+          rect.setAttribute("y", z.y);
+          rect.setAttribute("width", z.width);
+          rect.setAttribute("height", z.height);
+          rect.setAttribute("fill", `rgba(${hexToRgb(z.color)}, 0.03)`);
+          rect.setAttribute("stroke", `rgba(${hexToRgb(z.color)}, 0.35)`);
+          rect.style.setProperty("--zone-bg", `rgba(${hexToRgb(z.color)}, 0.03)`);
+          rect.style.setProperty("--zone-border", `rgba(${hexToRgb(z.color)}, 0.35)`);
 
-        const titleText = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        titleText.setAttribute("class", "zone-header-text");
-        titleText.setAttribute("x", z.x + 20);
-        titleText.setAttribute("y", z.y + 30);
-        titleText.setAttribute("fill", z.color);
-        titleText.style.setProperty("--zone-color", z.color);
-        titleText.textContent = z.title;
+          const titleText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          titleText.setAttribute("class", "zone-header-text");
+          titleText.setAttribute("x", z.x + 20);
+          titleText.setAttribute("y", z.y + 30);
+          titleText.setAttribute("fill", z.color);
+          titleText.style.setProperty("--zone-color", z.color);
+          titleText.textContent = z.title;
 
-        const subText = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        subText.setAttribute("class", "zone-subtitle-text");
-        subText.setAttribute("x", z.x + 20);
-        subText.setAttribute("y", z.y + 46);
-        subText.textContent = z.sub;
+          const subText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          subText.setAttribute("class", "zone-subtitle-text");
+          subText.setAttribute("x", z.x + 20);
+          subText.setAttribute("y", z.y + 46);
+          subText.textContent = z.sub;
 
-        g.appendChild(rect);
-        g.appendChild(titleText);
-        g.appendChild(subText);
-        zonesLayer.appendChild(g);
-      });
+          g.appendChild(rect);
+          g.appendChild(titleText);
+          g.appendChild(subText);
+          zonesLayer.appendChild(g);
+        });
 
-      // --- RENDER EDGES ---
-      (ARCH_DATA.edges = ARCH_DATA.edges || []).forEach((edge, index) => {
-        const fromPos = nodePositions[edge.from];
-        const toPos = nodePositions[edge.to];
-        if (!fromPos || !toPos) return;
+        const seenVisEdges = new Set();
+        (ARCH_DATA.edges = ARCH_DATA.edges || []).forEach((edge) => {
+          const fromPos = nodePositions[edge.from];
+          const toPos = nodePositions[edge.to];
+          if (!fromPos || !toPos || fromPos === toPos) return;
+          const visKey = `${fromPos.x},${fromPos.y}->${toPos.x},${toPos.y}`;
+          if (enableClusters && seenVisEdges.has(visKey)) return;
+          seenVisEdges.add(visKey);
 
-        // Smart edge routing
-        const x1 = fromPos.x + fromPos.width / 2;
-        const y1 = fromPos.y + fromPos.height;
-        const x2 = toPos.x + toPos.width / 2;
-        const y2 = toPos.y;
+          // Smart edge routing
+          const x1 = fromPos.x + fromPos.width / 2;
+          const y1 = fromPos.y + fromPos.height;
+          const x2 = toPos.x + toPos.width / 2;
+          const y2 = toPos.y;
 
-        // Path generator
-        let pathD = "";
-        if (Math.abs(fromPos.y - toPos.y) < 40) {
-          if (Math.abs(fromPos.x - toPos.x) > NODE_W + GAP_X + 10) {
-            const sx = fromPos.x + fromPos.width / 2;
-            const ex = toPos.x + toPos.width / 2;
-            const topY = fromPos.y;
-            const arcH = Math.min(48, 22 + Math.abs(ex - sx) * 0.04);
-            pathD = `M ${sx} ${topY} Q ${(sx + ex) / 2} ${topY - arcH}, ${ex} ${topY}`;
+          // Path generator
+          let pathD = "";
+          if (Math.abs(fromPos.y - toPos.y) < 40) {
+            if (Math.abs(fromPos.x - toPos.x) > NODE_W + GAP_X + 10) {
+              const sx = fromPos.x + fromPos.width / 2;
+              const ex = toPos.x + toPos.width / 2;
+              const topY = fromPos.y;
+              const arcH = Math.min(48, 22 + Math.abs(ex - sx) * 0.04);
+              pathD = `M ${sx} ${topY} Q ${(sx + ex) / 2} ${topY - arcH}, ${ex} ${topY}`;
+            } else {
+              const startX = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
+              const endX = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
+              const midY = fromPos.y + fromPos.height / 2;
+              pathD = `M ${startX} ${midY} L ${endX} ${midY}`;
+            }
+          } else if (y1 < y2) {
+            // Top down with gentle S-curve
+            const midY = y1 + (y2 - y1) / 2;
+            pathD = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
           } else {
-            const startX = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
-            const endX = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
-            const midY = fromPos.y + fromPos.height / 2;
-            pathD = `M ${startX} ${midY} L ${endX} ${midY}`;
+            // Bottom up reverse curve
+            const midY = y2 + (y1 - y2) / 2;
+            pathD = `M ${x1} ${fromPos.y} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${toPos.y + toPos.height}`;
           }
-        } else if (y1 < y2) {
-          // Top down with gentle S-curve
-          const midY = y1 + (y2 - y1) / 2;
-          pathD = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
-        } else {
-          // Bottom up reverse curve
-          const midY = y2 + (y1 - y2) / 2;
-          pathD = `M ${x1} ${fromPos.y} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${toPos.y + toPos.height}`;
-        }
 
-        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path.setAttribute("class", "edge-line");
-        path.setAttribute("d", pathD);
-        path.setAttribute("id", `edge_${edge.from}_${edge.to}`);
-        path.setAttribute("data-from", edge.from);
-        path.setAttribute("data-to", edge.to);
-        path.setAttribute("marker-end", "url(#arrowhead)");
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("class", "edge-line");
+          path.setAttribute("d", pathD);
+          path.setAttribute("id", `edge_${edge.from}_${edge.to}`);
+          path.setAttribute("data-from", edge.from);
+          path.setAttribute("data-to", edge.to);
+          path.setAttribute("marker-end", "url(#arrowhead)");
 
-        edgesLayer.appendChild(path);
-      });
-      if ((ARCH_DATA.edges || []).length >= 40) document.body.classList.add("dense-edges");
+          edgesLayer.appendChild(path);
+        });
+        if ((ARCH_DATA.edges || []).length >= 40) document.body.classList.add("dense-edges");
+      }
+      computeLayout();
+      renderZonesAndEdges();
 
       const archMeasureCanvas = document.createElement("canvas");
       const archMeasureCtx = archMeasureCanvas.getContext("2d");
@@ -2458,7 +2521,53 @@
       }
 
       // --- RENDER NODES ---
-      ARCH_DATA.nodes.forEach(node => {
+      function renderNodesLayer(zoneItemsMap) {
+        nodesLayer.textContent = "";
+        const items = zoneItemsMap
+          ? ARCH_DATA.zones.flatMap(z => zoneItemsMap[z.id] || [])
+          : ARCH_DATA.nodes;
+        items.forEach(item => {
+          if (item.isCluster) {
+            const pos = nodePositions[item.id];
+            if (!pos) return;
+            const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            g.setAttribute("class", "node-group cluster-group");
+            g.setAttribute("id", item.id);
+            g.setAttribute("transform", `translate(${pos.x}, ${pos.y})`);
+            const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            rect.setAttribute("class", "node-card");
+            rect.setAttribute("width", pos.width);
+            rect.setAttribute("height", pos.height);
+            rect.setAttribute("stroke-dasharray", "5,3");
+            const tag = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            tag.setAttribute("class", "node-tag");
+            tag.setAttribute("x", 14);
+            tag.setAttribute("y", 22);
+            tag.setAttribute("fill", zoneColor[item.zone_id] || "#94A3B8");
+            tag.textContent = "CLUSTER";
+            const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            title.setAttribute("class", "node-title");
+            title.setAttribute("x", 14);
+            title.setAttribute("y", 44);
+            title.textContent = fitArchText(`📁 ${item.topDir}`, pos.width - 28, "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif");
+            const meta = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            meta.setAttribute("class", "node-meta");
+            meta.setAttribute("x", 14);
+            meta.setAttribute("y", 64);
+            meta.textContent = `+${item.count} modules (click to expand)`;
+            g.appendChild(rect);
+            g.appendChild(tag);
+            g.appendChild(title);
+            g.appendChild(meta);
+            g.addEventListener("click", (e) => {
+              e.stopPropagation();
+              collapsedClusters.delete(item.key);
+              renderClusteredMap();
+            });
+            nodesLayer.appendChild(g);
+            return;
+          }
+          const node = item;
         const pos = nodePositions[node.id];
         if (!pos) return;
 
@@ -2553,6 +2662,13 @@
 
         nodesLayer.appendChild(g);
       });
+      }
+      function renderClusteredMap() {
+        const zoneItemsMap = computeLayout();
+        renderZonesAndEdges();
+        renderNodesLayer(zoneItemsMap);
+      }
+      renderClusteredMap();
 
       // --- SCENARIO BUTTONS IN HEADER ---
       (ARCH_DATA.scenarios || []).forEach((sc, idx) => {
@@ -2581,6 +2697,10 @@
       }
 
       function selectNode(nodeId, opts = {}) {
+        if (enableClusters && nodeClusterKey[nodeId] && collapsedClusters.has(nodeClusterKey[nodeId])) {
+          collapsedClusters.delete(nodeClusterKey[nodeId]);
+          renderClusteredMap();
+        }
         selectedNodeId = nodeId;
         const node = ARCH_DATA.nodes.find(n => n.id === nodeId);
         if (!node) return;
@@ -3325,6 +3445,21 @@
         document.querySelector('.scenario-bar').style.display = 'none';
       }
       resetView();
+      }
+
+      if (ARCH_DATA) {
+        bootArchmap();
+      } else {
+        const onInit = (e) => {
+          const msg = e.data;
+          if (!msg || typeof msg !== "object" || msg.type !== "studio:init" || !msg.data) return;
+          window.removeEventListener("message", onInit);
+          ARCH_DATA = msg.data;
+          REVIEWS_DATA = Array.isArray(msg.reviews) ? msg.reviews : [];
+          bootArchmap();
+        };
+        window.addEventListener("message", onInit);
+      }
     });
   </script>
 </body>
