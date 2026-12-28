@@ -47,12 +47,60 @@ def _parse_unified_diff(diff_text: str) -> dict[str, list[tuple[int, int]]]:
     return dict(changes)
 
 
+def _collect_git_paths(root: Path, base_str: str) -> dict[str, str]:
+    """Collect ``{rel_path: status}`` via ``git diff --name-status`` and untracked files."""
+    paths: dict[str, str] = {}
+    ns = subprocess.run(
+        ["git", "diff", "--name-status", "--no-color", base_str],
+        cwd=str(root),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=15,
+    )
+    if ns.returncode == 0:
+        for line in (ns.stdout or "").splitlines():
+            parts = line.split("\t")
+            if len(parts) < 2:
+                continue
+            code = parts[0].strip()
+            if code.startswith(("R", "C")) and len(parts) >= 3:
+                old_p = parts[1].replace("\\", "/")
+                new_p = parts[2].replace("\\", "/")
+                if code.startswith("R"):
+                    paths[old_p] = "deleted"
+                paths[new_p] = "renamed" if code.startswith("R") else "added"
+            else:
+                rel = parts[1].replace("\\", "/")
+                status_map = {"D": "deleted", "A": "added", "M": "modified", "T": "modified"}
+                paths[rel] = status_map.get(code[:1], "modified")
+    if ".." not in base_str:
+        ls = subprocess.run(
+            ["git", "ls-files", "--others", "--exclude-standard"],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+        )
+        if ls.returncode == 0:
+            for line in (ls.stdout or "").splitlines():
+                rel = line.strip().replace("\\", "/")
+                if rel and rel not in paths:
+                    paths[rel] = "untracked"
+    return paths
+
+
 def _evaluate_declared_scope(
     data: dict[str, Any],
     declared: str,
     changed_files: list[str],
     changed_symbols: list[dict[str, Any]],
     *,
+    deleted_files: list[str] | None = None,
+    non_graph_files: list[dict[str, str]] | None = None,
     hub_threshold: int = 5,
 ) -> dict[str, Any]:
     """Compare diff's changed symbols/files against a comma-separated ``declared`` target list."""
@@ -60,8 +108,10 @@ def _evaluate_declared_scope(
     callers_by_id = data.get("callers_by_id") or {}
     callers_map = data.get("callers") or {}
     tokens = [t.strip() for t in declared.split(",") if t.strip()]
+    non_graph_paths = {item["file"] for item in (non_graph_files or [])}
 
     declared_files: set[str] = set()
+    declared_non_graph: set[str] = set()
     declared_sym_ids: set[str] = set()
     normal_caller_scopes: set[tuple[str, str]] = set()
     hub_caller_scopes: set[tuple[str, str]] = set()
@@ -73,10 +123,17 @@ def _evaluate_declared_scope(
         if norm in files:
             declared_files.add(norm)
             matched_any = True
-        elif "/" in norm or norm.endswith((".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java")):
+        elif norm in non_graph_paths:
+            declared_non_graph.add(norm)
+            matched_any = True
+        elif "/" in norm or "." in norm:
             fmatches = _resolve_file_matches(files, norm)
             if fmatches:
                 declared_files.update(fmatches)
+                matched_any = True
+            ng_matches = [p for p in non_graph_paths if norm.lower() in p.lower()]
+            if ng_matches:
+                declared_non_graph.update(ng_matches)
                 matched_any = True
 
         defs = _find_definitions(files, tok)
@@ -111,12 +168,19 @@ def _evaluate_declared_scope(
             out_of_scope.append(sid)
 
     undeclared_files = [f for f in changed_files if f not in in_scope_files]
+    for df in deleted_files or []:
+        if df not in in_scope_files and df not in undeclared_files:
+            undeclared_files.append(df)
+    undeclared_non_graph_files = [
+        item for item in (non_graph_files or []) if item["file"] not in declared_non_graph
+    ]
     return {
         "declared": tokens,
         "in_scope": in_scope,
         "out_of_scope": out_of_scope,
         "out_of_scope_hub_callers": out_of_scope_hub_callers,
         "undeclared_files": undeclared_files,
+        "undeclared_non_graph_files": undeclared_non_graph_files,
         "unknown_declared": unknown_declared,
     }
 
@@ -156,8 +220,16 @@ def query_diff(
         raise RuntimeError(f"git diff failed (exit {proc.returncode}): {err or 'not a git repository or invalid base'}")
 
     hunks = _parse_unified_diff(proc.stdout or "")
+    git_paths = _collect_git_paths(root, base_str)
     files = data.get("files") or {}
     lim = max(1, min(200, int(limit)))
+
+    deleted_files = sorted(p for p, st in git_paths.items() if st == "deleted" and p in files)
+    non_graph_files = [
+        {"file": p, "status": git_paths[p]}
+        for p in sorted(git_paths)
+        if p not in files
+    ][:lim]
 
     changed_files: list[str] = []
     changed_symbols: list[dict[str, Any]] = []
@@ -215,6 +287,8 @@ def query_diff(
         "base": base_str,
         "graph_digest": str(data.get("graph_digest") or ""),
         "changed_files": changed_files,
+        "deleted_files": deleted_files,
+        "non_graph_files": non_graph_files,
         "total_changed_symbols": len(changed_symbols),
         "changed_symbols": shown_syms,
         "affected_modules": sorted(affected_modules),
@@ -224,7 +298,12 @@ def query_diff(
     }
     if declared is not None and str(declared).strip():
         out["declared_check"] = _evaluate_declared_scope(
-            data, str(declared), changed_files, changed_symbols,
+            data,
+            str(declared),
+            changed_files,
+            changed_symbols,
+            deleted_files=deleted_files,
+            non_graph_files=non_graph_files,
         )
     return out
 
@@ -261,6 +340,19 @@ def format_diff_result(res: dict[str, Any], lang: str = "en") -> str:
         lines.append(f"İlgili testler ({len(tests)}):" if is_tr else f"Related tests ({len(tests)}):")
         for t in tests:
             lines.append(f"  {t['file']} [{t.get('confidence', 'name-only')}]")
+    deleted = res.get("deleted_files") or []
+    if deleted:
+        lines.append(
+            f"Silinen graf dosyaları ({len(deleted)}): {', '.join(deleted)}"
+            if is_tr else f"Deleted graph files ({len(deleted)}): {', '.join(deleted)}"
+        )
+    non_graph = res.get("non_graph_files") or []
+    if non_graph:
+        ng_txt = ", ".join(f"{x['file']} [{x['status']}]" for x in non_graph)
+        lines.append(
+            f"Graf dışı dosyalar ({len(non_graph)}): {ng_txt}"
+            if is_tr else f"Non-graph files ({len(non_graph)}): {ng_txt}"
+        )
     if res.get("truncated"):
         lines.append(f"... [truncated at {len(syms)} symbols]")
     dc = res.get("declared_check")
@@ -275,6 +367,9 @@ def format_diff_result(res: dict[str, Any], lang: str = "en") -> str:
             )
         if dc["undeclared_files"]:
             lines.append(f"  undeclared_files ({len(dc['undeclared_files'])}): {', '.join(dc['undeclared_files'])}")
+        if dc.get("undeclared_non_graph_files"):
+            ng_undec = ", ".join(f"{x['file']} [{x['status']}]" for x in dc["undeclared_non_graph_files"])
+            lines.append(f"  undeclared_non_graph_files ({len(dc['undeclared_non_graph_files'])}): {ng_undec}")
         if dc["unknown_declared"]:
             lines.append(f"  unknown_declared: {', '.join(dc['unknown_declared'])}")
     return "\n".join(lines) + stale

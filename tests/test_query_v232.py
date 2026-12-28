@@ -582,6 +582,55 @@ class QueryV232Tests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertIn("Detected 2 sub-repositories under workspace", buf.getvalue())
 
+    def test_d7_diff_tracks_deleted_untracked_and_non_graph_files(self):
+        import subprocess
+
+        from mindmap_design.query import format_diff_result, query_diff
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / ".github" / "workflows").mkdir(parents=True)
+            (repo / "core.py").write_text("def target_fn():\n    return 1\n", encoding="utf-8")
+            (repo / "old_mod.py").write_text("def legacy():\n    return 0\n", encoding="utf-8")
+            (repo / ".github" / "workflows" / "ci.yml").write_text("name: CI\n", encoding="utf-8")
+
+            subprocess.run(["git", "init"], cwd=str(repo), check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=str(repo), check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=str(repo), check=True, capture_output=True)
+            subprocess.run(["git", "add", "."], cwd=str(repo), check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=str(repo), check=True, capture_output=True)
+
+            data = load_graph_data(project_root=repo)
+
+            # Edit declared symbol + delete old_mod.py + edit workflow YAML + create untracked file
+            (repo / "core.py").write_text("def target_fn():\n    return 2\n", encoding="utf-8")
+            (repo / "old_mod.py").unlink()
+            (repo / ".github" / "workflows" / "ci.yml").write_text("name: CI\non: push\n", encoding="utf-8")
+            (repo / "new_helper.py").write_text("def added():\n    return 3\n", encoding="utf-8")
+
+            res = query_diff(data, repo, base="HEAD", declared="target_fn")
+            self.assertEqual(res["deleted_files"], ["old_mod.py"])
+            ng_map = {x["file"]: x["status"] for x in res["non_graph_files"]}
+            self.assertEqual(ng_map[".github/workflows/ci.yml"], "modified")
+            self.assertEqual(ng_map["new_helper.py"], "untracked")
+
+            dc = res["declared_check"]
+            self.assertEqual(dc["in_scope"], ["core.py::target_fn"])
+            self.assertIn("old_mod.py", dc["undeclared_files"])
+            undec_ng = {x["file"]: x["status"] for x in dc["undeclared_non_graph_files"]}
+            self.assertEqual(undec_ng, {".github/workflows/ci.yml": "modified", "new_helper.py": "untracked"})
+
+            txt = format_diff_result(res)
+            self.assertIn("Deleted graph files (1): old_mod.py", txt)
+            self.assertIn("Non-graph files (2):", txt)
+            self.assertIn("undeclared_non_graph_files (2):", txt)
+
+            # Declaring the workflow YAML removes it from undeclared_non_graph_files and unknown_declared
+            res2 = query_diff(data, repo, base="HEAD", declared="target_fn, .github/workflows/ci.yml")
+            dc2 = res2["declared_check"]
+            self.assertEqual(dc2["unknown_declared"], [])
+            self.assertEqual([x["file"] for x in dc2["undeclared_non_graph_files"]], ["new_helper.py"])
+
 
 if __name__ == "__main__":
     unittest.main()

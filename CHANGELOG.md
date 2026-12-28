@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.6.1] - 2026-12-28
+
+### Fixed
+
+- **Scope-drift & diff path completeness (`query/diff.py`):** `mindmap diff` and `mindmap_diff` now collect all changed paths from `git diff --name-status` and `git ls-files --others --exclude-standard` before symbol mapping, capturing deleted in-graph files (`deleted_files` / `undeclared_files`), untracked new files, and non-graph files such as workflow YAMLs and configs in separate `non_graph_files` and `undeclared_non_graph_files` buckets.
+
 ## [2.6.0] - 2026-12-27
 
 ### Added
