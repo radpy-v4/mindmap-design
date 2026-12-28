@@ -79,7 +79,8 @@ TOOLS: list[dict[str, Any]] = [
         "description": (
             "Statically scan 'project' (never executes code) and write HTML maps, docs, "
             "static_findings.{md,json}, and code_graph.json (overwrites outputs; keeps module "
-            "README.md unless refresh_readmes=true; no_html=true skips HTML; use mindmap_query for lookups)."
+            "README.md unless refresh_readmes=true; no_html=true skips HTML). "
+            "Use mindmap_query/audit/diff for read-only checks."
         ),
         "inputSchema": {
             "type": "object",
@@ -105,7 +106,7 @@ TOOLS: list[dict[str, Any]] = [
                 "refresh_readmes": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Overwrite module README.md files.",
+                    "description": "Overwrite module READMEs.",
                 },
                 "include_tests": {
                     "type": "boolean",
@@ -115,17 +116,17 @@ TOOLS: list[dict[str, Any]] = [
                 "strict_reviews": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Fail on ungrounded review targets/lines.",
+                    "description": "Fail on ungrounded reviews.",
                 },
                 "no_html": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Write graph/docs/report without HTML.",
+                    "description": "Skip HTML output.",
                 },
                 "plan": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Add remediation plan to 'report'.",
+                    "description": "Add plan to 'report'.",
                 },
             },
         },
@@ -139,12 +140,12 @@ TOOLS: list[dict[str, Any]] = [
         "outputSchema": {
             "type": "object",
             "properties": {
-                "status": {"type": "string", "description": "Build status."},
-                "output": {"type": "string", "description": "Output path."},
-                "summary": {"type": "string", "description": "Build summary."},
-                "files_scanned": {"type": "integer", "description": "Scanned files."},
-                "modules": {"type": "integer", "description": "Module count."},
-                "truncated": {"type": "boolean", "description": "Output trimmed."},
+                "status": {"type": "string", "description": "Status."},
+                "output": {"type": "string", "description": "Output dir."},
+                "summary": {"type": "string", "description": "Summary."},
+                "files_scanned": {"type": "integer", "description": "Files."},
+                "modules": {"type": "integer", "description": "Modules."},
+                "truncated": {"type": "boolean", "description": "Trimmed."},
             },
             "required": ["status", "output", "summary"],
         },
@@ -152,8 +153,9 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_query",
         "description": (
-            "Query code graph by 'kind' (reuses fresh code_graph.json or scans in memory). "
-            "Use for single lookups; prefer mindmap_review_context for symbol source + callers + tests."
+            "Query code graph by 'kind' (reuses fresh code_graph.json or scans in memory; "
+            "errors on unknown kind or missing target). Use for single lookups; "
+            "prefer mindmap_review_context for symbol source + callers + tests."
         ),
         "inputSchema": {
             "type": "object",
@@ -161,18 +163,18 @@ TOOLS: list[dict[str, Any]] = [
                 "kind": {
                     "type": "string",
                     "enum": list(QUERY_KINDS),
-                    "description": "Query mode ('target' required except 'overview').",
+                    "description": "Mode ('target' needed except 'overview').",
                 },
                 "target": {
                     "type": "string",
-                    "description": "Symbol, path, or search query.",
+                    "description": "Symbol, path, or query.",
                 },
                 "project": _PROJECT,
                 "depth": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "Hops for 'trace' or 'callees'.",
+                    "description": "Hops (trace/callees).",
                 },
                 "limit": {
                     "type": "integer",
@@ -194,9 +196,9 @@ TOOLS: list[dict[str, Any]] = [
         "outputSchema": {
             "type": "object",
             "properties": {
-                "kind": {"type": "string", "description": "Query mode."},
-                "stale": {"type": "boolean", "description": "Cache stale."},
-                "truncated": {"type": "boolean", "description": "Results capped."},
+                "kind": {"type": "string", "description": "Mode."},
+                "stale": {"type": "boolean", "description": "Stale."},
+                "truncated": {"type": "boolean", "description": "Capped."},
             },
             "required": ["kind"],
             "additionalProperties": True,
@@ -206,7 +208,8 @@ TOOLS: list[dict[str, Any]] = [
         "name": "mindmap_flow",
         "description": (
             "Parse one .py file via AST (never executes code) for per-function CFGs and bug-risk "
-            "flags without building. Prefer mindmap_findings for repo triage or mindmap_review_context for callers."
+            "flags without building (oversized outputs auto-omit CFGs to stay bounded). "
+            "Prefer mindmap_findings for repo triage or mindmap_review_context for callers."
         ),
         "inputSchema": {
             "type": "object",
@@ -232,11 +235,11 @@ TOOLS: list[dict[str, Any]] = [
         "outputSchema": {
             "type": "object",
             "properties": {
-                "file": {"type": "string", "description": "File path."},
-                "lang": {"type": "string", "description": "Language."},
-                "total_functions": {"type": "integer", "description": "Function count."},
-                "functions": {"type": "array", "description": "Function CFGs and flags."},
-                "truncated": {"type": "boolean", "description": "CFG trimmed."},
+                "file": {"type": "string", "description": "File."},
+                "lang": {"type": "string", "description": "Lang."},
+                "total_functions": {"type": "integer", "description": "Functions."},
+                "functions": {"type": "array", "description": "CFGs and flags."},
+                "truncated": {"type": "boolean", "description": "Trimmed."},
             },
             "required": ["file", "lang", "total_functions", "functions"],
         },
@@ -244,8 +247,9 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_findings",
         "description": (
-            "Filter precomputed Python AST bug-risk/maintainability flags from static_findings.json "
-            "(requires prior mindmap_build; marks modified files stale). Prefer mindmap_flow for single unbuilt files."
+            "Filter Python AST bug/maintainability flags from static_findings.json "
+            "(requires mindmap_build, errors if missing; read-only, lists modified files in stale_files). "
+            "Prefer mindmap_flow for single unbuilt files."
         ),
         "inputSchema": {
             "type": "object",
@@ -254,7 +258,7 @@ TOOLS: list[dict[str, Any]] = [
                 "output": _OUTPUT,
                 "scope": {
                     "type": "string",
-                    "description": "Module, folder, or glob filter.",
+                    "description": "Module/folder/glob filter.",
                 },
                 "flag": {
                     "type": "string",
@@ -273,12 +277,12 @@ TOOLS: list[dict[str, Any]] = [
                 "min_cc": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "Min cyclomatic complexity.",
+                    "description": "Min CC.",
                 },
                 "unreviewed_only": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Skip findings in 'reviews'.",
+                    "description": "Skip reviewed findings.",
                 },
                 "reviews": _REVIEWS,
                 "limit": {
@@ -301,18 +305,18 @@ TOOLS: list[dict[str, Any]] = [
         "outputSchema": {
             "type": "object",
             "properties": {
-                "file": {"type": "string", "description": "Findings JSON path."},
-                "lang": {"type": "string", "description": "Language."},
-                "total_functions": {"type": "integer", "description": "Analyzed functions."},
-                "flagged_functions": {"type": "integer", "description": "Flagged functions."},
-                "total_findings": {"type": "integer", "description": "Total findings."},
-                "matched": {"type": "integer", "description": "Matched count."},
-                "shown": {"type": "integer", "description": "Returned count."},
-                "truncated": {"type": "boolean", "description": "Results capped."},
-                "stale_count": {"type": "integer", "description": "Stale file count."},
+                "file": {"type": "string", "description": "JSON path."},
+                "lang": {"type": "string", "description": "Lang."},
+                "total_functions": {"type": "integer", "description": "Analyzed."},
+                "flagged_functions": {"type": "integer", "description": "Flagged."},
+                "total_findings": {"type": "integer", "description": "Total."},
+                "matched": {"type": "integer", "description": "Matched."},
+                "shown": {"type": "integer", "description": "Shown."},
+                "truncated": {"type": "boolean", "description": "Capped."},
+                "stale_count": {"type": "integer", "description": "Stale count."},
                 "stale_files": {"type": "array", "description": "Stale files."},
-                "filters": {"type": "object", "description": "Active filters."},
-                "findings": {"type": "array", "description": "Finding records."},
+                "filters": {"type": "object", "description": "Filters."},
+                "findings": {"type": "array", "description": "Findings."},
             },
             "required": ["file", "lang", "total_findings", "matched", "shown", "truncated", "stale_count", "findings"],
         },
@@ -320,8 +324,9 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_review_context",
         "description": (
-            "Bundle source slice, callers, hub callee docstrings, tests, and AST flags for 1..10 "
-            "symbols in one call. Prefer over separate mindmap_query and mindmap_flow calls for code review."
+            "Bundle source, callers, high-fan-in callee docstrings, tests, and AST flags for 1..10 "
+            "symbols (auto-splits max_source_lines). Prefer over separate mindmap_query/mindmap_flow "
+            "calls; use those for >10 symbols or single lookups."
         ),
         "inputSchema": {
             "type": "object",
@@ -331,7 +336,7 @@ TOOLS: list[dict[str, Any]] = [
                     "items": {"type": "string"},
                     "minItems": 1,
                     "maxItems": 10,
-                    "description": "1..10 symbol names or IDs.",
+                    "description": "1..10 symbols/IDs.",
                 },
                 "project": _PROJECT,
                 "output": _OUTPUT,
@@ -347,14 +352,14 @@ TOOLS: list[dict[str, Any]] = [
                     "minimum": 1,
                     "maximum": 50,
                     "default": 15,
-                    "description": "Max edges/tests per symbol.",
+                    "description": "Max edges/tests.",
                 },
                 "max_source_lines": {
                     "type": "integer",
                     "minimum": 40,
                     "maximum": 500,
                     "default": 200,
-                    "description": "Max source lines (auto-split).",
+                    "description": "Max lines (auto-split).",
                 },
                 "lang": _LANG,
             },
@@ -370,9 +375,9 @@ TOOLS: list[dict[str, Any]] = [
         "outputSchema": {
             "type": "object",
             "properties": {
-                "lang": {"type": "string", "description": "Language."},
-                "stale": {"type": "boolean", "description": "Cache stale."},
-                "items": {"type": "array", "description": "Symbol bundles."},
+                "lang": {"type": "string", "description": "Lang."},
+                "stale": {"type": "boolean", "description": "Stale."},
+                "items": {"type": "array", "description": "Bundles."},
             },
             "required": ["lang", "stale", "items"],
         },
@@ -380,8 +385,9 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_diff",
         "description": (
-            "Map 'git diff' against 'base' to symbols, callers, modules, and tests; "
-            "pass 'declared' to check scope drift."
+            "Map 'git diff' vs 'base' (git repo required) to symbols, callers, modules, tests; "
+            "'limit' caps symbols/tests/non-graph files. Pass 'declared' to report unexpected/missing "
+            "scope drift. Use mindmap_query for lookups, mindmap_audit for repo health."
         ),
         "inputSchema": {
             "type": "object",
@@ -390,18 +396,18 @@ TOOLS: list[dict[str, Any]] = [
                 "base": {
                     "type": "string",
                     "default": "HEAD",
-                    "description": "Git base ref or range.",
+                    "description": "Git ref/range (default HEAD).",
                 },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 200,
                     "default": 40,
-                    "description": "Max symbols and tests.",
+                    "description": "Max symbols/tests/files.",
                 },
                 "declared": {
                     "type": "string",
-                    "description": "Declared symbols/files.",
+                    "description": "Expected symbols/files for drift check.",
                 },
                 "lang": _LANG,
             },
@@ -416,15 +422,15 @@ TOOLS: list[dict[str, Any]] = [
         "outputSchema": {
             "type": "object",
             "properties": {
-                "kind": {"type": "string", "description": "Result kind."},
-                "base": {"type": "string", "description": "Base git ref."},
-                "changed_files": {"type": "array", "description": "Changed files."},
-                "total_changed_symbols": {"type": "integer", "description": "Changed count."},
-                "changed_symbols": {"type": "array", "description": "Changed symbols."},
-                "affected_modules": {"type": "array", "description": "Affected modules."},
-                "related_tests": {"type": "array", "description": "Related tests."},
-                "truncated": {"type": "boolean", "description": "Results capped."},
-                "stale": {"type": "boolean", "description": "Cache stale."},
+                "kind": {"type": "string", "description": "Kind."},
+                "base": {"type": "string", "description": "Base ref."},
+                "changed_files": {"type": "array", "description": "Files."},
+                "total_changed_symbols": {"type": "integer", "description": "Count."},
+                "changed_symbols": {"type": "array", "description": "Symbols."},
+                "affected_modules": {"type": "array", "description": "Modules."},
+                "related_tests": {"type": "array", "description": "Tests."},
+                "truncated": {"type": "boolean", "description": "Capped."},
+                "stale": {"type": "boolean", "description": "Stale."},
             },
             "required": [
                 "kind", "base", "changed_files", "changed_symbols",
@@ -435,8 +441,9 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_audit",
         "description": (
-            "Audit dependency-graph health (SPOFs, bridges, bottlenecks, backbone, module balance, "
-            "untested hubs, missing review targets). Prefer mindmap_findings for function-level AST flags."
+            "Read-only graph audit (SPOFs, bridges, bottlenecks, backbone, balance, untested hubs, "
+            "missing review targets); writes no files, works without build (reads static_findings.json "
+            "if present). Use mindmap_findings for AST flags, mindmap_diff for git impact."
         ),
         "inputSchema": {
             "type": "object",
@@ -445,18 +452,18 @@ TOOLS: list[dict[str, Any]] = [
                 "output": _OUTPUT,
                 "scope": {
                     "type": "string",
-                    "description": "Module slug or glob scope.",
+                    "description": "Module/glob scope.",
                 },
                 "preset": {
                     "type": "string",
                     "enum": ["quick_triage", "strict_audit"],
                     "default": "quick_triage",
-                    "description": "Audit detail preset.",
+                    "description": "'quick_triage' (top items) or 'strict_audit' (full lists).",
                 },
                 "include_mst": {
                     "type": "boolean",
                     "default": True,
-                    "description": "Include spanning backbone.",
+                    "description": "Include backbone.",
                 },
                 "reviews": _REVIEWS,
                 "lang": _LANG,
@@ -472,17 +479,17 @@ TOOLS: list[dict[str, Any]] = [
         "outputSchema": {
             "type": "object",
             "properties": {
-                "schema_version": {"type": "integer", "description": "Schema version."},
-                "preset": {"type": "string", "description": "Audit preset."},
-                "stale": {"type": "boolean", "description": "Cache stale."},
-                "summary": {"type": "object", "description": "Health counts."},
-                "articulation_points": {"type": "array", "description": "SPOF nodes."},
-                "bridges": {"type": "array", "description": "Critical edges."},
+                "schema_version": {"type": "integer", "description": "Version."},
+                "preset": {"type": "string", "description": "Preset."},
+                "stale": {"type": "boolean", "description": "Stale."},
+                "summary": {"type": "object", "description": "Counts."},
+                "articulation_points": {"type": "array", "description": "SPOFs."},
+                "bridges": {"type": "array", "description": "Bridges."},
                 "bottlenecks": {"type": "array", "description": "Bottlenecks."},
-                "mst": {"type": "object", "description": "Backbone edges."},
-                "tree_balance": {"type": "object", "description": "Balance metrics."},
+                "mst": {"type": "object", "description": "Backbone."},
+                "tree_balance": {"type": "object", "description": "Balance."},
                 "blind_spots": {"type": "object", "description": "Blind spots."},
-                "ghost_nodes": {"type": "array", "description": "Missing targets."},
+                "ghost_nodes": {"type": "array", "description": "Missing."},
             },
             "required": [
                 "schema_version", "preset", "stale", "summary",
