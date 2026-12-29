@@ -350,7 +350,7 @@ class BrowserSmokeTests(unittest.TestCase):
 
             page.locator("#tabReport").click()
             report_frame = page.frame_locator("#frameReport")
-            report_frame.locator("body.in-studio").wait_for(state="attached", timeout=10000)
+            report_frame.locator("#kpiGrid .kpi-card").first.wait_for(state="visible", timeout=10000)
             self.assertTrue(
                 report_frame.locator("body").evaluate("el => el.classList.contains('in-studio')")
             )
@@ -362,9 +362,7 @@ class BrowserSmokeTests(unittest.TestCase):
             theme_btn.click()
             after_light = page.locator("html").evaluate("el => el.classList.contains('light')")
             self.assertNotEqual(before_light, after_light)
-            self.assertTrue(
-                report_frame.locator("html").evaluate("el => el.classList.contains('light')")
-            )
+            report_frame.locator("html.light").wait_for(state="attached", timeout=5000)
 
             browser.close()
             self.assertEqual(console_errors, [], f"Console errors: {console_errors}")
