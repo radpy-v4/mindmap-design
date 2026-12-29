@@ -77,9 +77,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_build",
         "description": (
-            "Statically scan 'project' (never executes code) and write HTML maps, docs, "
-            "static_findings.{md,json}, and code_graph.json (keeps module README.md unless "
-            "refresh_readmes=true; no_html=true skips HTML). Use mindmap_query/audit/diff for read-only checks."
+            "Statically scan 'project' (never executes code) and write HTML studio, docs, "
+            "static_findings.{md,json}, and code_graph.json (no_html=true skips HTML)."
         ),
         "inputSchema": {
             "type": "object",
@@ -153,7 +152,7 @@ TOOLS: list[dict[str, Any]] = [
         "name": "mindmap_query",
         "description": (
             "Query code graph by 'kind' (reuses fresh code_graph.json or scans in memory). "
-            "Use for single lookups; prefer mindmap_review_context for symbol source + callers + tests."
+            "Prefer mindmap_review_context for symbol source + callers + tests."
         ),
         "inputSchema": {
             "type": "object",
@@ -181,6 +180,19 @@ TOOLS: list[dict[str, Any]] = [
                     "default": 40,
                     "description": "Max entries.",
                 },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Page offset (dead_code).",
+                },
+                "reviews": _REVIEWS,
+                "unreviewed_only": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Skip reviewed (dead_code).",
+                },
+                "lang": _LANG,
             },
             "required": ["kind"],
         },
@@ -205,8 +217,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_flow",
         "description": (
-            "Parse one .py file via AST (never executes code) for per-function CFGs and bug-risk "
-            "flags without building. Prefer mindmap_findings for repo triage or mindmap_review_context for callers."
+            "Parse one .py file via AST for per-function CFGs and bug-risk flags without building."
         ),
         "inputSchema": {
             "type": "object",
@@ -244,8 +255,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_findings",
         "description": (
-            "Filter/page AST bug & maintainability flags from static_findings.json "
-            "(requires mindmap_build; read-only). Prefer mindmap_flow for single unbuilt files."
+            "Filter/page AST flags from static_findings.json (requires mindmap_build; read-only)."
         ),
         "inputSchema": {
             "type": "object",
@@ -341,8 +351,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_review_context",
         "description": (
-            "Bundle source, callers, hub callee contracts, tests, and AST flags for 1..10 "
-            "symbols. Prefer over separate mindmap_query/mindmap_flow calls."
+            "Bundle source, callers, hub contracts, tests, and AST flags for 1..10 symbols."
         ),
         "inputSchema": {
             "type": "object",
@@ -455,8 +464,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_audit",
         "description": (
-            "Read-only graph audit (SPOFs, bridges, bottlenecks, backbone, balance, untested hubs, "
-            "missing review targets); writes no files. Use mindmap_findings for AST flags."
+            "Read-only structural graph audit (SPOFs, bridges, bottlenecks, MST, balance, blind spots, ghost nodes)."
         ),
         "inputSchema": {
             "type": "object",
@@ -527,7 +535,7 @@ _QUERY_MODE_ALLOWED_KEYS: dict[str, tuple[str, ...]] = {
     "overview": ("kind", "target", "project", "limit"),
     "tests_for": ("kind", "target", "project", "limit"),
     "subclasses": ("kind", "target", "project", "limit"),
-    "dead_code": ("kind", "target", "project", "limit"),
+    "dead_code": ("kind", "target", "project", "limit", "offset", "reviews", "unreviewed_only", "lang"),
 }
 
 
@@ -777,18 +785,32 @@ def _call_query(args: dict[str, Any], workspace_root: Path | str | None) -> tupl
     raw_target = args.get("target")
     if kind not in ("overview", "dead_code") and (raw_target is None or not str(raw_target).strip()):
         raise ValueError(f"'target' is required for kind='{kind}'; {_format_allowed_keys(mode_keys)}")
-    limit = _validate_clamped_limit(args.get("limit"), 40)
+    limit = _validate_clamped_limit(args.get("limit"), 100 if kind == "dead_code" else 40)
     depth_val = _validate_int_range(args["depth"], "depth", 1, 5) if args.get("depth") is not None else None
+    offset_val = _validate_int_range(args["offset"], "offset", 0) if args.get("offset") is not None else 0
+    unrev_only = bool(
+        args.get("unreviewed_only") is not None and _validate_bool(args["unreviewed_only"], "unreviewed_only")
+    )
+    lang = _validate_lang(args["lang"]) if args.get("lang") is not None else "en"
     project = _resolve_project(str(args.get("project") or "."), workspace_root)
-    data = load_graph_data(project_root=Path(project))
+    proj_path = Path(project)
+    revs: list[dict[str, Any]] | None = None
+    if args.get("reviews"):
+        rev_resolved = _resolve_relative_confined(str(args["reviews"]), project, workspace_root)
+        revs = load_reviews(Path(rev_resolved))
+    data = load_graph_data(project_root=proj_path)
     res = run_query(
         data,
         kind,
         str(raw_target) if raw_target is not None else None,
         limit=limit,
         depth=depth_val,
+        project_root=proj_path,
+        offset=offset_val,
+        reviews=revs,
+        unreviewed_only=unrev_only,
     )
-    return _truncate_text(format_query_result(res)), res
+    return _truncate_text(format_query_result(res, lang=lang)), res
 
 
 def _call_flow(args: dict[str, Any], workspace_root: Path | str | None) -> tuple[str, dict[str, Any]]:

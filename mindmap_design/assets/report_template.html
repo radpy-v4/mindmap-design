@@ -198,6 +198,67 @@
       outline: none;
       border-color: var(--accent);
     }
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .page-size-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .page-size-select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .page-size-select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .pager-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 8px;
+      margin-top: 4px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .pager-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pager-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pager-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+    .pager-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
 
     .rep-section {
       background: var(--surface);
@@ -401,7 +462,18 @@
 
     <section class="toolbar">
       <div class="filter-pills" id="filterPills"></div>
-      <input type="search" class="search-input" id="reportSearch" aria-label="Search">
+      <div class="toolbar-right">
+        <label class="page-size-wrap" for="reportPageSize">
+          <span id="lblPageSize"></span>
+          <select id="reportPageSize" class="page-size-select">
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="0" id="optPageAll"></option>
+          </select>
+        </label>
+        <input type="search" class="search-input" id="reportSearch" aria-label="Search">
+      </div>
     </section>
 
     <div class="scope-banner" id="scopeBanner">
@@ -450,6 +522,15 @@
       <div class="cards-list" id="listUnexplained"></div>
     </section>
 
+    <section class="rep-section" id="secDeadCode" style="display:none;">
+      <div class="sec-hdr">
+        <div class="sec-title" id="hdrDeadCode"></div>
+        <div class="sec-note" id="noteDeadCode"></div>
+      </div>
+      <div class="filter-pills" id="deadTierPills"></div>
+      <div class="rep-table-wrap" id="wrapDeadCode"></div>
+    </section>
+
     <section class="rep-section" id="secRefactor" style="display:none;">
       <div class="sec-hdr">
         <div class="sec-title" id="hdrRefactor"></div>
@@ -491,13 +572,42 @@
         kpi_risks: "🟡 Medium Risks",
         kpi_ok: "✅ Verified Safe (ok)",
         kpi_unexp: "❓ Unexplained Candidates",
+        kpi_dead: "🧹 Dead Code",
+        kpi_dead_ver: "🧹 Verified Dead Code",
+        kpi_dead_ver_plus: "🧹 Verified Dead Code (+{n} candidates)",
+        kpi_dead_cand: "🧹 Dead-Code Candidates (AST)",
         kpi_mono: "🧱 Deep Monoliths (350+ LOC)",
         f_all: "All Sections",
         f_actionable: "🔴/🟡 Bugs & Risks",
         f_ok: "✅ Intentional (ok)",
         f_unexp: "❓ Unexplained",
+        f_dead: "🧹 Dead Code",
         f_plan: "⚠️ Fix Order & Shadows",
         f_ref: "🧱 Refactor & Health",
+        page_size_lbl: "Per page:",
+        page_all: "All",
+        pager_range: "{start}–{end} of {total}",
+        pager_page: "Page {p} / {pages}",
+        pager_prev: "« Prev",
+        pager_next: "Next »",
+        dead_h: "🧹 Dead Code & Test-Only Symbols",
+        dead_note_tpl: "{u} truly unreferenced · {t} test-only ({d} live dynamic/callback symbols excluded via AST). Verify external config/.ui bindings before deleting public symbols.",
+        dead_note_status: " · {v} AI-verified · {c} unreviewed candidate(s)",
+        dead_note_ok: " · {ok} intentional/live (ok) excluded",
+        dead_note_rev: "{n} verified dead-code entry/entries recorded.",
+        dead_all: "All",
+        dead_unref: "🔴 Unreferenced",
+        dead_test: "🟡 Test-Only",
+        dead_verified: "✅ AI Verified",
+        dead_unrev: "❓ Unreviewed",
+        dead_cols: ["Symbol", "Tier / Status", "Location", "Evidence / Notes"],
+        dead_empty: "No dead-code candidates in this filter.",
+        dead_priv: "private",
+        dead_pub: "public",
+        dead_reexp: "re-export only: ",
+        dead_tcall: "test callers: ",
+        dead_ai_badge: "✅ AI Verified",
+        dead_cand_badge: "❓ Candidate",
         shadows_h: "⚠️ Post-Fix Side-Effect Shadows (Upstream Exception Swallowing)",
         shadows_note: "Upstream callers wrapping planned fixes in silent exception/exit blocks — re-verify even if previously marked ok.",
         shadows_cols: ["Fix Target", "Upstream Caller", "Caller Signal", "Note"],
@@ -554,13 +664,42 @@
         kpi_risks: "🟡 Orta Riskler",
         kpi_ok: "✅ Bilinçli Tasarım (ok)",
         kpi_unexp: "❓ Açıklanmamış Adaylar",
+        kpi_dead: "🧹 Ölü Kod",
+        kpi_dead_ver: "🧹 Doğrulanmış Ölü Kod",
+        kpi_dead_ver_plus: "🧹 Doğrulanmış Ölü Kod (+{n} aday)",
+        kpi_dead_cand: "🧹 Ölü Kod Adayı (AST)",
         kpi_mono: "🧱 Derin Monolit (350+ Satır)",
         f_all: "Tüm Bölümler",
         f_actionable: "🔴/🟡 Hata & Risk",
         f_ok: "✅ Bilinçli (ok)",
         f_unexp: "❓ Açıklanmamış",
+        f_dead: "🧹 Ölü Kod",
         f_plan: "⚠️ Düzeltme Sırası & Yan Etki",
         f_ref: "🧱 Refaktör & Mimari",
+        page_size_lbl: "Sayfa:",
+        page_all: "Tümü",
+        pager_range: "{start}–{end} / {total}",
+        pager_page: "Sayfa {p} / {pages}",
+        pager_prev: "« Önceki",
+        pager_next: "Sonraki »",
+        dead_h: "🧹 Ölü Kod ve Yalnızca Testte Çağrılan Semboller",
+        dead_note_tpl: "{u} hiç çağrılmayan · {t} yalnızca testte ({d} canlı dinamik/callback sembol AST kanıtıyla elendi). Açık sembolleri silmeden önce dış config/.ui bağlantılarını doğrulayın.",
+        dead_note_status: " · {v} AI doğrulamalı · {c} incelenmemiş aday",
+        dead_note_ok: " · {ok} bilinçli/canlı (ok) elendi",
+        dead_note_rev: "{n} doğrulanmış ölü kod kaydı listeleniyor.",
+        dead_all: "Tümü",
+        dead_unref: "🔴 Hiç Çağrılmayan",
+        dead_test: "🟡 Yalnız Testte",
+        dead_verified: "✅ AI Doğrulamalı",
+        dead_unrev: "❓ İncelenmemiş Aday",
+        dead_cols: ["Sembol", "Sınıf / Durum", "Konum", "Kanıt / Açıklama"],
+        dead_empty: "Bu filtrede ölü kod adayı yok.",
+        dead_priv: "iç/_private",
+        dead_pub: "açık/public",
+        dead_reexp: "yalnız re-export: ",
+        dead_tcall: "test çağıranları: ",
+        dead_ai_badge: "✅ AI Doğrulamalı",
+        dead_cand_badge: "❓ Aday",
         shadows_h: "⚠️ Güncelleme Sonrası Yan Etki Gölgeleri (Üst Katman Hata Yutma)",
         shadows_note: "Düzeltilecek hedefleri sessiz istisna/çıkış bloğu içinde çağıran üst fonksiyonlar — daha önce ok verilmiş olsa bile yeniden doğrulayın.",
         shadows_cols: ["Düzeltilen Hedef", "Üst Çağıran", "Yakalayıcı Uyarı", "Yan Etki Notu"],
@@ -613,9 +752,193 @@
 
     let activeSectionFilter = "all";
     let activeRefTier = "monolith";
+    let activeDeadTier = "all";
+    let pageSize = 25;
+    let sectionPages = { plan: 1, actionable: 1, ok: 1, unexp: 1, refactor: 1, dead: 1 };
     let searchQuery = "";
     let scopedFiles = [];
     let scopedLabel = "";
+
+    function resetPages() {
+      sectionPages = { plan: 1, actionable: 1, ok: 1, unexp: 1, refactor: 1, dead: 1 };
+    }
+
+    function paginateItems(secKey, items, onPageChange) {
+      if (!pageSize || pageSize <= 0 || items.length <= pageSize) {
+        return { slice: items, pagerEl: null };
+      }
+      const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+      const cur = Math.min(totalPages, Math.max(1, Number(sectionPages[secKey]) || 1));
+      sectionPages[secKey] = cur;
+      const startIdx = (cur - 1) * pageSize;
+      const slice = items.slice(startIdx, startIdx + pageSize);
+
+      const bar = document.createElement("div");
+      bar.className = "pager-bar";
+      bar.dataset.pager = secKey;
+      const rangeSpan = document.createElement("span");
+      rangeSpan.textContent = L.pager_range
+        .replace("{start}", String(startIdx + 1))
+        .replace("{end}", String(startIdx + slice.length))
+        .replace("{total}", String(items.length));
+      bar.appendChild(rangeSpan);
+
+      const ctrls = document.createElement("div");
+      ctrls.className = "pager-controls";
+      const prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "pager-btn";
+      prevBtn.textContent = L.pager_prev;
+      prevBtn.disabled = cur <= 1;
+      prevBtn.addEventListener("click", () => {
+        sectionPages[secKey] = cur - 1;
+        (onPageChange || renderAll)();
+      });
+
+      const pageSpan = document.createElement("span");
+      pageSpan.textContent = L.pager_page
+        .replace("{p}", String(cur))
+        .replace("{pages}", String(totalPages));
+
+      const nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "pager-btn";
+      nextBtn.textContent = L.pager_next;
+      nextBtn.disabled = cur >= totalPages;
+      nextBtn.addEventListener("click", () => {
+        sectionPages[secKey] = cur + 1;
+        (onPageChange || renderAll)();
+      });
+
+      ctrls.appendChild(prevBtn);
+      ctrls.appendChild(pageSpan);
+      ctrls.appendChild(nextBtn);
+      bar.appendChild(ctrls);
+      return { slice, pagerEl: bar };
+    }
+
+    const _CFG_FLAGS = new Set([
+      "UNREACHABLE_CODE", "INFINITE_LOOP_RISK", "FINALLY_OVERRIDES_EXIT",
+      "SWALLOWED_EXCEPTION", "INCONSISTENT_RETURN", "MUTABLE_DEFAULT_ARG",
+      "DEEP_NESTING", "HIGH_COMPLEXITY",
+    ]);
+
+    function isDeadCodeReview(r) {
+      if (!r || typeof r !== "object") return false;
+      const code = String(r.code || "").trim().toUpperCase();
+      const flag = String(r.flag || "").trim().toUpperCase();
+      const kind = String(r.kind || r.category || "").trim().toLowerCase();
+      const verdict = String(r.verdict || "").trim().toLowerCase();
+      if (verdict === "dead_code" || kind.startsWith("dead_code")) return true;
+      if (flag === "DEAD_CODE" || flag === "UNREFERENCED" || flag === "TEST_ONLY") return true;
+      if (verdict === "bug" || verdict === "risk") return false;
+      return /^(?:DEAD[-_](?:UNREF|TEST|CODE)|UNREF[-_]|TEST[-_]ONLY)/.test(code);
+    }
+
+    function collectDeadCodeItems(reviews) {
+      const dc = (REPORT_DATA && REPORT_DATA.dead_code) || null;
+      const revsByFile = new Map();
+      reviews.forEach(r => {
+        if (!isDeadCodeReview(r)) return;
+        const nf = normRepPath(r.file);
+        if (!nf) return;
+        const flagUp = String(r.flag || "").trim().toUpperCase();
+        if (flagUp && _CFG_FLAGS.has(flagUp)) return;
+        if (!revsByFile.has(nf)) revsByFile.set(nf, []);
+        revsByFile.get(nf).push(r);
+      });
+
+      const consumedRevs = new Set();
+      const items = [];
+      let dismissedOkCount = 0;
+      const staticList = dc
+        ? [
+            ...(Array.isArray(dc.unreferenced) ? dc.unreferenced.map(c => ({ ...c, classification: "unreferenced" })) : []),
+            ...(Array.isArray(dc.test_only) ? dc.test_only.map(c => ({ ...c, classification: "test_only" })) : []),
+          ]
+        : [];
+
+      staticList.forEach(c => {
+        const nf = normRepPath(c.file);
+        const cands = revsByFile.get(nf) || [];
+        const qual = String(c.name || "").toLowerCase();
+        const bare = qual.includes(".") ? qual.split(".").pop() : qual;
+        const cLine = Number(c.line) || 0;
+        let hit = null;
+        for (const r of cands) {
+          const rt = String(r.resolved_target || r.target || "").trim().toLowerCase();
+          const rl = Number(r.line) || 0;
+          const matched = rt
+            ? (rt === qual || rt === bare || rt.endsWith("." + qual) || qual.endsWith("." + rt))
+            : (cLine > 0 && rl === cLine);
+          if (matched) {
+            hit = r;
+            break;
+          }
+        }
+        if (hit) {
+          consumedRevs.add(hit);
+          if (String(hit.verdict || "").toLowerCase() === "ok") {
+            dismissedOkCount += 1;
+            return;
+          }
+        }
+        items.push({
+          symbol_id: c.symbol_id || (c.file && c.name ? `${c.file}::${c.name}` : ""),
+          name: c.name || "",
+          kind: c.kind || "function",
+          file: c.file || "",
+          line: cLine,
+          is_private: Boolean(c.is_private),
+          classification: c.classification === "test_only" ? "test_only" : "unreferenced",
+          test_callers: Array.isArray(c.test_callers) ? c.test_callers : [],
+          reexported_in: Array.isArray(c.reexported_in) ? c.reexported_in : [],
+          verified: Boolean(hit),
+          review_code: hit ? String(hit.code || "") : "",
+          explanation: hit ? String(hit.explanation || hit.title || "") : "",
+          suggestion: hit ? String(hit.suggestion || "") : "",
+        });
+      });
+
+      reviews.forEach(r => {
+        if (!isDeadCodeReview(r) || consumedRevs.has(r)) {
+          return;
+        }
+        if (String(r.verdict || "").toLowerCase() === "ok") {
+          dismissedOkCount += 1;
+          return;
+        }
+        const codeUp = String(r.code || "").toUpperCase();
+        const flagUp = String(r.flag || "").toUpperCase();
+        const tier = (flagUp === "TEST_ONLY" || codeUp.includes("TEST")) ? "test_only" : "unreferenced";
+        const tgt = String(r.resolved_target || r.target || r.title || r.code || "");
+        const bare = tgt.includes(".") ? tgt.split(".").pop() : tgt;
+        items.push({
+          symbol_id: (r.file && tgt) ? `${r.file}::${tgt}` : "",
+          name: tgt,
+          kind: tgt.includes(".") ? "method" : "function",
+          file: r.file || "",
+          line: Number(r.line) || 0,
+          is_private: bare.startsWith("_"),
+          classification: tier,
+          test_callers: [],
+          reexported_in: [],
+          verified: true,
+          review_code: String(r.code || ""),
+          explanation: String(r.explanation || r.title || ""),
+          suggestion: String(r.suggestion || ""),
+        });
+      });
+
+      items.sort((a, b) => {
+        if (a.verified !== b.verified) return a.verified ? -1 : 1;
+        if (a.classification !== b.classification) return a.classification === "unreferenced" ? -1 : 1;
+        if (a.is_private !== b.is_private) return a.is_private ? -1 : 1;
+        return String(a.file).localeCompare(String(b.file)) || (a.line - b.line);
+      });
+      items.dismissedOkCount = dismissedOkCount;
+      return items;
+    }
 
     function normRepPath(p) {
       return String(p || "").replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
@@ -687,15 +1010,23 @@
     function buildReviewPrompt() {
       const cov = (REPORT_DATA && REPORT_DATA.coverage) || {};
       const unexp = Number(cov.unexplained) || 0;
+      const deadItems = collectDeadCodeItems(Array.isArray(REVIEWS_DATA) ? REVIEWS_DATA : []);
+      const unrevDead = deadItems.filter(d => !d.verified).length;
       const byFlag = (cov.by_flag || [])
         .filter(r => r.unexplained > 0)
         .map(r => `- ${r.code}: ${r.unexplained} unexplained (total ${r.total})`)
         .join("\n");
-      return [
+      const lines = [
         `Inspect every remaining unexplained static bug-risk candidate (${unexp} remaining — zero sampling):`,
         byFlag || "- Query mindmap_findings(unreviewed_only=True, offset=0, limit=50)",
-        "Workflow: Page through mindmap_findings(unreviewed_only=True, reviews='reviews.json', offset=0, limit=50) starting with swallow_risk='high', read real source lines via mindmap_review_context, write grounded verdicts (bug / risk / ok with verbatim 'before' on bug/risk) to reviews.json, and rebuild with --reviews reviews.json --strict-reviews --plan.",
-      ].join("\n");
+      ];
+      if (unrevDead > 0) {
+        lines.push(`- Dead-code AST candidates still unreviewed: ${unrevDead} -> page via mindmap_query(kind='dead_code', reviews='reviews.json', unreviewed_only=True, offset=0, limit=100)`);
+      }
+      lines.push(
+        "Workflow: Page through mindmap_findings(unreviewed_only=True, reviews='reviews.json', offset=0, limit=50) starting with swallow_risk='high', read real source lines via mindmap_review_context, write grounded verdicts (bug / risk / ok with verbatim 'before' on bug/risk; DEAD-UNREF/DEAD-TEST/DEAD-OK for dead code) to reviews.json, and rebuild with --reviews reviews.json --strict-reviews --plan."
+      );
+      return lines.join("\n");
     }
 
     function makeLocButton(file, line, symbolId, targetName, opts = {}) {
@@ -756,6 +1087,7 @@
         b.textContent = lbl;
         b.addEventListener("click", () => {
           activeRefTier = key;
+          sectionPages.refactor = 1;
           renderScatterAndRefactorTable();
         });
         pillsEl.appendChild(b);
@@ -825,6 +1157,11 @@
         wrap.appendChild(emp);
         return;
       }
+      const { slice: refSlice, pagerEl: refPager } = paginateItems(
+        "refactor",
+        filtered,
+        renderScatterAndRefactorTable
+      );
       const tbl = document.createElement("table");
       tbl.className = "rep-table";
       const thead = document.createElement("thead");
@@ -837,7 +1174,7 @@
       thead.appendChild(htr);
       tbl.appendChild(thead);
       const tbody = document.createElement("tbody");
-      filtered.slice(0, 80).forEach(c => {
+      refSlice.forEach(c => {
         const tr = document.createElement("tr");
         if (inStudio) {
           tr.className = "is-clickable";
@@ -876,6 +1213,145 @@
       });
       tbl.appendChild(tbody);
       wrap.appendChild(tbl);
+      if (refPager) wrap.appendChild(refPager);
+    }
+
+    function renderDeadCodeSection(deadItems) {
+      const dc = (REPORT_DATA && REPORT_DATA.dead_code) || null;
+      const summary = (dc && dc.summary) || {};
+      const pillsEl = document.getElementById("deadTierPills");
+      const wrap = document.getElementById("wrapDeadCode");
+      if (!pillsEl || !wrap) return;
+
+      const unrefCount = deadItems.filter(d => d.classification === "unreferenced").length;
+      const testCount = deadItems.filter(d => d.classification === "test_only").length;
+      const verCount = deadItems.filter(d => d.verified).length;
+      const unrevCount = deadItems.length - verCount;
+      const dismissedOkCount = Number(deadItems.dismissedOkCount) || 0;
+      const dynCount = Number(summary.dynamic_or_callback) || 0;
+
+      document.getElementById("hdrDeadCode").textContent = `${L.dead_h} (${deadItems.length})`;
+      let deadNote = dc
+        ? L.dead_note_tpl
+            .replace("{u}", String(unrefCount))
+            .replace("{t}", String(testCount))
+            .replace("{d}", String(dynCount))
+        : L.dead_note_rev.replace("{n}", String(deadItems.length));
+      if (dc && (verCount > 0 || dismissedOkCount > 0)) {
+        deadNote += L.dead_note_status
+          .replace("{v}", String(verCount))
+          .replace("{c}", String(unrevCount));
+        if (dismissedOkCount > 0) {
+          deadNote += L.dead_note_ok.replace("{ok}", String(dismissedOkCount));
+        }
+      }
+      document.getElementById("noteDeadCode").textContent = deadNote;
+
+      pillsEl.textContent = "";
+      const pillDefs = [
+        ["all", `${L.dead_all} (${deadItems.length})`],
+        ["unreferenced", `${L.dead_unref} (${unrefCount})`],
+        ["test_only", `${L.dead_test} (${testCount})`],
+      ];
+      if (verCount > 0) {
+        pillDefs.push(["verified", `${L.dead_verified} (${verCount})`]);
+      }
+      if (verCount > 0 && unrevCount > 0) {
+        pillDefs.push(["unreviewed", `${L.dead_unrev} (${unrevCount})`]);
+      }
+      pillDefs.forEach(([key, lbl]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "filter-pill" + (activeDeadTier === key ? " is-active" : "");
+        b.textContent = lbl;
+        b.addEventListener("click", () => {
+          activeDeadTier = key;
+          sectionPages.dead = 1;
+          renderDeadCodeSection(deadItems);
+        });
+        pillsEl.appendChild(b);
+      });
+
+      const filtered = deadItems.filter(d => {
+        if (activeDeadTier === "unreferenced" && d.classification !== "unreferenced") return false;
+        if (activeDeadTier === "test_only" && d.classification !== "test_only") return false;
+        if (activeDeadTier === "verified" && !d.verified) return false;
+        if (activeDeadTier === "unreviewed" && d.verified) return false;
+        return matchesSearch(
+          [d.review_code, d.name, d.file, d.kind, d.explanation, d.suggestion, ...(d.test_callers || [])],
+          d.file
+        );
+      });
+
+      wrap.textContent = "";
+      if (!filtered.length) {
+        const emp = document.createElement("div");
+        emp.className = "empty-note";
+        emp.textContent = L.dead_empty;
+        wrap.appendChild(emp);
+        return;
+      }
+
+      const { slice, pagerEl } = paginateItems("dead", filtered, () => renderDeadCodeSection(deadItems));
+      const tbl = document.createElement("table");
+      tbl.className = "rep-table";
+      const thead = document.createElement("thead");
+      const htr = document.createElement("tr");
+      L.dead_cols.forEach(h => {
+        const th = document.createElement("th");
+        th.textContent = h;
+        htr.appendChild(th);
+      });
+      thead.appendChild(htr);
+      tbl.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      slice.forEach(d => {
+        const tr = document.createElement("tr");
+        const symTd = document.createElement("td");
+        const symLbl = d.review_code ? `${d.review_code} · ${d.name}` : d.name;
+        const visTxt = d.is_private ? L.dead_priv : L.dead_pub;
+        symTd.textContent = `${symLbl} (${d.kind}, ${visTxt})`;
+        tr.appendChild(symTd);
+
+        const tierTd = document.createElement("td");
+        const tierBadge = document.createElement("span");
+        tierBadge.className = "badge " + (d.classification === "unreferenced" ? "badge-red" : "badge-amber");
+        tierBadge.textContent = d.classification === "unreferenced" ? L.dead_unref : L.dead_test;
+        tierTd.appendChild(tierBadge);
+        if (d.verified) {
+          const vb = document.createElement("span");
+          vb.className = "badge badge-green";
+          vb.style.marginLeft = "5px";
+          vb.textContent = L.dead_ai_badge;
+          tierTd.appendChild(vb);
+        } else {
+          const cb = document.createElement("span");
+          cb.className = "badge";
+          cb.style.marginLeft = "5px";
+          cb.textContent = L.dead_cand_badge;
+          tierTd.appendChild(cb);
+        }
+        tr.appendChild(tierTd);
+
+        const locTd = document.createElement("td");
+        locTd.appendChild(makeLocButton(d.file, d.line, d.symbol_id, d.name, { openReviews: d.verified }));
+        tr.appendChild(locTd);
+
+        const noteTd = document.createElement("td");
+        const notes = [];
+        if (d.explanation) notes.push(d.explanation);
+        if (d.suggestion) notes.push(L.fix_prefix + d.suggestion);
+        if (d.test_callers && d.test_callers.length) notes.push(L.dead_tcall + d.test_callers.join(", "));
+        if (d.reexported_in && d.reexported_in.length) notes.push(L.dead_reexp + d.reexported_in.join(", "));
+        noteTd.textContent = notes.join(" · ") || "—";
+        tr.appendChild(noteTd);
+
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      wrap.appendChild(tbl);
+      if (pagerEl) wrap.appendChild(pagerEl);
     }
 
     function renderAll() {
@@ -893,10 +1369,14 @@
 
       const sevOrder = { bug: 0, risk: 1, info: 2 };
       const actionable = reviews
-        .filter(r => r.verdict !== "ok")
+        .filter(r => r.verdict !== "ok" && !isDeadCodeReview(r))
         .slice()
         .sort((a, b) => (sevOrder[a.verdict] ?? 2) - (sevOrder[b.verdict] ?? 2));
       const intentional = reviews.filter(r => r.verdict === "ok");
+      const deadItems = collectDeadCodeItems(reviews);
+      const verDeadCount = deadItems.filter(d => d.verified).length;
+      const unrevDeadCount = deadItems.length - verDeadCount;
+      const hasDeadSection = Boolean((REPORT_DATA && REPORT_DATA.dead_code) || deadItems.length > 0 || Number(deadItems.dismissedOkCount) > 0);
       const bugCount = actionable.filter(r => r.verdict === "bug").length;
       const riskCount = actionable.filter(r => r.verdict === "risk").length;
 
@@ -932,13 +1412,28 @@
       // KPI cards
       const kpiGrid = document.getElementById("kpiGrid");
       kpiGrid.textContent = "";
-      [
+      const kpiDefs = [
         [bugCount, L.kpi_bugs, "val-red", "actionable"],
         [riskCount, L.kpi_risks, "val-amber", "actionable"],
         [intentional.length, L.kpi_ok, "val-green", "ok"],
         [unexpCount, L.kpi_unexp, unexpCount > 0 ? "val-amber" : "val-green", "unexp"],
-        [Number(refCounts.monolith) || 0, L.kpi_mono, "val-accent", "ref"],
-      ].forEach(([val, lbl, cls, targetFilter]) => {
+      ];
+      if (hasDeadSection) {
+        let deadKpiVal = deadItems.length;
+        let deadKpiLbl = L.kpi_dead;
+        if (verDeadCount > 0) {
+          deadKpiVal = verDeadCount;
+          deadKpiLbl = unrevDeadCount > 0
+            ? L.kpi_dead_ver_plus.replace("{n}", String(unrevDeadCount))
+            : L.kpi_dead_ver;
+        } else if (REPORT_DATA && REPORT_DATA.dead_code && unrevDeadCount > 0) {
+          deadKpiVal = unrevDeadCount;
+          deadKpiLbl = L.kpi_dead_cand;
+        }
+        kpiDefs.push([deadKpiVal, deadKpiLbl, deadItems.length > 0 ? "val-amber" : "val-green", "dead"]);
+      }
+      kpiDefs.push([Number(refCounts.monolith) || 0, L.kpi_mono, "val-accent", "ref"]);
+      kpiDefs.forEach(([val, lbl, cls, targetFilter]) => {
         const card = document.createElement("div");
         card.className = "kpi-card";
         const vEl = document.createElement("div");
@@ -959,14 +1454,20 @@
       // Filter pills
       const pillsWrap = document.getElementById("filterPills");
       pillsWrap.textContent = "";
-      [
+      const sectionPills = [
         ["all", L.f_all],
         ["actionable", `${L.f_actionable} (${actionable.length})`],
         ["ok", `${L.f_ok} (${intentional.length})`],
         ["unexp", `${L.f_unexp} (${unexpCount})`],
-        ["plan", L.f_plan],
-        ["ref", L.f_ref],
-      ].forEach(([key, lbl]) => {
+      ];
+      if (hasDeadSection) {
+        const deadPillCount = (verDeadCount > 0 && unrevDeadCount > 0)
+          ? `${verDeadCount} + ${unrevDeadCount}`
+          : String(deadItems.length);
+        sectionPills.push(["dead", `${L.f_dead} (${deadPillCount})`]);
+      }
+      sectionPills.push(["plan", L.f_plan], ["ref", L.f_ref]);
+      sectionPills.forEach(([key, lbl]) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "filter-pill" + (activeSectionFilter === key ? " is-active" : "");
@@ -1052,6 +1553,7 @@
         document.getElementById("notePlan").textContent = L.plan_note;
         const wrap = document.getElementById("wrapPlan");
         wrap.textContent = "";
+        const { slice: planSlice, pagerEl: planPager } = paginateItems("plan", planSteps);
         const tbl = document.createElement("table");
         tbl.className = "rep-table";
         const thead = document.createElement("thead");
@@ -1064,7 +1566,7 @@
         thead.appendChild(htr);
         tbl.appendChild(thead);
         const tbody = document.createElement("tbody");
-        planSteps.forEach(s => {
+        planSlice.forEach(s => {
           const tr = document.createElement("tr");
           [
             String(s.step),
@@ -1100,6 +1602,7 @@
         });
         tbl.appendChild(tbody);
         wrap.appendChild(tbl);
+        if (planPager) wrap.appendChild(planPager);
       } else {
         secPlan.style.display = "none";
       }
@@ -1117,7 +1620,8 @@
           : (reviews.length === 0 ? L.act_note_empty_unrev : L.act_note_empty_clean);
         const listEl = document.getElementById("listActionable");
         listEl.textContent = "";
-        filteredAct.forEach((r, idx) => {
+        const { slice: actSlice, pagerEl: actPager } = paginateItems("actionable", filteredAct);
+        actSlice.forEach((r, idx) => {
           const code = r.code || `F-${String(idx + 1).padStart(2, "0")}`;
           const v = ["bug", "risk", "info"].includes(r.verdict) ? r.verdict : "info";
           const card = document.createElement("div");
@@ -1183,6 +1687,7 @@
           }
           listEl.appendChild(card);
         });
+        if (actPager) listEl.appendChild(actPager);
       } else {
         secAct.style.display = "none";
       }
@@ -1198,7 +1703,8 @@
         document.getElementById("noteOk").textContent = L.ok_note;
         const listOk = document.getElementById("listOk");
         listOk.textContent = "";
-        filteredOk.forEach(r => {
+        const { slice: okSlice, pagerEl: okPager } = paginateItems("ok", filteredOk);
+        okSlice.forEach(r => {
           const card = document.createElement("div");
           card.className = "finding-card sev-ok";
           const top = document.createElement("div");
@@ -1223,6 +1729,7 @@
           }
           listOk.appendChild(card);
         });
+        if (okPager) listOk.appendChild(okPager);
       } else {
         secOk.style.display = "none";
       }
@@ -1267,7 +1774,8 @@
         const filteredUnexp = unexpItems.filter(f =>
           matchesSearch([f.code, f.file, f.function, f.human_impact, ...(f.wrapped_calls || [])], f.file)
         );
-        filteredUnexp.slice(0, 80).forEach(f => {
+        const { slice: unexpSlice, pagerEl: unexpPager } = paginateItems("unexp", filteredUnexp);
+        unexpSlice.forEach(f => {
           const card = document.createElement("div");
           card.className = `finding-card sev-${f.severity === "error" ? "error" : "warn"}`;
           const top = document.createElement("div");
@@ -1301,8 +1809,18 @@
           }
           listUnexp.appendChild(card);
         });
+        if (unexpPager) listUnexp.appendChild(unexpPager);
       } else {
         secUnexp.style.display = "none";
+      }
+
+      // 5b. Dead Code & Test-Only Symbols
+      const secDead = document.getElementById("secDeadCode");
+      if (showSec("dead") && (activeSectionFilter === "dead" ? hasDeadSection : deadItems.length > 0)) {
+        secDead.style.display = "";
+        renderDeadCodeSection(deadItems);
+      } else {
+        secDead.style.display = "none";
       }
 
       // 6. Pragmatic Refactor Matrix
@@ -1356,6 +1874,18 @@
     function bootReport() {
       const searchEl = document.getElementById("reportSearch");
       searchEl.placeholder = L.search_ph;
+      const lblPageSize = document.getElementById("lblPageSize");
+      const optPageAll = document.getElementById("optPageAll");
+      const selPageSize = document.getElementById("reportPageSize");
+      if (lblPageSize) lblPageSize.textContent = L.page_size_lbl;
+      if (optPageAll) optPageAll.textContent = L.page_all;
+      if (selPageSize) {
+        selPageSize.onchange = (ev) => {
+          pageSize = Number(ev.target.value) || 0;
+          resetPages();
+          renderAll();
+        };
+      }
       const btnHero = document.getElementById("btnHeroCopyPrompt");
       const btnHdr = document.getElementById("btnHeaderCopyPrompt");
       btnHero.textContent = L.copy_prompt;
@@ -1368,11 +1898,13 @@
         btnClearScope.onclick = () => {
           scopedFiles = [];
           scopedLabel = "";
+          resetPages();
           renderAll();
         };
       }
       searchEl.oninput = (ev) => {
         searchQuery = String(ev.target.value || "").trim().toLowerCase();
+        resetPages();
         renderAll();
       };
       renderAll();
@@ -1387,6 +1919,7 @@
         scopedFiles = [];
         scopedLabel = "";
         searchQuery = "";
+        resetPages();
         const sEl = document.getElementById("reportSearch");
         if (sEl) sEl.value = "";
         renderAll();
@@ -1403,7 +1936,7 @@
         return;
       }
       if (inStudio && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
         if (e.key === "1" || e.key === "2" || e.key === "3") {
           window.parent.postMessage({ type: "studio:switch-view", key: e.key }, "*");
         }
@@ -1429,11 +1962,17 @@
       } else if (msg.type === "studio:theme") {
         document.documentElement.classList.toggle("light", msg.theme === "light");
       } else if (msg.type === "studio:open-report") {
-        activeSectionFilter = msg.filter || "all";
+        let reqFilter = msg.filter || "all";
         scopedFiles = Array.isArray(msg.files) ? msg.files.map(normRepPath).filter(Boolean) : [];
         scopedLabel = String(msg.label || "");
         const q = String(msg.query || "").trim();
         searchQuery = q.toLowerCase();
+        if (reqFilter === "actionable" && /^(?:dead[-_](?:unref|test|code)|unref[-_]|test[-_]only)/i.test(q)) {
+          reqFilter = "dead";
+          activeDeadTier = "all";
+        }
+        activeSectionFilter = reqFilter;
+        resetPages();
         const sEl = document.getElementById("reportSearch");
         if (sEl) sEl.value = q;
         renderAll();

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from ._base import QUERY_KINDS, _clamp_depth
@@ -22,13 +23,26 @@ def run_query(
     *,
     limit: int = 40,
     depth: int | None = None,
+    project_root: Path | None = None,
+    offset: int = 0,
+    reviews: list[dict[str, Any]] | None = None,
+    unreviewed_only: bool = False,
 ) -> dict[str, Any]:
     if kind not in QUERY_KINDS:
         raise ValueError(f"unknown query kind '{kind}'; expected one of {', '.join(QUERY_KINDS)}")
     if kind == "overview":
         return query_overview(data, target=target, limit=limit)
     if kind == "dead_code":
-        return query_dead_code_candidates(data, target=target, limit=limit, kind_label="dead_code")
+        return query_dead_code_candidates(
+            data,
+            project_root=project_root,
+            target=target,
+            reviews=reviews,
+            unreviewed_only=unreviewed_only,
+            offset=offset,
+            limit=limit,
+            kind_label="dead_code",
+        )
     if not target or not str(target).strip():
         raise ValueError(f"'target' is required for kind='{kind}'")
     t = str(target)

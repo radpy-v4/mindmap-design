@@ -40,8 +40,8 @@ flowchart TD
 | # | Phase / Wave | Code | Severity | Node Role | Module | Location / Target | Prerequisites |
 | --: | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | Phase 1: Core Scanner Simplification | `SCAN-01` | 🟡 Medium | 🔴 HUB | Core Engine | `mindmap_design/scanner.py:1082 (CodeGraph._resolve_edges)` | — |
-| 2 | Phase 2: Large-Repo AST Evidence Decomposition | `DEAD-01` | 🟡 Medium | 🔴 HUB | Query & Diagnostics | `mindmap_design/query/dead_code.py:189 (_collect_ast_evidence)` | `SCAN-01 (graph)` |
-| 3 | Phase 3: Standalone Report Auto-Discovery | `CLI-01` | 🟡 Medium | 🔴 HUB | CLI & MCP Server | `mindmap_design/cli.py:755 (cmd_report)` | `SCAN-01`, `DEAD-01` |
+| 2 | Phase 2: Large-Repo AST Evidence Decomposition | `DEAD-01` | 🟡 Medium | 🔴 HUB | Query & Diagnostics | `mindmap_design/query/dead_code.py:295 (_collect_ast_evidence)` | `SCAN-01 (graph)` |
+| 3 | Phase 3: Standalone Report Auto-Discovery | `CLI-01` | 🟡 Medium | 🔴 HUB | CLI & MCP Server | `mindmap_design/cli.py:798 (cmd_report)` | `SCAN-01`, `DEAD-01` |
 
 ---
 
@@ -63,7 +63,7 @@ flowchart TD
 
 ### 2. DEAD-01 — Single combined alternation regex & high branching in AST evidence pass (CC=71, D=8)
 * **Severity:** 🟡 Medium
-* **Location:** `mindmap_design/query/dead_code.py:189` (`_collect_ast_evidence`)
+* **Location:** `mindmap_design/query/dead_code.py:295` (`_collect_ast_evidence`)
 * **Explanation:** _collect_ast_evidence is the densest function in the repository (267 LOC, CC=71, Depth=8, CCxD=568) and compiles all zero-call candidate names into one alternation regex, which can slow pre-filtering on monorepos with thousands of candidates.
 * **Concrete Solution:** Pre-filter files via identifier token-set intersection and extract the Python AST visitor into _collect_python_file_evidence().
   ```python
@@ -76,7 +76,7 @@ flowchart TD
 
 ### 3. CLI-01 — Auto-discover sibling static_findings.json next to custom reviews.json paths
 * **Severity:** 🟡 Medium
-* **Location:** `mindmap_design/cli.py:755` (`cmd_report`)
+* **Location:** `mindmap_design/cli.py:798` (`cmd_report`)
 * **Explanation:** When mindmap report is invoked with a custom folder's reviews.json (e.g. custom-out/reviews.json) without -g, cmd_report only probes mindmap-out/ under the project root.
 * **Concrete Solution:** Prepend Path(args.reviews).resolve().parent to cand_dirs so coverage ledgers load automatically for custom output directories.
   ```python
@@ -92,7 +92,7 @@ flowchart TD
 
 ### 4. MCP-INFO-01 — In-band MCP isError wrapping preserves stdio server liveness
 * **Severity:** 🟢 Low
-* **Location:** `mindmap_design/mcp_server.py:1103` (`handle`)
+* **Location:** `mindmap_design/mcp_server.py:1128` (`handle`)
 * **Explanation:** JSON-RPC tools/call converts tool exceptions into structured isError: True responses per MCP specification instead of terminating the stdio process.
 
 ---
@@ -102,7 +102,7 @@ flowchart TD
 > Static analysis flagged these lines as candidates, and source inspection confirmed the current behavior is intentional/safe. Re-verify if a called downstream function changes its error contract.
 
 - ✅ Intentional **`iter_source_file_stats`** `mindmap_design/scanner.py:178` — Intentional OSError skip on unreadable directories Catching OSError around os.scandir prevents transient or permission-restricted OS folders from aborting full-repository discovery.
-- ✅ Intentional **`_collect_ast_evidence`** `mindmap_design/query/dead_code.py:210` — Intentional syntax-error isolation during workspace AST scan Catching SyntaxError/ValueError/RecursionError per file ensures a single malformed Python file in a workspace never crashes dead-code classification.
+- ✅ Intentional **`_collect_ast_evidence`** `mindmap_design/query/dead_code.py:334` — Intentional syntax-error isolation during workspace AST scan Catching SyntaxError/ValueError/RecursionError per file ensures a single malformed Python file in a workspace never crashes dead-code classification.
 
 ---
 
@@ -110,15 +110,21 @@ flowchart TD
 
 > Deduplicated per function (**80** function(s)). **⚪ 0 flat long flow function(s) (`170–349` LOC, depth `<= 3`)** are kept out of the active refactor queue to avoid unnecessary churn on working flat code.
 
-- 🔴 **Structural Refactor Targets (Deep Monoliths, `350+` LOC):** `0` function(s)
-- 🟡 **Compact Dense Logic (`<350` LOC, guard-clause & unit-test candidates):** `80` function(s)
+- 🔴 **Structural Refactor Targets (Deep Monoliths, `350+` LOC):** `1` function(s)
+- 🟡 **Compact Dense Logic (`<350` LOC, guard-clause & unit-test candidates):** `79` function(s)
 - ⚪ **Flat Long Flows (`170–349` LOC, excluded from refactor queue):** `0` function(s)
 
 ### `CC × Depth` Cross-Tab
 
 | CC \ Depth | `<= 3` (Flat) | `4–5` (Nested) | `6+` (Deep) |
 | :-- | --: | --: | --: |
-| `<10` | 0 | 6 | 0 |
-| `10-19` | 25 | 29 | 3 |
-| `20-39` | 2 | 9 | 5 |
-| `40+` | 0 | 0 | 1 |
+| `<10` | 0 | 5 | 0 |
+| `10-19` | 26 | 29 | 3 |
+| `20-39` | 2 | 8 | 5 |
+| `40+` | 0 | 0 | 2 |
+
+### 🔴 Active Structural Refactor Targets (1)
+
+| # | Location | Function | LOC | CC | Depth | CC×Depth |
+| --: | :-- | :-- | --: | --: | --: | --: |
+| 1 | `mindmap_design/query/dead_code.py:255` | `_collect_ast_evidence` | 389 | 91 | 8 | **728** |

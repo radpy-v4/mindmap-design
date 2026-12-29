@@ -3,7 +3,7 @@ name: mindmap-design
 description: Turn any code base or Markdown notes into an offline 3-tab HTML studio (Archify-style layered architecture map with live execution flows, Visustin-style control-flow flowchart, and interactive Audit & Transparency Report, plus opt-in NotebookLM mind map), module-first Markdown docs, instant code-graph & 3-tier dead-code queries, and grounded AI code-review verdicts. Use when the user asks to map a codebase, visualize architecture or execution flows, find bugs or dead code, inspect complex functions, analyze impact before/after editing, or turn notes into a mind map.
 license: MIT
 metadata:
-  version: "2.7.0"
+  version: "2.7.1"
 ---
 
 # MindMap Design
@@ -61,7 +61,7 @@ mindmap query callees <Symbol|File> -g mindmap-out/code_graph.json [--depth 1..5
 mindmap query trace <Symbol> -g mindmap-out/code_graph.json [--depth 1..5]
 mindmap query tests_for <Symbol|File> -g mindmap-out/code_graph.json
 mindmap query subclasses <Class> -g mindmap-out/code_graph.json
-mindmap query dead_code [scope] [-p <project>] [--lang en|tr]
+mindmap query dead_code [scope] [-p <project>] [--reviews reviews.json] [--unreviewed-only] [--offset N] [--limit N] [--lang en|tr]
 mindmap query deps <file>      -g mindmap-out/code_graph.json
 mindmap query file <file>      -g mindmap-out/code_graph.json
 

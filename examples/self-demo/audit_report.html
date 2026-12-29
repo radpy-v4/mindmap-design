@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MindMap Design — Self-Audit — MindMap Design</title>
+  <title>Code Audit — MindMap Design</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -198,6 +198,67 @@
       outline: none;
       border-color: var(--accent);
     }
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .page-size-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .page-size-select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .page-size-select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .pager-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 8px;
+      margin-top: 4px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .pager-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pager-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pager-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+    .pager-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
 
     .rep-section {
       background: var(--surface);
@@ -378,7 +439,7 @@
 </head>
 <body>
   <header class="rep-header">
-    <div class="rep-title" id="repStandaloneTitle">MindMap Design — Self-Audit</div>
+    <div class="rep-title" id="repStandaloneTitle">Code Audit</div>
     <div style="display:flex;gap:8px;align-items:center;">
       <button type="button" class="btn btn-primary" id="btnHeaderCopyPrompt"></button>
       <button type="button" class="btn" id="btnRepTheme" title="Theme">🌓</button>
@@ -401,7 +462,18 @@
 
     <section class="toolbar">
       <div class="filter-pills" id="filterPills"></div>
-      <input type="search" class="search-input" id="reportSearch" aria-label="Search">
+      <div class="toolbar-right">
+        <label class="page-size-wrap" for="reportPageSize">
+          <span id="lblPageSize"></span>
+          <select id="reportPageSize" class="page-size-select">
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="0" id="optPageAll"></option>
+          </select>
+        </label>
+        <input type="search" class="search-input" id="reportSearch" aria-label="Search">
+      </div>
     </section>
 
     <div class="scope-banner" id="scopeBanner">
@@ -450,6 +522,15 @@
       <div class="cards-list" id="listUnexplained"></div>
     </section>
 
+    <section class="rep-section" id="secDeadCode" style="display:none;">
+      <div class="sec-hdr">
+        <div class="sec-title" id="hdrDeadCode"></div>
+        <div class="sec-note" id="noteDeadCode"></div>
+      </div>
+      <div class="filter-pills" id="deadTierPills"></div>
+      <div class="rep-table-wrap" id="wrapDeadCode"></div>
+    </section>
+
     <section class="rep-section" id="secRefactor" style="display:none;">
       <div class="sec-hdr">
         <div class="sec-title" id="hdrRefactor"></div>
@@ -474,8 +555,8 @@
   </main>
 
   <script>
-    let REPORT_DATA = {"title":"MindMap Design — Self-Audit","lang":"en","remediation_plan":{"active":true,"lang":"en","total_actionable":3,"steps":[{"step":1,"code":"SCAN-01","verdict":"risk","title":"JS barrel re-export BFS uses list.pop(0) at nesting depth 8","file":"mindmap_design/scanner.py","line":1082,"target":"CodeGraph._resolve_edges","module_id":"core","module_title":"Core Engine","layer_id":"domain","layer_name":"Layer 3: Domain \u0026 Core Logic","role":"hub","file_fan_in":30,"symbol_fan_in":1,"phase":"Phase 1: Core Scanner Simplification","wave":"Phase 1: Core Scanner Simplification","depends_on":[],"structural_prereqs":[],"blocks":["CLI-01","DEAD-01"],"impacted_modules":["interfaces","query","tooling"],"impacted_findings":["CLI-01","DEAD-01"]},{"step":2,"code":"DEAD-01","verdict":"risk","title":"Single combined alternation regex \u0026 high branching in AST evidence pass (CC=71, D=8)","file":"mindmap_design/query/dead_code.py","line":189,"target":"_collect_ast_evidence","module_id":"query","module_title":"Query \u0026 Diagnostics","layer_id":"application","layer_name":"Layer 2: Application \u0026 Services","role":"hub","file_fan_in":5,"symbol_fan_in":1,"phase":"Phase 2: Large-Repo AST Evidence Decomposition","wave":"Phase 2: Large-Repo AST Evidence Decomposition","depends_on":[],"structural_prereqs":["SCAN-01"],"blocks":["CLI-01"],"impacted_modules":["interfaces","tooling"],"impacted_findings":["CLI-01"]},{"step":3,"code":"CLI-01","verdict":"risk","title":"Auto-discover sibling static_findings.json next to custom reviews.json paths","file":"mindmap_design/cli.py","line":755,"target":"cmd_report","module_id":"interfaces","module_title":"CLI \u0026 MCP Server","layer_id":"presentation","layer_name":"Layer 1: Presentation \u0026 Entry Points","role":"hub","file_fan_in":19,"symbol_fan_in":0,"phase":"Phase 3: Standalone Report Auto-Discovery","wave":"Phase 3: Standalone Report Auto-Discovery","depends_on":["SCAN-01","DEAD-01"],"structural_prereqs":[],"blocks":[],"impacted_modules":["tooling"],"impacted_findings":[]}],"impact_matrix":[{"code":"SCAN-01","step":1,"module_id":"core","module_title":"Core Engine","target":"CodeGraph._resolve_edges","role":"hub","file_fan_in":30,"symbol_fan_in":1,"impacted_modules":["interfaces","query","tooling"],"impacted_findings":["CLI-01","DEAD-01"]},{"code":"DEAD-01","step":2,"module_id":"query","module_title":"Query \u0026 Diagnostics","target":"_collect_ast_evidence","role":"hub","file_fan_in":5,"symbol_fan_in":1,"impacted_modules":["interfaces","tooling"],"impacted_findings":["CLI-01"]},{"code":"CLI-01","step":3,"module_id":"interfaces","module_title":"CLI \u0026 MCP Server","target":"cmd_report","role":"hub","file_fan_in":19,"symbol_fan_in":0,"impacted_modules":["tooling"],"impacted_findings":[]}],"side_effect_shadows":[],"phases":[{"name":"Phase 1: Core Scanner Simplification","count":1,"codes":["SCAN-01"],"steps":[{"step":1,"code":"SCAN-01","verdict":"risk","title":"JS barrel re-export BFS uses list.pop(0) at nesting depth 8","file":"mindmap_design/scanner.py","line":1082,"target":"CodeGraph._resolve_edges","module_id":"core","module_title":"Core Engine","layer_id":"domain","layer_name":"Layer 3: Domain \u0026 Core Logic","role":"hub","file_fan_in":30,"symbol_fan_in":1,"phase":"Phase 1: Core Scanner Simplification","wave":"Phase 1: Core Scanner Simplification","depends_on":[],"structural_prereqs":[],"blocks":["CLI-01","DEAD-01"],"impacted_modules":["interfaces","query","tooling"],"impacted_findings":["CLI-01","DEAD-01"]}]},{"name":"Phase 2: Large-Repo AST Evidence Decomposition","count":1,"codes":["DEAD-01"],"steps":[{"step":2,"code":"DEAD-01","verdict":"risk","title":"Single combined alternation regex \u0026 high branching in AST evidence pass (CC=71, D=8)","file":"mindmap_design/query/dead_code.py","line":189,"target":"_collect_ast_evidence","module_id":"query","module_title":"Query \u0026 Diagnostics","layer_id":"application","layer_name":"Layer 2: Application \u0026 Services","role":"hub","file_fan_in":5,"symbol_fan_in":1,"phase":"Phase 2: Large-Repo AST Evidence Decomposition","wave":"Phase 2: Large-Repo AST Evidence Decomposition","depends_on":[],"structural_prereqs":["SCAN-01"],"blocks":["CLI-01"],"impacted_modules":["interfaces","tooling"],"impacted_findings":["CLI-01"]}]},{"name":"Phase 3: Standalone Report Auto-Discovery","count":1,"codes":["CLI-01"],"steps":[{"step":3,"code":"CLI-01","verdict":"risk","title":"Auto-discover sibling static_findings.json next to custom reviews.json paths","file":"mindmap_design/cli.py","line":755,"target":"cmd_report","module_id":"interfaces","module_title":"CLI \u0026 MCP Server","layer_id":"presentation","layer_name":"Layer 1: Presentation \u0026 Entry Points","role":"hub","file_fan_in":19,"symbol_fan_in":0,"phase":"Phase 3: Standalone Report Auto-Discovery","wave":"Phase 3: Standalone Report Auto-Discovery","depends_on":["SCAN-01","DEAD-01"],"structural_prereqs":[],"blocks":[],"impacted_modules":["tooling"],"impacted_findings":[]}]}],"mermaid":"flowchart TD\n  F_1_SCAN_01[\"1. SCAN-01 (🔴 HUB)\\nCodeGraph._resolve_edges\"]\n  F_2_DEAD_01[\"2. DEAD-01 (🔴 HUB)\\n_collect_ast_evidence\"]\n  F_3_CLI_01[\"3. CLI-01 (🔴 HUB)\\ncmd_report\"]\n  F_1_SCAN_01 --\u003e F_3_CLI_01\n  F_2_DEAD_01 --\u003e F_3_CLI_01\n  F_1_SCAN_01 -.-\u003e F_2_DEAD_01"},"unexplained_findings":[],"cycles":{"module_cycles":[],"file_cycles":[]},"arch_violations":[],"coverage":{"status":"complete","bug_risk_total":0,"explained":0,"actionable":0,"intentional":0,"info":0,"unexplained":0,"high_swallowed_unexplained":0,"coverage_pct":100.0,"maintainability_total":146,"by_flag":[]},"refactor_candidates":[{"file":"mindmap_design/query/dead_code.py","name":"_collect_ast_evidence","line":151,"end_line":417,"loc":267,"complexity":71,"max_depth":8,"cc_x_depth":568,"tier":"dense","role":"code"},{"file":"mindmap_design/query/dead_code.py","name":"query_dead_code_candidates","line":420,"end_line":640,"loc":221,"complexity":39,"max_depth":5,"cc_x_depth":195,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._parse_python.visit","line":665,"end_line":753,"loc":89,"complexity":31,"max_depth":6,"cc_x_depth":186,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"iter_source_file_stats","line":139,"end_line":214,"loc":76,"complexity":22,"max_depth":8,"cc_x_depth":176,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._resolve_edges","line":1044,"end_line":1108,"loc":65,"complexity":21,"max_depth":8,"cc_x_depth":168,"tier":"dense","role":"code"},{"file":"mindmap_design/flow.py","name":"_CFGBuilder._process_stmt","line":606,"end_line":773,"loc":168,"complexity":32,"max_depth":4,"cc_x_depth":128,"tier":"dense","role":"code"},{"file":"mindmap_design/query/review.py","name":"query_review_context","line":155,"end_line":334,"loc":180,"complexity":21,"max_depth":6,"cc_x_depth":126,"tier":"dense","role":"code"},{"file":"mindmap_design/parser.py","name":"MarkdownMindMapParser.parse_markdown","line":51,"end_line":158,"loc":108,"complexity":25,"max_depth":5,"cc_x_depth":125,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._resolve_js","line":1220,"end_line":1263,"loc":44,"complexity":20,"max_depth":6,"cc_x_depth":120,"tier":"dense","role":"code"},{"file":"mindmap_design/autospec.py","name":"_build_file_level_spec","line":253,"end_line":426,"loc":174,"complexity":23,"max_depth":5,"cc_x_depth":115,"tier":"dense","role":"code"},{"file":"mindmap_design/query/traverse.py","name":"query_callees","line":36,"end_line":157,"loc":122,"complexity":23,"max_depth":5,"cc_x_depth":115,"tier":"dense","role":"code"},{"file":"mindmap_design/docs.py","name":"write_review_report","line":353,"end_line":473,"loc":121,"complexity":23,"max_depth":5,"cc_x_depth":115,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._parse_python.extract_class_attrs","line":633,"end_line":663,"loc":31,"complexity":15,"max_depth":7,"cc_x_depth":105,"tier":"dense","role":"code"},{"file":"mindmap_design/query/relations.py","name":"query_tests_for","line":42,"end_line":135,"loc":94,"complexity":24,"max_depth":4,"cc_x_depth":96,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._load_tsconfig_paths","line":1175,"end_line":1218,"loc":44,"complexity":16,"max_depth":6,"cc_x_depth":96,"tier":"dense","role":"code"},{"file":"mindmap_design/modules.py","name":"find_scc_cycles","line":596,"end_line":659,"loc":64,"complexity":15,"max_depth":6,"cc_x_depth":90,"tier":"dense","role":"code"},{"file":"mindmap_design/outline.py","name":"build_outline","line":304,"end_line":372,"loc":69,"complexity":17,"max_depth":5,"cc_x_depth":85,"tier":"dense","role":"code"},{"file":"mindmap_design/docs.py","name":"write_docs","line":168,"end_line":284,"loc":117,"complexity":21,"max_depth":4,"cc_x_depth":84,"tier":"dense","role":"code"},{"file":"mindmap_design/query/diff.py","name":"_detect_diff_side_effect_shadows","line":191,"end_line":300,"loc":110,"complexity":20,"max_depth":4,"cc_x_depth":80,"tier":"dense","role":"code"},{"file":"mindmap_design/diagnostics.py","name":"find_articulation_and_bridges","line":30,"end_line":94,"loc":65,"complexity":16,"max_depth":5,"cc_x_depth":80,"tier":"dense","role":"code"},{"file":"mindmap_design/flow.py","name":"analyze_project","line":1142,"end_line":1302,"loc":161,"complexity":15,"max_depth":5,"cc_x_depth":75,"tier":"dense","role":"code"},{"file":"mindmap_design/modules.py","name":"build_bridge_edges","line":447,"end_line":518,"loc":72,"complexity":18,"max_depth":4,"cc_x_depth":72,"tier":"dense","role":"code"},{"file":"mindmap_design/render.py","name":"load_reviews","line":96,"end_line":136,"loc":41,"complexity":14,"max_depth":5,"cc_x_depth":70,"tier":"dense","role":"code"},{"file":"mindmap_design/query/traverse.py","name":"query_trace","line":181,"end_line":294,"loc":114,"complexity":17,"max_depth":4,"cc_x_depth":68,"tier":"dense","role":"code"},{"file":"mindmap_design/flow.py","name":"_has_loop_exit","line":324,"end_line":355,"loc":32,"complexity":17,"max_depth":4,"cc_x_depth":68,"tier":"dense","role":"code"},{"file":"mindmap_design/docs.py","name":"write_static_findings","line":906,"end_line":1037,"loc":132,"complexity":22,"max_depth":3,"cc_x_depth":66,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._collect_callers","line":913,"end_line":1042,"loc":130,"complexity":13,"max_depth":5,"cc_x_depth":65,"tier":"dense","role":"code"},{"file":"mindmap_design/docs.py","name":"query_findings","line":1132,"end_line":1260,"loc":129,"complexity":16,"max_depth":4,"cc_x_depth":64,"tier":"dense","role":"code"},{"file":"mindmap_design/query/diff.py","name":"_evaluate_declared_scope","line":303,"end_line":392,"loc":90,"complexity":16,"max_depth":4,"cc_x_depth":64,"tier":"dense","role":"code"},{"file":"mindmap_design/query/diff.py","name":"query_diff","line":395,"end_line":519,"loc":125,"complexity":15,"max_depth":4,"cc_x_depth":60,"tier":"dense","role":"code"},{"file":"mindmap_design/query/diff.py","name":"format_diff_result","line":522,"end_line":623,"loc":102,"complexity":20,"max_depth":3,"cc_x_depth":60,"tier":"dense","role":"code"},{"file":"mindmap_design/remediation.py","name":"_detect_plan_side_effect_shadows","line":557,"end_line":632,"loc":76,"complexity":15,"max_depth":4,"cc_x_depth":60,"tier":"dense","role":"code"},{"file":"mindmap_design/query/_base.py","name":"_did_you_mean","line":170,"end_line":225,"loc":56,"complexity":15,"max_depth":4,"cc_x_depth":60,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._load_schema_tables","line":539,"end_line":574,"loc":36,"complexity":12,"max_depth":5,"cc_x_depth":60,"tier":"dense","role":"code"},{"file":"mindmap_design/query/overview.py","name":"query_overview","line":35,"end_line":154,"loc":120,"complexity":19,"max_depth":3,"cc_x_depth":57,"tier":"dense","role":"code"},{"file":"mindmap_design/flow.py","name":"_has_non_break_exit","line":358,"end_line":382,"loc":25,"complexity":14,"max_depth":4,"cc_x_depth":56,"tier":"dense","role":"code"},{"file":"mindmap_design/query/review.py","name":"format_review_context","line":337,"end_line":419,"loc":83,"complexity":18,"max_depth":3,"cc_x_depth":54,"tier":"dense","role":"code"},{"file":"mindmap_design/outline.py","name":"build_mindmap_tree","line":139,"end_line":301,"loc":163,"complexity":13,"max_depth":4,"cc_x_depth":52,"tier":"dense","role":"code"},{"file":"mindmap_design/diagnostics.py","name":"compute_centrality","line":97,"end_line":156,"loc":60,"complexity":13,"max_depth":4,"cc_x_depth":52,"tier":"dense","role":"code"},{"file":"mindmap_design/query/diff.py","name":"_load_caller_shadow_findings","line":140,"end_line":188,"loc":49,"complexity":13,"max_depth":4,"cc_x_depth":52,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._propagate_js_route_prefixes","line":1136,"end_line":1173,"loc":38,"complexity":13,"max_depth":4,"cc_x_depth":52,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._extract_table_ddls","line":576,"end_line":600,"loc":25,"complexity":10,"max_depth":5,"cc_x_depth":50,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"_extract_type_name","line":1630,"end_line":1650,"loc":21,"complexity":10,"max_depth":5,"cc_x_depth":50,"tier":"dense","role":"code"},{"file":"mindmap_design/flow.py","name":"_compute_file_graph_metrics","line":880,"end_line":921,"loc":42,"complexity":12,"max_depth":4,"cc_x_depth":48,"tier":"dense","role":"code"},{"file":"mindmap_design/diagnostics.py","name":"compute_blind_spots","line":224,"end_line":322,"loc":99,"complexity":15,"max_depth":3,"cc_x_depth":45,"tier":"dense","role":"code"},{"file":"mindmap_design/query/review.py","name":"_extract_parent_contract","line":93,"end_line":126,"loc":34,"complexity":9,"max_depth":5,"cc_x_depth":45,"tier":"dense","role":"code"},{"file":"mindmap_design/query/_base.py","name":"load_graph_data","line":89,"end_line":146,"loc":58,"complexity":11,"max_depth":4,"cc_x_depth":44,"tier":"dense","role":"code"},{"file":"mindmap_design/modules.py","name":"_merge_small","line":201,"end_line":254,"loc":54,"complexity":11,"max_depth":4,"cc_x_depth":44,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._scan_parallel","line":395,"end_line":435,"loc":41,"complexity":11,"max_depth":4,"cc_x_depth":44,"tier":"dense","role":"code"},{"file":"mindmap_design/render.py","name":"_find_snippet_lines","line":160,"end_line":191,"loc":32,"complexity":11,"max_depth":4,"cc_x_depth":44,"tier":"dense","role":"code"},{"file":"mindmap_design/cli.py","name":"cmd_report","line":710,"end_line":772,"loc":63,"complexity":14,"max_depth":3,"cc_x_depth":42,"tier":"dense","role":"code"},{"file":"mindmap_design/remediation.py","name":"review_matches_finding","line":174,"end_line":228,"loc":55,"complexity":14,"max_depth":3,"cc_x_depth":42,"tier":"dense","role":"code"},{"file":"mindmap_design/modules.py","name":"detect_layer","line":337,"end_line":378,"loc":42,"complexity":14,"max_depth":3,"cc_x_depth":42,"tier":"dense","role":"code"},{"file":"mindmap_design/query/diff.py","name":"_collect_git_paths","line":68,"end_line":111,"loc":44,"complexity":10,"max_depth":4,"cc_x_depth":40,"tier":"dense","role":"code"},{"file":"mindmap_design/remediation.py","name":"_build_dependency_dag","line":518,"end_line":554,"loc":37,"complexity":10,"max_depth":4,"cc_x_depth":40,"tier":"dense","role":"code"},{"file":"mindmap_design/flow.py","name":"_inspect_try_body","line":170,"end_line":201,"loc":32,"complexity":10,"max_depth":4,"cc_x_depth":40,"tier":"dense","role":"code"},{"file":"mindmap_design/cli.py","name":"build_project","line":360,"end_line":513,"loc":154,"complexity":13,"max_depth":3,"cc_x_depth":39,"tier":"dense","role":"code"},{"file":"mindmap_design/mcp_server.py","name":"_trim_review_context_items","line":964,"end_line":989,"loc":26,"complexity":13,"max_depth":3,"cc_x_depth":39,"tier":"dense","role":"code"},{"file":"mindmap_design/remediation.py","name":"build_remediation_plan","line":635,"end_line":799,"loc":165,"complexity":12,"max_depth":3,"cc_x_depth":36,"tier":"dense","role":"code"},{"file":"mindmap_design/remediation.py","name":"format_remediation_plan_markdown","line":890,"end_line":973,"loc":84,"complexity":12,"max_depth":3,"cc_x_depth":36,"tier":"dense","role":"code"},{"file":"mindmap_design/docs.py","name":"_write_graph_md","line":100,"end_line":149,"loc":50,"complexity":9,"max_depth":4,"cc_x_depth":36,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._resolve_typed_call_target","line":816,"end_line":858,"loc":43,"complexity":12,"max_depth":3,"cc_x_depth":36,"tier":"dense","role":"code"},{"file":"mindmap_design/config.py","name":"_apply_arch_rules_and_api._parse_dep_rules","line":252,"end_line":282,"loc":31,"complexity":12,"max_depth":3,"cc_x_depth":36,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._parse_python","line":609,"end_line":761,"loc":153,"complexity":7,"max_depth":5,"cc_x_depth":35,"tier":"dense","role":"code"},{"file":"mindmap_design/autospec.py","name":"_build_execution_step","line":499,"end_line":593,"loc":95,"complexity":11,"max_depth":3,"cc_x_depth":33,"tier":"dense","role":"code"},{"file":"mindmap_design/modules.py","name":"check_arch_rules","line":392,"end_line":444,"loc":53,"complexity":11,"max_depth":3,"cc_x_depth":33,"tier":"dense","role":"code"},{"file":"mindmap_design/autospec.py","name":"_rank_key_symbols","line":161,"end_line":205,"loc":45,"complexity":11,"max_depth":3,"cc_x_depth":33,"tier":"dense","role":"code"},{"file":"mindmap_design/config.py","name":"_apply_list_fields","line":150,"end_line":171,"loc":22,"complexity":11,"max_depth":3,"cc_x_depth":33,"tier":"dense","role":"code"},{"file":"mindmap_design/autospec.py","name":"_tour","line":221,"end_line":250,"loc":30,"complexity":8,"max_depth":4,"cc_x_depth":32,"tier":"dense","role":"code"},{"file":"mindmap_design/query/diff.py","name":"_parse_unified_diff","line":41,"end_line":65,"loc":25,"complexity":8,"max_depth":4,"cc_x_depth":32,"tier":"dense","role":"code"},{"file":"mindmap_design/remediation.py","name":"_build_reverse_reachability","line":332,"end_line":353,"loc":22,"complexity":8,"max_depth":4,"cc_x_depth":32,"tier":"dense","role":"code"},{"file":"mindmap_design/render.py","name":"_validate_review_dependencies","line":445,"end_line":494,"loc":50,"complexity":10,"max_depth":3,"cc_x_depth":30,"tier":"dense","role":"code"},{"file":"mindmap_design/modules.py","name":"resolve_scope","line":521,"end_line":568,"loc":48,"complexity":10,"max_depth":3,"cc_x_depth":30,"tier":"dense","role":"code"},{"file":"mindmap_design/query/search.py","name":"format_search_result","line":240,"end_line":280,"loc":41,"complexity":10,"max_depth":3,"cc_x_depth":30,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"_strip_js_comments","line":1695,"end_line":1732,"loc":38,"complexity":10,"max_depth":3,"cc_x_depth":30,"tier":"dense","role":"code"},{"file":"mindmap_design/remediation.py","name":"index_reviews_by_finding_file","line":136,"end_line":171,"loc":36,"complexity":10,"max_depth":3,"cc_x_depth":30,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"_strip_jsonc","line":1831,"end_line":1865,"loc":35,"complexity":10,"max_depth":3,"cc_x_depth":30,"tier":"dense","role":"code"},{"file":"mindmap_design/autospec.py","name":"_build_symbol_call_graph","line":429,"end_line":461,"loc":33,"complexity":10,"max_depth":3,"cc_x_depth":30,"tier":"dense","role":"code"},{"file":"scripts/release_check.py","name":"_check_git_state","line":55,"end_line":87,"loc":33,"complexity":10,"max_depth":3,"cc_x_depth":30,"tier":"dense","role":"code"},{"file":"mindmap_design/flow.py","name":"_finally_escaping_exits","line":424,"end_line":450,"loc":27,"complexity":10,"max_depth":3,"cc_x_depth":30,"tier":"dense","role":"code"},{"file":"mindmap_design/render.py","name":"validate_spec","line":622,"end_line":648,"loc":27,"complexity":10,"max_depth":3,"cc_x_depth":30,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"_encode_python_call","line":1670,"end_line":1692,"loc":23,"complexity":10,"max_depth":3,"cc_x_depth":30,"tier":"dense","role":"code"},{"file":"mindmap_design/docs.py","name":"format_findings","line":1263,"end_line":1335,"loc":73,"complexity":14,"max_depth":2,"cc_x_depth":28,"tier":"dense","role":"code"},{"file":"mindmap_design/mcp_server.py","name":"_halve_largest_nested_list","line":1012,"end_line":1027,"loc":16,"complexity":7,"max_depth":4,"cc_x_depth":28,"tier":"dense","role":"code"},{"file":"mindmap_design/outline.py","name":"_reviews_by_file","line":44,"end_line":59,"loc":16,"complexity":7,"max_depth":4,"cc_x_depth":28,"tier":"dense","role":"code"},{"file":"mindmap_design/autospec.py","name":"build_arch_spec","line":682,"end_line":821,"loc":140,"complexity":13,"max_depth":2,"cc_x_depth":26,"tier":"dense","role":"code"},{"file":"mindmap_design/query/dead_code.py","name":"format_dead_code_candidates","line":643,"end_line":728,"loc":86,"complexity":13,"max_depth":2,"cc_x_depth":26,"tier":"dense","role":"code"},{"file":"mindmap_design/query/dead_code.py","name":"query_dead_code_candidates._effective_callers","line":467,"end_line":492,"loc":26,"complexity":6,"max_depth":4,"cc_x_depth":24,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"_JsFileParser._is_multiline_arrow","line":1525,"end_line":1538,"loc":14,"complexity":6,"max_depth":4,"cc_x_depth":24,"tier":"dense","role":"code"},{"file":"benchmarks/token_bench.py","name":"_grep_repo","line":90,"end_line":101,"loc":12,"complexity":6,"max_depth":4,"cc_x_depth":24,"tier":"dense","role":"code"},{"file":"mindmap_design/modules.py","name":"_disambiguate_module_titles","line":86,"end_line":134,"loc":49,"complexity":11,"max_depth":2,"cc_x_depth":22,"tier":"dense","role":"code"},{"file":"mindmap_design/autospec.py","name":"_build_current_execution_scenarios","line":596,"end_line":679,"loc":84,"complexity":10,"max_depth":2,"cc_x_depth":20,"tier":"dense","role":"code"},{"file":"mindmap_design/mcp_server.py","name":"handle","line":1064,"end_line":1108,"loc":45,"complexity":10,"max_depth":2,"cc_x_depth":20,"tier":"dense","role":"code"},{"file":"mindmap_design/scanner.py","name":"CodeGraph._reuse_cached","line":473,"end_line":513,"loc":41,"complexity":10,"max_depth":2,"cc_x_depth":20,"tier":"dense","role":"code"},{"file":"mindmap_design/query/basic.py","name":"format_callers_result","line":111,"end_line":146,"loc":36,"complexity":10,"max_depth":2,"cc_x_depth":20,"tier":"dense","role":"code"},{"file":"mindmap_design/diagnostics.py","name":"load_audit_findings","line":343,"end_line":363,"loc":21,"complexity":5,"max_depth":4,"cc_x_depth":20,"tier":"dense","role":"code"},{"file":"mindmap_design/query/search.py","name":"_round_robin_files","line":113,"end_line":124,"loc":12,"complexity":5,"max_depth":4,"cc_x_depth":20,"tier":"dense","role":"code"},{"file":"mindmap_design/query/dispatch.py","name":"run_query","line":18,"end_line":49,"loc":32,"complexity":12,"max_depth":1,"cc_x_depth":12,"tier":"dense","role":"code"},{"file":"mindmap_design/query/dispatch.py","name":"format_query_result","line":52,"end_line":74,"loc":23,"complexity":11,"max_depth":1,"cc_x_depth":11,"tier":"dense","role":"code"}],"refactor_summary":{"monolith_loc_threshold":350,"flat_min_loc":170,"counts":{"monolith":0,"dense":99,"flat_long":0,"total":99},"loc_buckets":{"\u003c170":95,"170-349":4,"350+":0},"cc_buckets":["\u003c10","10-19","20-39","40+"],"depth_buckets":["\u003c=3","4-5","6+"],"cc_depth_matrix":{"\u003c10":{"\u003c=3":0,"4-5":13,"6+":0},"10-19":{"\u003c=3":37,"4-5":29,"6+":3},"20-39":{"\u003c=3":2,"4-5":9,"6+":5},"40+":{"\u003c=3":0,"4-5":0,"6+":1}}}};
-    let REVIEWS_DATA = [{"code":"SCAN-01","target":"CodeGraph._resolve_edges","file":"mindmap_design/scanner.py","line":1082,"flag":"","occurrence":null,"verdict":"risk","kind":"","title":"JS barrel re-export BFS uses list.pop(0) at nesting depth 8","explanation":"CodeGraph._resolve_edges walks JS/TS barrel re-exports in an 8-level nested loop using list.pop(0) (CC=21, Depth=8). Extracting a deque helper flattens the edge resolver and makes barrel cycles unit-testable in isolation.","suggestion":"Extract barrel traversal into _follow_js_barrels() backed by collections.deque, dropping nesting depth from 8 to 4.","before":"                        while queue:\n                            cur_barrel, depth = queue.pop(0)","after":"                        self._follow_js_barrels(rel, t, imp, imp_lines, targets, record_line)","resolved_target":"","depends_on":[],"phase":"Phase 1: Core Scanner Simplification"},{"code":"DEAD-01","target":"_collect_ast_evidence","file":"mindmap_design/query/dead_code.py","line":189,"flag":"","occurrence":null,"verdict":"risk","kind":"","title":"Single combined alternation regex \u0026 high branching in AST evidence pass (CC=71, D=8)","explanation":"_collect_ast_evidence is the densest function in the repository (267 LOC, CC=71, Depth=8, CCxD=568) and compiles all zero-call candidate names into one alternation regex, which can slow pre-filtering on monorepos with thousands of candidates.","suggestion":"Pre-filter files via identifier token-set intersection and extract the Python AST visitor into _collect_python_file_evidence().","before":"    token_re = re.compile(r\"\\b(?:\" + \"|\".join(re.escape(n) for n in sorted(cand_names)) + r\"|getattr|__all__)\\b\")","after":"    watch_tokens = cand_names | {'getattr', '__all__'}","resolved_target":"","depends_on":[],"phase":"Phase 2: Large-Repo AST Evidence Decomposition"},{"code":"CLI-01","target":"cmd_report","file":"mindmap_design/cli.py","line":755,"flag":"","occurrence":null,"verdict":"risk","kind":"","title":"Auto-discover sibling static_findings.json next to custom reviews.json paths","explanation":"When mindmap report is invoked with a custom folder's reviews.json (e.g. custom-out/reviews.json) without -g, cmd_report only probes mindmap-out/ under the project root.","suggestion":"Prepend Path(args.reviews).resolve().parent to cand_dirs so coverage ledgers load automatically for custom output directories.","before":"    if eff_root is not None and eff_root.is_dir():\n        default_out = eff_root / \"mindmap-out\"","after":"    rev_parent = Path(args.reviews).resolve().parent\n    if rev_parent.is_dir() and rev_parent not in cand_dirs:\n        cand_dirs.insert(0, rev_parent)","resolved_target":"","depends_on":["SCAN-01","DEAD-01"],"phase":"Phase 3: Standalone Report Auto-Discovery"},{"code":"SCAN-OK-01","target":"iter_source_file_stats","file":"mindmap_design/scanner.py","line":178,"flag":"","occurrence":null,"verdict":"ok","kind":"","title":"Intentional OSError skip on unreadable directories","explanation":"Catching OSError around os.scandir prevents transient or permission-restricted OS folders from aborting full-repository discovery.","suggestion":"","before":"","after":"","resolved_target":"","depends_on":[],"phase":""},{"code":"DEAD-OK-01","target":"_collect_ast_evidence","file":"mindmap_design/query/dead_code.py","line":210,"flag":"","occurrence":null,"verdict":"ok","kind":"","title":"Intentional syntax-error isolation during workspace AST scan","explanation":"Catching SyntaxError/ValueError/RecursionError per file ensures a single malformed Python file in a workspace never crashes dead-code classification.","suggestion":"","before":"","after":"","resolved_target":"","depends_on":[],"phase":""},{"code":"MCP-INFO-01","target":"handle","file":"mindmap_design/mcp_server.py","line":1103,"flag":"","occurrence":null,"verdict":"info","kind":"","title":"In-band MCP isError wrapping preserves stdio server liveness","explanation":"JSON-RPC tools/call converts tool exceptions into structured isError: True responses per MCP specification instead of terminating the stdio process.","suggestion":"","before":"","after":"","resolved_target":"","depends_on":[],"phase":""}];
+    let REPORT_DATA = {"title":"Code Audit","lang":"en","remediation_plan":{"active":true,"lang":"en","total_actionable":3,"steps":[{"step":1,"code":"SCAN-01","verdict":"risk","title":"JS barrel re-export BFS uses list.pop(0) at nesting depth 8","file":"mindmap_design/scanner.py","line":1082,"target":"CodeGraph._resolve_edges","module_id":"core","module_title":"Core Engine","layer_id":"domain","layer_name":"Layer 3: Domain \u0026 Core Logic","role":"hub","file_fan_in":30,"symbol_fan_in":1,"phase":"Phase 1: Core Scanner Simplification","wave":"Phase 1: Core Scanner Simplification","depends_on":[],"structural_prereqs":[],"blocks":["CLI-01","DEAD-01"],"impacted_modules":["interfaces","query","tooling"],"impacted_findings":["CLI-01","DEAD-01"]},{"step":2,"code":"DEAD-01","verdict":"risk","title":"Single combined alternation regex \u0026 high branching in AST evidence pass (CC=71, D=8)","file":"mindmap_design/query/dead_code.py","line":295,"target":"_collect_ast_evidence","module_id":"query","module_title":"Query \u0026 Diagnostics","layer_id":"application","layer_name":"Layer 2: Application \u0026 Services","role":"hub","file_fan_in":5,"symbol_fan_in":1,"phase":"Phase 2: Large-Repo AST Evidence Decomposition","wave":"Phase 2: Large-Repo AST Evidence Decomposition","depends_on":[],"structural_prereqs":["SCAN-01"],"blocks":["CLI-01"],"impacted_modules":["interfaces","tooling"],"impacted_findings":["CLI-01"]},{"step":3,"code":"CLI-01","verdict":"risk","title":"Auto-discover sibling static_findings.json next to custom reviews.json paths","file":"mindmap_design/cli.py","line":798,"target":"cmd_report","module_id":"interfaces","module_title":"CLI \u0026 MCP Server","layer_id":"presentation","layer_name":"Layer 1: Presentation \u0026 Entry Points","role":"hub","file_fan_in":19,"symbol_fan_in":0,"phase":"Phase 3: Standalone Report Auto-Discovery","wave":"Phase 3: Standalone Report Auto-Discovery","depends_on":["SCAN-01","DEAD-01"],"structural_prereqs":[],"blocks":[],"impacted_modules":["tooling"],"impacted_findings":[]}],"impact_matrix":[{"code":"SCAN-01","step":1,"module_id":"core","module_title":"Core Engine","target":"CodeGraph._resolve_edges","role":"hub","file_fan_in":30,"symbol_fan_in":1,"impacted_modules":["interfaces","query","tooling"],"impacted_findings":["CLI-01","DEAD-01"]},{"code":"DEAD-01","step":2,"module_id":"query","module_title":"Query \u0026 Diagnostics","target":"_collect_ast_evidence","role":"hub","file_fan_in":5,"symbol_fan_in":1,"impacted_modules":["interfaces","tooling"],"impacted_findings":["CLI-01"]},{"code":"CLI-01","step":3,"module_id":"interfaces","module_title":"CLI \u0026 MCP Server","target":"cmd_report","role":"hub","file_fan_in":19,"symbol_fan_in":0,"impacted_modules":["tooling"],"impacted_findings":[]}],"side_effect_shadows":[],"phases":[{"name":"Phase 1: Core Scanner Simplification","count":1,"codes":["SCAN-01"],"steps":[{"step":1,"code":"SCAN-01","verdict":"risk","title":"JS barrel re-export BFS uses list.pop(0) at nesting depth 8","file":"mindmap_design/scanner.py","line":1082,"target":"CodeGraph._resolve_edges","module_id":"core","module_title":"Core Engine","layer_id":"domain","layer_name":"Layer 3: Domain \u0026 Core Logic","role":"hub","file_fan_in":30,"symbol_fan_in":1,"phase":"Phase 1: Core Scanner Simplification","wave":"Phase 1: Core Scanner Simplification","depends_on":[],"structural_prereqs":[],"blocks":["CLI-01","DEAD-01"],"impacted_modules":["interfaces","query","tooling"],"impacted_findings":["CLI-01","DEAD-01"]}]},{"name":"Phase 2: Large-Repo AST Evidence Decomposition","count":1,"codes":["DEAD-01"],"steps":[{"step":2,"code":"DEAD-01","verdict":"risk","title":"Single combined alternation regex \u0026 high branching in AST evidence pass (CC=71, D=8)","file":"mindmap_design/query/dead_code.py","line":295,"target":"_collect_ast_evidence","module_id":"query","module_title":"Query \u0026 Diagnostics","layer_id":"application","layer_name":"Layer 2: Application \u0026 Services","role":"hub","file_fan_in":5,"symbol_fan_in":1,"phase":"Phase 2: Large-Repo AST Evidence Decomposition","wave":"Phase 2: Large-Repo AST Evidence Decomposition","depends_on":[],"structural_prereqs":["SCAN-01"],"blocks":["CLI-01"],"impacted_modules":["interfaces","tooling"],"impacted_findings":["CLI-01"]}]},{"name":"Phase 3: Standalone Report Auto-Discovery","count":1,"codes":["CLI-01"],"steps":[{"step":3,"code":"CLI-01","verdict":"risk","title":"Auto-discover sibling static_findings.json next to custom reviews.json paths","file":"mindmap_design/cli.py","line":798,"target":"cmd_report","module_id":"interfaces","module_title":"CLI \u0026 MCP Server","layer_id":"presentation","layer_name":"Layer 1: Presentation \u0026 Entry Points","role":"hub","file_fan_in":19,"symbol_fan_in":0,"phase":"Phase 3: Standalone Report Auto-Discovery","wave":"Phase 3: Standalone Report Auto-Discovery","depends_on":["SCAN-01","DEAD-01"],"structural_prereqs":[],"blocks":[],"impacted_modules":["tooling"],"impacted_findings":[]}]}],"mermaid":"flowchart TD\n  F_1_SCAN_01[\"1. SCAN-01 (🔴 HUB)\\nCodeGraph._resolve_edges\"]\n  F_2_DEAD_01[\"2. DEAD-01 (🔴 HUB)\\n_collect_ast_evidence\"]\n  F_3_CLI_01[\"3. CLI-01 (🔴 HUB)\\ncmd_report\"]\n  F_1_SCAN_01 --\u003e F_3_CLI_01\n  F_2_DEAD_01 --\u003e F_3_CLI_01\n  F_1_SCAN_01 -.-\u003e F_2_DEAD_01"},"unexplained_findings":[],"cycles":{"module_cycles":[],"file_cycles":[]},"arch_violations":[],"dead_code":{"summary":{"unreferenced":0,"test_only":0,"dynamic_or_callback":29},"unreferenced":[],"test_only":[]},"coverage":{"status":"complete","bug_risk_total":0,"explained":0,"actionable":0,"intentional":0,"info":0,"unexplained":0,"high_swallowed_unexplained":0,"coverage_pct":100.0,"maintainability_total":0,"by_flag":[]},"refactor_candidates":[],"refactor_summary":null};
+    let REVIEWS_DATA = [{"code":"SCAN-01","target":"CodeGraph._resolve_edges","file":"mindmap_design/scanner.py","line":1082,"flag":"","occurrence":null,"verdict":"risk","kind":"","title":"JS barrel re-export BFS uses list.pop(0) at nesting depth 8","explanation":"CodeGraph._resolve_edges walks JS/TS barrel re-exports in an 8-level nested loop using list.pop(0) (CC=21, Depth=8). Extracting a deque helper flattens the edge resolver and makes barrel cycles unit-testable in isolation.","suggestion":"Extract barrel traversal into _follow_js_barrels() backed by collections.deque, dropping nesting depth from 8 to 4.","before":"                        while queue:\n                            cur_barrel, depth = queue.pop(0)","after":"                        self._follow_js_barrels(rel, t, imp, imp_lines, targets, record_line)","resolved_target":"","depends_on":[],"phase":"Phase 1: Core Scanner Simplification"},{"code":"DEAD-01","target":"_collect_ast_evidence","file":"mindmap_design/query/dead_code.py","line":295,"flag":"","occurrence":null,"verdict":"risk","kind":"","title":"Single combined alternation regex \u0026 high branching in AST evidence pass (CC=71, D=8)","explanation":"_collect_ast_evidence is the densest function in the repository (267 LOC, CC=71, Depth=8, CCxD=568) and compiles all zero-call candidate names into one alternation regex, which can slow pre-filtering on monorepos with thousands of candidates.","suggestion":"Pre-filter files via identifier token-set intersection and extract the Python AST visitor into _collect_python_file_evidence().","before":"    token_re = re.compile(r\"\\b(?:\" + \"|\".join(re.escape(n) for n in sorted(cand_names)) + r\"|getattr|__all__)\\b\")","after":"    watch_tokens = cand_names | {'getattr', '__all__'}","resolved_target":"","depends_on":[],"phase":"Phase 2: Large-Repo AST Evidence Decomposition"},{"code":"CLI-01","target":"cmd_report","file":"mindmap_design/cli.py","line":798,"flag":"","occurrence":null,"verdict":"risk","kind":"","title":"Auto-discover sibling static_findings.json next to custom reviews.json paths","explanation":"When mindmap report is invoked with a custom folder's reviews.json (e.g. custom-out/reviews.json) without -g, cmd_report only probes mindmap-out/ under the project root.","suggestion":"Prepend Path(args.reviews).resolve().parent to cand_dirs so coverage ledgers load automatically for custom output directories.","before":"    if eff_root is not None and eff_root.is_dir():\n        default_out = eff_root / \"mindmap-out\"","after":"    rev_parent = Path(args.reviews).resolve().parent\n    if rev_parent.is_dir() and rev_parent not in cand_dirs:\n        cand_dirs.insert(0, rev_parent)","resolved_target":"","depends_on":["SCAN-01","DEAD-01"],"phase":"Phase 3: Standalone Report Auto-Discovery"},{"code":"SCAN-OK-01","target":"iter_source_file_stats","file":"mindmap_design/scanner.py","line":178,"flag":"","occurrence":null,"verdict":"ok","kind":"","title":"Intentional OSError skip on unreadable directories","explanation":"Catching OSError around os.scandir prevents transient or permission-restricted OS folders from aborting full-repository discovery.","suggestion":"","before":"","after":"","resolved_target":"","depends_on":[],"phase":""},{"code":"DEAD-OK-01","target":"_collect_ast_evidence","file":"mindmap_design/query/dead_code.py","line":334,"flag":"","occurrence":null,"verdict":"ok","kind":"","title":"Intentional syntax-error isolation during workspace AST scan","explanation":"Catching SyntaxError/ValueError/RecursionError per file ensures a single malformed Python file in a workspace never crashes dead-code classification.","suggestion":"","before":"","after":"","resolved_target":"","depends_on":[],"phase":""},{"code":"MCP-INFO-01","target":"handle","file":"mindmap_design/mcp_server.py","line":1128,"flag":"","occurrence":null,"verdict":"info","kind":"","title":"In-band MCP isError wrapping preserves stdio server liveness","explanation":"JSON-RPC tools/call converts tool exceptions into structured isError: True responses per MCP specification instead of terminating the stdio process.","suggestion":"","before":"","after":"","resolved_target":"","depends_on":[],"phase":""}];
 
     const I18N = {
       en: {
@@ -491,13 +572,42 @@
         kpi_risks: "🟡 Medium Risks",
         kpi_ok: "✅ Verified Safe (ok)",
         kpi_unexp: "❓ Unexplained Candidates",
+        kpi_dead: "🧹 Dead Code",
+        kpi_dead_ver: "🧹 Verified Dead Code",
+        kpi_dead_ver_plus: "🧹 Verified Dead Code (+{n} candidates)",
+        kpi_dead_cand: "🧹 Dead-Code Candidates (AST)",
         kpi_mono: "🧱 Deep Monoliths (350+ LOC)",
         f_all: "All Sections",
         f_actionable: "🔴/🟡 Bugs & Risks",
         f_ok: "✅ Intentional (ok)",
         f_unexp: "❓ Unexplained",
+        f_dead: "🧹 Dead Code",
         f_plan: "⚠️ Fix Order & Shadows",
         f_ref: "🧱 Refactor & Health",
+        page_size_lbl: "Per page:",
+        page_all: "All",
+        pager_range: "{start}–{end} of {total}",
+        pager_page: "Page {p} / {pages}",
+        pager_prev: "« Prev",
+        pager_next: "Next »",
+        dead_h: "🧹 Dead Code & Test-Only Symbols",
+        dead_note_tpl: "{u} truly unreferenced · {t} test-only ({d} live dynamic/callback symbols excluded via AST). Verify external config/.ui bindings before deleting public symbols.",
+        dead_note_status: " · {v} AI-verified · {c} unreviewed candidate(s)",
+        dead_note_ok: " · {ok} intentional/live (ok) excluded",
+        dead_note_rev: "{n} verified dead-code entry/entries recorded.",
+        dead_all: "All",
+        dead_unref: "🔴 Unreferenced",
+        dead_test: "🟡 Test-Only",
+        dead_verified: "✅ AI Verified",
+        dead_unrev: "❓ Unreviewed",
+        dead_cols: ["Symbol", "Tier / Status", "Location", "Evidence / Notes"],
+        dead_empty: "No dead-code candidates in this filter.",
+        dead_priv: "private",
+        dead_pub: "public",
+        dead_reexp: "re-export only: ",
+        dead_tcall: "test callers: ",
+        dead_ai_badge: "✅ AI Verified",
+        dead_cand_badge: "❓ Candidate",
         shadows_h: "⚠️ Post-Fix Side-Effect Shadows (Upstream Exception Swallowing)",
         shadows_note: "Upstream callers wrapping planned fixes in silent exception/exit blocks — re-verify even if previously marked ok.",
         shadows_cols: ["Fix Target", "Upstream Caller", "Caller Signal", "Note"],
@@ -554,13 +664,42 @@
         kpi_risks: "🟡 Orta Riskler",
         kpi_ok: "✅ Bilinçli Tasarım (ok)",
         kpi_unexp: "❓ Açıklanmamış Adaylar",
+        kpi_dead: "🧹 Ölü Kod",
+        kpi_dead_ver: "🧹 Doğrulanmış Ölü Kod",
+        kpi_dead_ver_plus: "🧹 Doğrulanmış Ölü Kod (+{n} aday)",
+        kpi_dead_cand: "🧹 Ölü Kod Adayı (AST)",
         kpi_mono: "🧱 Derin Monolit (350+ Satır)",
         f_all: "Tüm Bölümler",
         f_actionable: "🔴/🟡 Hata & Risk",
         f_ok: "✅ Bilinçli (ok)",
         f_unexp: "❓ Açıklanmamış",
+        f_dead: "🧹 Ölü Kod",
         f_plan: "⚠️ Düzeltme Sırası & Yan Etki",
         f_ref: "🧱 Refaktör & Mimari",
+        page_size_lbl: "Sayfa:",
+        page_all: "Tümü",
+        pager_range: "{start}–{end} / {total}",
+        pager_page: "Sayfa {p} / {pages}",
+        pager_prev: "« Önceki",
+        pager_next: "Sonraki »",
+        dead_h: "🧹 Ölü Kod ve Yalnızca Testte Çağrılan Semboller",
+        dead_note_tpl: "{u} hiç çağrılmayan · {t} yalnızca testte ({d} canlı dinamik/callback sembol AST kanıtıyla elendi). Açık sembolleri silmeden önce dış config/.ui bağlantılarını doğrulayın.",
+        dead_note_status: " · {v} AI doğrulamalı · {c} incelenmemiş aday",
+        dead_note_ok: " · {ok} bilinçli/canlı (ok) elendi",
+        dead_note_rev: "{n} doğrulanmış ölü kod kaydı listeleniyor.",
+        dead_all: "Tümü",
+        dead_unref: "🔴 Hiç Çağrılmayan",
+        dead_test: "🟡 Yalnız Testte",
+        dead_verified: "✅ AI Doğrulamalı",
+        dead_unrev: "❓ İncelenmemiş Aday",
+        dead_cols: ["Sembol", "Sınıf / Durum", "Konum", "Kanıt / Açıklama"],
+        dead_empty: "Bu filtrede ölü kod adayı yok.",
+        dead_priv: "iç/_private",
+        dead_pub: "açık/public",
+        dead_reexp: "yalnız re-export: ",
+        dead_tcall: "test çağıranları: ",
+        dead_ai_badge: "✅ AI Doğrulamalı",
+        dead_cand_badge: "❓ Aday",
         shadows_h: "⚠️ Güncelleme Sonrası Yan Etki Gölgeleri (Üst Katman Hata Yutma)",
         shadows_note: "Düzeltilecek hedefleri sessiz istisna/çıkış bloğu içinde çağıran üst fonksiyonlar — daha önce ok verilmiş olsa bile yeniden doğrulayın.",
         shadows_cols: ["Düzeltilen Hedef", "Üst Çağıran", "Yakalayıcı Uyarı", "Yan Etki Notu"],
@@ -613,9 +752,193 @@
 
     let activeSectionFilter = "all";
     let activeRefTier = "monolith";
+    let activeDeadTier = "all";
+    let pageSize = 25;
+    let sectionPages = { plan: 1, actionable: 1, ok: 1, unexp: 1, refactor: 1, dead: 1 };
     let searchQuery = "";
     let scopedFiles = [];
     let scopedLabel = "";
+
+    function resetPages() {
+      sectionPages = { plan: 1, actionable: 1, ok: 1, unexp: 1, refactor: 1, dead: 1 };
+    }
+
+    function paginateItems(secKey, items, onPageChange) {
+      if (!pageSize || pageSize <= 0 || items.length <= pageSize) {
+        return { slice: items, pagerEl: null };
+      }
+      const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+      const cur = Math.min(totalPages, Math.max(1, Number(sectionPages[secKey]) || 1));
+      sectionPages[secKey] = cur;
+      const startIdx = (cur - 1) * pageSize;
+      const slice = items.slice(startIdx, startIdx + pageSize);
+
+      const bar = document.createElement("div");
+      bar.className = "pager-bar";
+      bar.dataset.pager = secKey;
+      const rangeSpan = document.createElement("span");
+      rangeSpan.textContent = L.pager_range
+        .replace("{start}", String(startIdx + 1))
+        .replace("{end}", String(startIdx + slice.length))
+        .replace("{total}", String(items.length));
+      bar.appendChild(rangeSpan);
+
+      const ctrls = document.createElement("div");
+      ctrls.className = "pager-controls";
+      const prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "pager-btn";
+      prevBtn.textContent = L.pager_prev;
+      prevBtn.disabled = cur <= 1;
+      prevBtn.addEventListener("click", () => {
+        sectionPages[secKey] = cur - 1;
+        (onPageChange || renderAll)();
+      });
+
+      const pageSpan = document.createElement("span");
+      pageSpan.textContent = L.pager_page
+        .replace("{p}", String(cur))
+        .replace("{pages}", String(totalPages));
+
+      const nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "pager-btn";
+      nextBtn.textContent = L.pager_next;
+      nextBtn.disabled = cur >= totalPages;
+      nextBtn.addEventListener("click", () => {
+        sectionPages[secKey] = cur + 1;
+        (onPageChange || renderAll)();
+      });
+
+      ctrls.appendChild(prevBtn);
+      ctrls.appendChild(pageSpan);
+      ctrls.appendChild(nextBtn);
+      bar.appendChild(ctrls);
+      return { slice, pagerEl: bar };
+    }
+
+    const _CFG_FLAGS = new Set([
+      "UNREACHABLE_CODE", "INFINITE_LOOP_RISK", "FINALLY_OVERRIDES_EXIT",
+      "SWALLOWED_EXCEPTION", "INCONSISTENT_RETURN", "MUTABLE_DEFAULT_ARG",
+      "DEEP_NESTING", "HIGH_COMPLEXITY",
+    ]);
+
+    function isDeadCodeReview(r) {
+      if (!r || typeof r !== "object") return false;
+      const code = String(r.code || "").trim().toUpperCase();
+      const flag = String(r.flag || "").trim().toUpperCase();
+      const kind = String(r.kind || r.category || "").trim().toLowerCase();
+      const verdict = String(r.verdict || "").trim().toLowerCase();
+      if (verdict === "dead_code" || kind.startsWith("dead_code")) return true;
+      if (flag === "DEAD_CODE" || flag === "UNREFERENCED" || flag === "TEST_ONLY") return true;
+      if (verdict === "bug" || verdict === "risk") return false;
+      return /^(?:DEAD[-_](?:UNREF|TEST|CODE)|UNREF[-_]|TEST[-_]ONLY)/.test(code);
+    }
+
+    function collectDeadCodeItems(reviews) {
+      const dc = (REPORT_DATA && REPORT_DATA.dead_code) || null;
+      const revsByFile = new Map();
+      reviews.forEach(r => {
+        if (!isDeadCodeReview(r)) return;
+        const nf = normRepPath(r.file);
+        if (!nf) return;
+        const flagUp = String(r.flag || "").trim().toUpperCase();
+        if (flagUp && _CFG_FLAGS.has(flagUp)) return;
+        if (!revsByFile.has(nf)) revsByFile.set(nf, []);
+        revsByFile.get(nf).push(r);
+      });
+
+      const consumedRevs = new Set();
+      const items = [];
+      let dismissedOkCount = 0;
+      const staticList = dc
+        ? [
+            ...(Array.isArray(dc.unreferenced) ? dc.unreferenced.map(c => ({ ...c, classification: "unreferenced" })) : []),
+            ...(Array.isArray(dc.test_only) ? dc.test_only.map(c => ({ ...c, classification: "test_only" })) : []),
+          ]
+        : [];
+
+      staticList.forEach(c => {
+        const nf = normRepPath(c.file);
+        const cands = revsByFile.get(nf) || [];
+        const qual = String(c.name || "").toLowerCase();
+        const bare = qual.includes(".") ? qual.split(".").pop() : qual;
+        const cLine = Number(c.line) || 0;
+        let hit = null;
+        for (const r of cands) {
+          const rt = String(r.resolved_target || r.target || "").trim().toLowerCase();
+          const rl = Number(r.line) || 0;
+          const matched = rt
+            ? (rt === qual || rt === bare || rt.endsWith("." + qual) || qual.endsWith("." + rt))
+            : (cLine > 0 && rl === cLine);
+          if (matched) {
+            hit = r;
+            break;
+          }
+        }
+        if (hit) {
+          consumedRevs.add(hit);
+          if (String(hit.verdict || "").toLowerCase() === "ok") {
+            dismissedOkCount += 1;
+            return;
+          }
+        }
+        items.push({
+          symbol_id: c.symbol_id || (c.file && c.name ? `${c.file}::${c.name}` : ""),
+          name: c.name || "",
+          kind: c.kind || "function",
+          file: c.file || "",
+          line: cLine,
+          is_private: Boolean(c.is_private),
+          classification: c.classification === "test_only" ? "test_only" : "unreferenced",
+          test_callers: Array.isArray(c.test_callers) ? c.test_callers : [],
+          reexported_in: Array.isArray(c.reexported_in) ? c.reexported_in : [],
+          verified: Boolean(hit),
+          review_code: hit ? String(hit.code || "") : "",
+          explanation: hit ? String(hit.explanation || hit.title || "") : "",
+          suggestion: hit ? String(hit.suggestion || "") : "",
+        });
+      });
+
+      reviews.forEach(r => {
+        if (!isDeadCodeReview(r) || consumedRevs.has(r)) {
+          return;
+        }
+        if (String(r.verdict || "").toLowerCase() === "ok") {
+          dismissedOkCount += 1;
+          return;
+        }
+        const codeUp = String(r.code || "").toUpperCase();
+        const flagUp = String(r.flag || "").toUpperCase();
+        const tier = (flagUp === "TEST_ONLY" || codeUp.includes("TEST")) ? "test_only" : "unreferenced";
+        const tgt = String(r.resolved_target || r.target || r.title || r.code || "");
+        const bare = tgt.includes(".") ? tgt.split(".").pop() : tgt;
+        items.push({
+          symbol_id: (r.file && tgt) ? `${r.file}::${tgt}` : "",
+          name: tgt,
+          kind: tgt.includes(".") ? "method" : "function",
+          file: r.file || "",
+          line: Number(r.line) || 0,
+          is_private: bare.startsWith("_"),
+          classification: tier,
+          test_callers: [],
+          reexported_in: [],
+          verified: true,
+          review_code: String(r.code || ""),
+          explanation: String(r.explanation || r.title || ""),
+          suggestion: String(r.suggestion || ""),
+        });
+      });
+
+      items.sort((a, b) => {
+        if (a.verified !== b.verified) return a.verified ? -1 : 1;
+        if (a.classification !== b.classification) return a.classification === "unreferenced" ? -1 : 1;
+        if (a.is_private !== b.is_private) return a.is_private ? -1 : 1;
+        return String(a.file).localeCompare(String(b.file)) || (a.line - b.line);
+      });
+      items.dismissedOkCount = dismissedOkCount;
+      return items;
+    }
 
     function normRepPath(p) {
       return String(p || "").replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
@@ -687,15 +1010,23 @@
     function buildReviewPrompt() {
       const cov = (REPORT_DATA && REPORT_DATA.coverage) || {};
       const unexp = Number(cov.unexplained) || 0;
+      const deadItems = collectDeadCodeItems(Array.isArray(REVIEWS_DATA) ? REVIEWS_DATA : []);
+      const unrevDead = deadItems.filter(d => !d.verified).length;
       const byFlag = (cov.by_flag || [])
         .filter(r => r.unexplained > 0)
         .map(r => `- ${r.code}: ${r.unexplained} unexplained (total ${r.total})`)
         .join("\n");
-      return [
+      const lines = [
         `Inspect every remaining unexplained static bug-risk candidate (${unexp} remaining — zero sampling):`,
         byFlag || "- Query mindmap_findings(unreviewed_only=True, offset=0, limit=50)",
-        "Workflow: Page through mindmap_findings(unreviewed_only=True, reviews='reviews.json', offset=0, limit=50) starting with swallow_risk='high', read real source lines via mindmap_review_context, write grounded verdicts (bug / risk / ok with verbatim 'before' on bug/risk) to reviews.json, and rebuild with --reviews reviews.json --strict-reviews --plan.",
-      ].join("\n");
+      ];
+      if (unrevDead > 0) {
+        lines.push(`- Dead-code AST candidates still unreviewed: ${unrevDead} -> page via mindmap_query(kind='dead_code', reviews='reviews.json', unreviewed_only=True, offset=0, limit=100)`);
+      }
+      lines.push(
+        "Workflow: Page through mindmap_findings(unreviewed_only=True, reviews='reviews.json', offset=0, limit=50) starting with swallow_risk='high', read real source lines via mindmap_review_context, write grounded verdicts (bug / risk / ok with verbatim 'before' on bug/risk; DEAD-UNREF/DEAD-TEST/DEAD-OK for dead code) to reviews.json, and rebuild with --reviews reviews.json --strict-reviews --plan."
+      );
+      return lines.join("\n");
     }
 
     function makeLocButton(file, line, symbolId, targetName, opts = {}) {
@@ -756,6 +1087,7 @@
         b.textContent = lbl;
         b.addEventListener("click", () => {
           activeRefTier = key;
+          sectionPages.refactor = 1;
           renderScatterAndRefactorTable();
         });
         pillsEl.appendChild(b);
@@ -825,6 +1157,11 @@
         wrap.appendChild(emp);
         return;
       }
+      const { slice: refSlice, pagerEl: refPager } = paginateItems(
+        "refactor",
+        filtered,
+        renderScatterAndRefactorTable
+      );
       const tbl = document.createElement("table");
       tbl.className = "rep-table";
       const thead = document.createElement("thead");
@@ -837,7 +1174,7 @@
       thead.appendChild(htr);
       tbl.appendChild(thead);
       const tbody = document.createElement("tbody");
-      filtered.slice(0, 80).forEach(c => {
+      refSlice.forEach(c => {
         const tr = document.createElement("tr");
         if (inStudio) {
           tr.className = "is-clickable";
@@ -876,6 +1213,145 @@
       });
       tbl.appendChild(tbody);
       wrap.appendChild(tbl);
+      if (refPager) wrap.appendChild(refPager);
+    }
+
+    function renderDeadCodeSection(deadItems) {
+      const dc = (REPORT_DATA && REPORT_DATA.dead_code) || null;
+      const summary = (dc && dc.summary) || {};
+      const pillsEl = document.getElementById("deadTierPills");
+      const wrap = document.getElementById("wrapDeadCode");
+      if (!pillsEl || !wrap) return;
+
+      const unrefCount = deadItems.filter(d => d.classification === "unreferenced").length;
+      const testCount = deadItems.filter(d => d.classification === "test_only").length;
+      const verCount = deadItems.filter(d => d.verified).length;
+      const unrevCount = deadItems.length - verCount;
+      const dismissedOkCount = Number(deadItems.dismissedOkCount) || 0;
+      const dynCount = Number(summary.dynamic_or_callback) || 0;
+
+      document.getElementById("hdrDeadCode").textContent = `${L.dead_h} (${deadItems.length})`;
+      let deadNote = dc
+        ? L.dead_note_tpl
+            .replace("{u}", String(unrefCount))
+            .replace("{t}", String(testCount))
+            .replace("{d}", String(dynCount))
+        : L.dead_note_rev.replace("{n}", String(deadItems.length));
+      if (dc && (verCount > 0 || dismissedOkCount > 0)) {
+        deadNote += L.dead_note_status
+          .replace("{v}", String(verCount))
+          .replace("{c}", String(unrevCount));
+        if (dismissedOkCount > 0) {
+          deadNote += L.dead_note_ok.replace("{ok}", String(dismissedOkCount));
+        }
+      }
+      document.getElementById("noteDeadCode").textContent = deadNote;
+
+      pillsEl.textContent = "";
+      const pillDefs = [
+        ["all", `${L.dead_all} (${deadItems.length})`],
+        ["unreferenced", `${L.dead_unref} (${unrefCount})`],
+        ["test_only", `${L.dead_test} (${testCount})`],
+      ];
+      if (verCount > 0) {
+        pillDefs.push(["verified", `${L.dead_verified} (${verCount})`]);
+      }
+      if (verCount > 0 && unrevCount > 0) {
+        pillDefs.push(["unreviewed", `${L.dead_unrev} (${unrevCount})`]);
+      }
+      pillDefs.forEach(([key, lbl]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "filter-pill" + (activeDeadTier === key ? " is-active" : "");
+        b.textContent = lbl;
+        b.addEventListener("click", () => {
+          activeDeadTier = key;
+          sectionPages.dead = 1;
+          renderDeadCodeSection(deadItems);
+        });
+        pillsEl.appendChild(b);
+      });
+
+      const filtered = deadItems.filter(d => {
+        if (activeDeadTier === "unreferenced" && d.classification !== "unreferenced") return false;
+        if (activeDeadTier === "test_only" && d.classification !== "test_only") return false;
+        if (activeDeadTier === "verified" && !d.verified) return false;
+        if (activeDeadTier === "unreviewed" && d.verified) return false;
+        return matchesSearch(
+          [d.review_code, d.name, d.file, d.kind, d.explanation, d.suggestion, ...(d.test_callers || [])],
+          d.file
+        );
+      });
+
+      wrap.textContent = "";
+      if (!filtered.length) {
+        const emp = document.createElement("div");
+        emp.className = "empty-note";
+        emp.textContent = L.dead_empty;
+        wrap.appendChild(emp);
+        return;
+      }
+
+      const { slice, pagerEl } = paginateItems("dead", filtered, () => renderDeadCodeSection(deadItems));
+      const tbl = document.createElement("table");
+      tbl.className = "rep-table";
+      const thead = document.createElement("thead");
+      const htr = document.createElement("tr");
+      L.dead_cols.forEach(h => {
+        const th = document.createElement("th");
+        th.textContent = h;
+        htr.appendChild(th);
+      });
+      thead.appendChild(htr);
+      tbl.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      slice.forEach(d => {
+        const tr = document.createElement("tr");
+        const symTd = document.createElement("td");
+        const symLbl = d.review_code ? `${d.review_code} · ${d.name}` : d.name;
+        const visTxt = d.is_private ? L.dead_priv : L.dead_pub;
+        symTd.textContent = `${symLbl} (${d.kind}, ${visTxt})`;
+        tr.appendChild(symTd);
+
+        const tierTd = document.createElement("td");
+        const tierBadge = document.createElement("span");
+        tierBadge.className = "badge " + (d.classification === "unreferenced" ? "badge-red" : "badge-amber");
+        tierBadge.textContent = d.classification === "unreferenced" ? L.dead_unref : L.dead_test;
+        tierTd.appendChild(tierBadge);
+        if (d.verified) {
+          const vb = document.createElement("span");
+          vb.className = "badge badge-green";
+          vb.style.marginLeft = "5px";
+          vb.textContent = L.dead_ai_badge;
+          tierTd.appendChild(vb);
+        } else {
+          const cb = document.createElement("span");
+          cb.className = "badge";
+          cb.style.marginLeft = "5px";
+          cb.textContent = L.dead_cand_badge;
+          tierTd.appendChild(cb);
+        }
+        tr.appendChild(tierTd);
+
+        const locTd = document.createElement("td");
+        locTd.appendChild(makeLocButton(d.file, d.line, d.symbol_id, d.name, { openReviews: d.verified }));
+        tr.appendChild(locTd);
+
+        const noteTd = document.createElement("td");
+        const notes = [];
+        if (d.explanation) notes.push(d.explanation);
+        if (d.suggestion) notes.push(L.fix_prefix + d.suggestion);
+        if (d.test_callers && d.test_callers.length) notes.push(L.dead_tcall + d.test_callers.join(", "));
+        if (d.reexported_in && d.reexported_in.length) notes.push(L.dead_reexp + d.reexported_in.join(", "));
+        noteTd.textContent = notes.join(" · ") || "—";
+        tr.appendChild(noteTd);
+
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      wrap.appendChild(tbl);
+      if (pagerEl) wrap.appendChild(pagerEl);
     }
 
     function renderAll() {
@@ -893,10 +1369,14 @@
 
       const sevOrder = { bug: 0, risk: 1, info: 2 };
       const actionable = reviews
-        .filter(r => r.verdict !== "ok")
+        .filter(r => r.verdict !== "ok" && !isDeadCodeReview(r))
         .slice()
         .sort((a, b) => (sevOrder[a.verdict] ?? 2) - (sevOrder[b.verdict] ?? 2));
       const intentional = reviews.filter(r => r.verdict === "ok");
+      const deadItems = collectDeadCodeItems(reviews);
+      const verDeadCount = deadItems.filter(d => d.verified).length;
+      const unrevDeadCount = deadItems.length - verDeadCount;
+      const hasDeadSection = Boolean((REPORT_DATA && REPORT_DATA.dead_code) || deadItems.length > 0 || Number(deadItems.dismissedOkCount) > 0);
       const bugCount = actionable.filter(r => r.verdict === "bug").length;
       const riskCount = actionable.filter(r => r.verdict === "risk").length;
 
@@ -932,13 +1412,28 @@
       // KPI cards
       const kpiGrid = document.getElementById("kpiGrid");
       kpiGrid.textContent = "";
-      [
+      const kpiDefs = [
         [bugCount, L.kpi_bugs, "val-red", "actionable"],
         [riskCount, L.kpi_risks, "val-amber", "actionable"],
         [intentional.length, L.kpi_ok, "val-green", "ok"],
         [unexpCount, L.kpi_unexp, unexpCount > 0 ? "val-amber" : "val-green", "unexp"],
-        [Number(refCounts.monolith) || 0, L.kpi_mono, "val-accent", "ref"],
-      ].forEach(([val, lbl, cls, targetFilter]) => {
+      ];
+      if (hasDeadSection) {
+        let deadKpiVal = deadItems.length;
+        let deadKpiLbl = L.kpi_dead;
+        if (verDeadCount > 0) {
+          deadKpiVal = verDeadCount;
+          deadKpiLbl = unrevDeadCount > 0
+            ? L.kpi_dead_ver_plus.replace("{n}", String(unrevDeadCount))
+            : L.kpi_dead_ver;
+        } else if (REPORT_DATA && REPORT_DATA.dead_code && unrevDeadCount > 0) {
+          deadKpiVal = unrevDeadCount;
+          deadKpiLbl = L.kpi_dead_cand;
+        }
+        kpiDefs.push([deadKpiVal, deadKpiLbl, deadItems.length > 0 ? "val-amber" : "val-green", "dead"]);
+      }
+      kpiDefs.push([Number(refCounts.monolith) || 0, L.kpi_mono, "val-accent", "ref"]);
+      kpiDefs.forEach(([val, lbl, cls, targetFilter]) => {
         const card = document.createElement("div");
         card.className = "kpi-card";
         const vEl = document.createElement("div");
@@ -959,14 +1454,20 @@
       // Filter pills
       const pillsWrap = document.getElementById("filterPills");
       pillsWrap.textContent = "";
-      [
+      const sectionPills = [
         ["all", L.f_all],
         ["actionable", `${L.f_actionable} (${actionable.length})`],
         ["ok", `${L.f_ok} (${intentional.length})`],
         ["unexp", `${L.f_unexp} (${unexpCount})`],
-        ["plan", L.f_plan],
-        ["ref", L.f_ref],
-      ].forEach(([key, lbl]) => {
+      ];
+      if (hasDeadSection) {
+        const deadPillCount = (verDeadCount > 0 && unrevDeadCount > 0)
+          ? `${verDeadCount} + ${unrevDeadCount}`
+          : String(deadItems.length);
+        sectionPills.push(["dead", `${L.f_dead} (${deadPillCount})`]);
+      }
+      sectionPills.push(["plan", L.f_plan], ["ref", L.f_ref]);
+      sectionPills.forEach(([key, lbl]) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "filter-pill" + (activeSectionFilter === key ? " is-active" : "");
@@ -1052,6 +1553,7 @@
         document.getElementById("notePlan").textContent = L.plan_note;
         const wrap = document.getElementById("wrapPlan");
         wrap.textContent = "";
+        const { slice: planSlice, pagerEl: planPager } = paginateItems("plan", planSteps);
         const tbl = document.createElement("table");
         tbl.className = "rep-table";
         const thead = document.createElement("thead");
@@ -1064,7 +1566,7 @@
         thead.appendChild(htr);
         tbl.appendChild(thead);
         const tbody = document.createElement("tbody");
-        planSteps.forEach(s => {
+        planSlice.forEach(s => {
           const tr = document.createElement("tr");
           [
             String(s.step),
@@ -1100,6 +1602,7 @@
         });
         tbl.appendChild(tbody);
         wrap.appendChild(tbl);
+        if (planPager) wrap.appendChild(planPager);
       } else {
         secPlan.style.display = "none";
       }
@@ -1117,7 +1620,8 @@
           : (reviews.length === 0 ? L.act_note_empty_unrev : L.act_note_empty_clean);
         const listEl = document.getElementById("listActionable");
         listEl.textContent = "";
-        filteredAct.forEach((r, idx) => {
+        const { slice: actSlice, pagerEl: actPager } = paginateItems("actionable", filteredAct);
+        actSlice.forEach((r, idx) => {
           const code = r.code || `F-${String(idx + 1).padStart(2, "0")}`;
           const v = ["bug", "risk", "info"].includes(r.verdict) ? r.verdict : "info";
           const card = document.createElement("div");
@@ -1183,6 +1687,7 @@
           }
           listEl.appendChild(card);
         });
+        if (actPager) listEl.appendChild(actPager);
       } else {
         secAct.style.display = "none";
       }
@@ -1198,7 +1703,8 @@
         document.getElementById("noteOk").textContent = L.ok_note;
         const listOk = document.getElementById("listOk");
         listOk.textContent = "";
-        filteredOk.forEach(r => {
+        const { slice: okSlice, pagerEl: okPager } = paginateItems("ok", filteredOk);
+        okSlice.forEach(r => {
           const card = document.createElement("div");
           card.className = "finding-card sev-ok";
           const top = document.createElement("div");
@@ -1223,6 +1729,7 @@
           }
           listOk.appendChild(card);
         });
+        if (okPager) listOk.appendChild(okPager);
       } else {
         secOk.style.display = "none";
       }
@@ -1267,7 +1774,8 @@
         const filteredUnexp = unexpItems.filter(f =>
           matchesSearch([f.code, f.file, f.function, f.human_impact, ...(f.wrapped_calls || [])], f.file)
         );
-        filteredUnexp.slice(0, 80).forEach(f => {
+        const { slice: unexpSlice, pagerEl: unexpPager } = paginateItems("unexp", filteredUnexp);
+        unexpSlice.forEach(f => {
           const card = document.createElement("div");
           card.className = `finding-card sev-${f.severity === "error" ? "error" : "warn"}`;
           const top = document.createElement("div");
@@ -1301,8 +1809,18 @@
           }
           listUnexp.appendChild(card);
         });
+        if (unexpPager) listUnexp.appendChild(unexpPager);
       } else {
         secUnexp.style.display = "none";
+      }
+
+      // 5b. Dead Code & Test-Only Symbols
+      const secDead = document.getElementById("secDeadCode");
+      if (showSec("dead") && (activeSectionFilter === "dead" ? hasDeadSection : deadItems.length > 0)) {
+        secDead.style.display = "";
+        renderDeadCodeSection(deadItems);
+      } else {
+        secDead.style.display = "none";
       }
 
       // 6. Pragmatic Refactor Matrix
@@ -1356,6 +1874,18 @@
     function bootReport() {
       const searchEl = document.getElementById("reportSearch");
       searchEl.placeholder = L.search_ph;
+      const lblPageSize = document.getElementById("lblPageSize");
+      const optPageAll = document.getElementById("optPageAll");
+      const selPageSize = document.getElementById("reportPageSize");
+      if (lblPageSize) lblPageSize.textContent = L.page_size_lbl;
+      if (optPageAll) optPageAll.textContent = L.page_all;
+      if (selPageSize) {
+        selPageSize.onchange = (ev) => {
+          pageSize = Number(ev.target.value) || 0;
+          resetPages();
+          renderAll();
+        };
+      }
       const btnHero = document.getElementById("btnHeroCopyPrompt");
       const btnHdr = document.getElementById("btnHeaderCopyPrompt");
       btnHero.textContent = L.copy_prompt;
@@ -1368,11 +1898,13 @@
         btnClearScope.onclick = () => {
           scopedFiles = [];
           scopedLabel = "";
+          resetPages();
           renderAll();
         };
       }
       searchEl.oninput = (ev) => {
         searchQuery = String(ev.target.value || "").trim().toLowerCase();
+        resetPages();
         renderAll();
       };
       renderAll();
@@ -1387,6 +1919,7 @@
         scopedFiles = [];
         scopedLabel = "";
         searchQuery = "";
+        resetPages();
         const sEl = document.getElementById("reportSearch");
         if (sEl) sEl.value = "";
         renderAll();
@@ -1403,7 +1936,7 @@
         return;
       }
       if (inStudio && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
         if (e.key === "1" || e.key === "2" || e.key === "3") {
           window.parent.postMessage({ type: "studio:switch-view", key: e.key }, "*");
         }
@@ -1429,11 +1962,17 @@
       } else if (msg.type === "studio:theme") {
         document.documentElement.classList.toggle("light", msg.theme === "light");
       } else if (msg.type === "studio:open-report") {
-        activeSectionFilter = msg.filter || "all";
+        let reqFilter = msg.filter || "all";
         scopedFiles = Array.isArray(msg.files) ? msg.files.map(normRepPath).filter(Boolean) : [];
         scopedLabel = String(msg.label || "");
         const q = String(msg.query || "").trim();
         searchQuery = q.toLowerCase();
+        if (reqFilter === "actionable" && /^(?:dead[-_](?:unref|test|code)|unref[-_]|test[-_]only)/i.test(q)) {
+          reqFilter = "dead";
+          activeDeadTier = "all";
+        }
+        activeSectionFilter = reqFilter;
+        resetPages();
         const sEl = document.getElementById("reportSearch");
         if (sEl) sEl.value = q;
         renderAll();

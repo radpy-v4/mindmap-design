@@ -129,8 +129,15 @@ def _select_benchmark_targets(repo: Path, out_dir: Path) -> dict[str, Any]:
         if info.get("lang") == "python" and info.get("role") != "test"
     ]
     hotspots, all_findings = analyze_project(repo, py_code_files, max_functions=20)
-    if hotspots["functions"]:
-        top_fn = hotspots["functions"][0]
+    # Nested closures (e.g. ``Cls.method.visit``) are not graph symbols; review_context would return "not found".
+    graph_quals = {
+        (rel, f"{s['parent']}.{s['name']}" if s.get("parent") else s["name"])
+        for rel, info in graph.files.items()
+        for s in info.get("symbols") or []
+    }
+    reviewable = [fn for fn in hotspots["functions"] if (fn["file"], fn["name"]) in graph_quals]
+    if reviewable:
+        top_fn = reviewable[0]
         review_symbol = str(top_fn["name"])
         review_file = str(top_fn["file"])
         review_line = int(top_fn["line"])

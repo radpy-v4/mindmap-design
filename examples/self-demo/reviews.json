@@ -16,7 +16,7 @@
     "code": "DEAD-01",
     "target": "_collect_ast_evidence",
     "file": "mindmap_design/query/dead_code.py",
-    "line": 189,
+    "line": 295,
     "verdict": "risk",
     "phase": "Phase 2: Large-Repo AST Evidence Decomposition",
     "title": "Single combined alternation regex & high branching in AST evidence pass (CC=71, D=8)",
@@ -29,7 +29,7 @@
     "code": "CLI-01",
     "target": "cmd_report",
     "file": "mindmap_design/cli.py",
-    "line": 755,
+    "line": 798,
     "verdict": "risk",
     "depends_on": [
       "SCAN-01",
@@ -55,7 +55,7 @@
     "code": "DEAD-OK-01",
     "target": "_collect_ast_evidence",
     "file": "mindmap_design/query/dead_code.py",
-    "line": 210,
+    "line": 334,
     "verdict": "ok",
     "title": "Intentional syntax-error isolation during workspace AST scan",
     "explanation": "Catching SyntaxError/ValueError/RecursionError per file ensures a single malformed Python file in a workspace never crashes dead-code classification."
@@ -64,7 +64,7 @@
     "code": "MCP-INFO-01",
     "target": "handle",
     "file": "mindmap_design/mcp_server.py",
-    "line": 1103,
+    "line": 1128,
     "verdict": "info",
     "title": "In-band MCP isError wrapping preserves stdio server liveness",
     "explanation": "JSON-RPC tools/call converts tool exceptions into structured isError: True responses per MCP specification instead of terminating the stdio process."

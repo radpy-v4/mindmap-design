@@ -226,9 +226,17 @@ def _write_report(
     lines: list[str],
     findings: list[dict[str, Any]] | None = None,
     refactor_candidates: list[dict[str, Any]] | None = None,
+    dead_code: dict[str, Any] | None = None,
+    project_root: Path | None = None,
+    target_files: set[str] | None = None,
 ) -> None:
     if not report_arg:
         return
+    eff_dead = dead_code
+    if eff_dead is None and Path(report_arg).suffix.lower() in (".html", ".htm") and gdict:
+        eff_dead = query_dead_code_candidates(
+            gdict, project_root=project_root, target_files=target_files, limit=None
+        )
     plan_obj = (
         build_remediation_plan(reviews, gdict, all_modules, cfg, lang=cfg.lang, findings=findings)
         if want_plan else None
@@ -241,6 +249,7 @@ def _write_report(
         remediation_plan=plan_obj,
         findings=findings,
         refactor_candidates=refactor_candidates,
+        dead_code=eff_dead,
     )
     lines.append(f"Audit report        -> {rep.resolve()}")
 
@@ -262,7 +271,7 @@ def _render_html_studio(
     max_hotspots: int,
     mindmap: bool = False,
     lines: list[str],
-) -> tuple[int, int, list[dict[str, Any]], list[dict[str, Any]]]:
+) -> tuple[int, int, list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
     flow_data, static_findings = analyze_project(
         root, flow_files, max_functions=max_hotspots, lang=cfg.lang, reviews=reviews, graph_data=gdict
     )
@@ -335,6 +344,12 @@ def _render_html_studio(
         build_remediation_plan(reviews, gdict, all_modules, cfg, lang=cfg.lang, findings=static_findings)
         if reviews else None
     )
+    dead_code_data = query_dead_code_candidates(
+        gdict,
+        project_root=root,
+        target_files=set(flow_files) if scope_arg else None,
+        limit=None,
+    )
     report_payload = build_report_payload(
         static_findings,
         reviews,
@@ -346,6 +361,7 @@ def _render_html_studio(
         refactor_summary=flow_data.get("refactor_summary"),
         cycles=cycles,
         arch_violations=arch_violations,
+        dead_code=dead_code_data,
         include_flow_metrics=not has_flow,
     )
     unified = build_unified(
@@ -354,7 +370,13 @@ def _render_html_studio(
         report_data=report_payload,
     )
     lines.append(f"Unified studio      -> {unified}")
-    return file_cycles, module_cycles, static_findings, list(flow_data.get("refactor_candidates") or [])
+    return (
+        file_cycles,
+        module_cycles,
+        static_findings,
+        list(flow_data.get("refactor_candidates") or []),
+        dead_code_data,
+    )
 
 
 def build_project(
@@ -462,6 +484,7 @@ def build_project(
     file_cycles, module_cycles = 0, 0
     static_findings_for_report: list[dict[str, Any]] | None = None
     refactor_cands_for_report: list[dict[str, Any]] | None = None
+    dead_code_for_report: dict[str, Any] | None = None
     if no_html:
         _emit_arch_violations(arch_violations, lines)
         if report_arg:
@@ -474,7 +497,13 @@ def build_project(
                 )
                 refactor_cands_for_report = list(hl_flow.get("refactor_candidates") or [])
     else:
-        file_cycles, module_cycles, static_findings_for_report, refactor_cands_for_report = _render_html_studio(
+        (
+            file_cycles,
+            module_cycles,
+            static_findings_for_report,
+            refactor_cands_for_report,
+            dead_code_for_report,
+        ) = _render_html_studio(
             root, cfg, graph, gdict, all_modules, render_modules, render_out_dir,
             render_title, flow_files, reviews, arch_violations,
             scope_arg=scope_arg, max_hotspots=hotspots or cfg.max_hotspots, mindmap=mindmap, lines=lines,
@@ -495,6 +524,9 @@ def build_project(
         lines=lines,
         findings=static_findings_for_report,
         refactor_candidates=refactor_cands_for_report,
+        dead_code=dead_code_for_report,
+        project_root=root,
+        target_files=set(flow_files) if scope_arg else None,
     )
 
     return BuildResult(
@@ -711,21 +743,32 @@ def cmd_report(args: argparse.Namespace) -> int:
     reviews = load_reviews(args.reviews)
     strict_rev = getattr(args, "strict_reviews", False)
     want_plan = getattr(args, "plan", False)
+    is_html_report = Path(args.output).suffix.lower() in (".html", ".htm")
     has_validation_ctx = bool(getattr(args, "project", None) or getattr(args, "graph", None) or strict_rev)
     data: dict[str, Any] | None = None
     proj_dir: Path | None = None
+    auto_graph_path: Path | None = None
     cfg = None
     modules: list[dict[str, Any]] | None = None
 
-    if has_validation_ctx or want_plan:
+    if not has_validation_ctx and is_html_report:
+        rev_p = Path(args.reviews).resolve()
+        base_d = rev_p if rev_p.is_dir() else rev_p.parent
+        for cand_g in (base_d / "code_graph.json", base_d.parent / "code_graph.json"):
+            if cand_g.is_file() and not cand_g.is_symlink():
+                auto_graph_path = cand_g
+                break
+
+    if has_validation_ctx or want_plan or auto_graph_path is not None:
         cfg_path = Path(args.config).resolve() if getattr(args, "config", None) else None
         if getattr(args, "project", None):
             proj_dir = Path(args.project).resolve()
         elif not getattr(args, "graph", None) and has_validation_ctx:
             proj_dir = Path(".").resolve()
-        if getattr(args, "graph", None) or proj_dir is not None:
+        eff_graph_arg = Path(args.graph).resolve() if getattr(args, "graph", None) else auto_graph_path
+        if eff_graph_arg is not None or proj_dir is not None:
             data = load_graph_data(
-                Path(args.graph).resolve() if getattr(args, "graph", None) else None,
+                eff_graph_arg,
                 proj_dir,
                 cfg_path,
             )
@@ -743,9 +786,9 @@ def cmd_report(args: argparse.Namespace) -> int:
     report_findings: list[dict[str, Any]] | None = None
     cand_dirs: list[Path] = []
     g_dir: Path | None = None
-    if getattr(args, "graph", None):
-        gp = Path(args.graph).resolve()
-        g_dir = gp if gp.is_dir() else gp.parent
+    eff_graph_for_dir = Path(args.graph).resolve() if getattr(args, "graph", None) else auto_graph_path
+    if eff_graph_for_dir is not None:
+        g_dir = eff_graph_for_dir if eff_graph_for_dir.is_dir() else eff_graph_for_dir.parent
         cand_dirs.append(g_dir)
     eff_root = proj_dir
     if eff_root is None and g_dir is not None and g_dir.parent.is_dir():
@@ -764,9 +807,15 @@ def cmd_report(args: argparse.Namespace) -> int:
         build_remediation_plan(reviews, data, modules, cfg, lang=args.lang, findings=report_findings)
         if want_plan else None
     )
+    dead_obj = (
+        # No resolvable project root -> no AST evidence -> inflated counts; show verified reviews only.
+        query_dead_code_candidates(data, project_root=eff_root, limit=None)
+        if data and is_html_report and eff_root is not None
+        else None
+    )
     out = write_review_report(
         reviews, args.output, title=args.title, lang=args.lang,
-        remediation_plan=plan_obj, findings=report_findings,
+        remediation_plan=plan_obj, findings=report_findings, dead_code=dead_obj,
     )
     print(f"Audit report -> {out.resolve()}")
     return 0
@@ -788,13 +837,27 @@ def cmd_query(args: argparse.Namespace) -> int:
         raise ValueError(f"'target' is required for query kind '{args.kind}'")
     if args.depth is not None and (args.depth < 1 or args.depth > 5):
         raise ValueError(f"'--depth' must be between 1 and 5, got {args.depth}")
+    if args.kind != "dead_code" and (args.offset or args.reviews or args.unreviewed_only):
+        raise ValueError("'--offset', '--reviews' and '--unreviewed-only' only apply to query kind 'dead_code'")
     proj_arg = args.project if args.project is not None else ("." if args.graph is None else None)
+    proj_path = Path(proj_arg).resolve() if proj_arg else None
     data = load_graph_data(
         Path(args.graph).resolve() if args.graph else None,
-        Path(proj_arg).resolve() if proj_arg else None,
+        proj_path,
         Path(args.config).resolve() if args.config else None,
     )
-    res = run_query(data, args.kind, args.target, limit=args.limit, depth=args.depth)
+    revs = load_reviews(args.reviews) if getattr(args, "reviews", None) else None
+    res = run_query(
+        data,
+        args.kind,
+        args.target,
+        limit=args.limit,
+        depth=args.depth,
+        project_root=proj_path,
+        offset=int(getattr(args, "offset", 0) or 0),
+        reviews=revs,
+        unreviewed_only=bool(getattr(args, "unreviewed_only", False)),
+    )
     print(format_query_result(res, lang=args.lang))
     return 0
 
@@ -878,6 +941,16 @@ def _positive_int(value: str) -> int:
         raise argparse.ArgumentTypeError(f"expected a positive integer, got '{value}'") from None
     if number < 1:
         raise argparse.ArgumentTypeError(f"expected a positive integer, got '{value}'")
+    return number
+
+
+def _non_negative_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a non-negative integer, got '{value}'") from None
+    if number < 0:
+        raise argparse.ArgumentTypeError(f"expected a non-negative integer, got '{value}'")
     return number
 
 
@@ -1001,6 +1074,9 @@ def make_parser() -> argparse.ArgumentParser:
     q.add_argument("-p", "--project", default=None, help="project directory for live scan or staleness check (default: .)")
     q.add_argument("-c", "--config", help="path to mindmap.config.json")
     q.add_argument("--limit", type=_positive_int, default=40, help="max entries to show (default: 40)")
+    q.add_argument("--offset", type=_non_negative_int, default=0, help="page offset for dead_code (default: 0)")
+    q.add_argument("--reviews", default=None, help="optional reviews.json or dir for dead_code review status filtering")
+    q.add_argument("--unreviewed-only", action="store_true", help="omit already-reviewed dead_code candidates")
     q.add_argument("--depth", type=_positive_int, default=None, help="traversal depth (1-5) for trace (default: 3) and callees (default: 1)")
     q.add_argument("--lang", default="en", choices=["en", "tr"], help="output language (en or tr)")
     q.set_defaults(func=cmd_query)

@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.7.1] - 2026-12-29
+
+### Added
+
+- **Paged & review-aware dead-code queries (`query/dead_code.py`, `query/dispatch.py`, `cli.py`, `mcp_server.py`):** `mindmap query dead_code` / `mindmap_query(kind="dead_code")` accept `offset`, `reviews`, `unreviewed_only` (and `lang` on MCP), return `next_offset`, and add `summary.verified` / `dismissed_ok` / `unreviewed` so agents can audit every candidate instead of the first page only. Dead-code reviews are recognised by `DEAD-UNREF-*` / `DEAD-TEST-*` / `DEAD-OK-*` codes, `kind: "dead_code_*"`, or `flag: DEAD_CODE|UNREFERENCED|TEST_ONLY`; `verdict: "ok"` dismisses a candidate. The CLI rejects these flags on other query kinds.
+
+### Fixed
+
+- **Polymorphic / duck-typed calls no longer reported as dead (`query/dead_code.py`):** unresolved `obj.method(...)` calls now keep same-named methods alive across multi-class interfaces (class hierarchies, mixin hosts, typed locals via `scanner._extract_type_name` / `_infer_value_type`); JS/TS call sites only credit JS/TS methods. Known limit (documented `shortcut:`): an untyped receiver keeps every same-named project method alive.
+- **Qt / PySide6 virtual hooks and registry decorators (`query/dead_code.py`):** methods such as `paint`, `sizeHint`, `eventFilter`, `closeEvent`, `rowCount`, `data` on classes deriving (directly or transitively) from external `Q*` bases, and classes/functions decorated with `@register` / `@*.register(...)`, are classified as `dynamic_callbacks`. Project classes named like Qt (`QRCodeService`) do not grant this immunity.
+- **Misleading Dead Code KPI (`assets/report_template.html`, `cli.py`):** the Audit Report card now shows **verified dead code (+N unreviewed candidates)** instead of the raw AST total, adds an `Unreviewed` filter pill, ignores non-dead-code `ok` reviews when matching candidates, and the HTML report embeds the full uncapped `unreferenced` / `test_only` lists. `mindmap report x.html` auto-discovers a sibling `code_graph.json` so standalone and Studio reports agree, and omits raw candidates when the project root cannot be resolved.
+- **Token benchmark review target (`benchmarks/token_bench.py`, `benchmarks/results_*.json`, `README.{md,tr.md}`):** the deep-review task now skips nested closures (e.g. `Cls.method.visit`) that are not graph symbols and made `mindmap_review_context` return "not found" (12 tokens); benchmarks were re-run on v2.7.1 and README savings figures refreshed against targeted line-slice reading.
+
 ## [2.7.0] - 2026-12-29
 
 ### Added

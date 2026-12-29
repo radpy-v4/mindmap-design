@@ -732,7 +732,7 @@ class McpServerTests(unittest.TestCase):
         r_no_kind = rpc("tools/call", {"name": "mindmap_query", "arguments": {}})
         self.assertTrue(r_no_kind["result"]["isError"])
         self.assertIn(
-            "allowed_keys: ['kind', 'target', 'project', 'depth', 'limit']",
+            "allowed_keys: ['kind', 'target', 'project', 'depth', 'limit', 'offset', 'reviews', 'unreviewed_only', 'lang']",
             r_no_kind["result"]["content"][0]["text"],
         )
 

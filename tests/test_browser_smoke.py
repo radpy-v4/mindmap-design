@@ -879,6 +879,158 @@ class BrowserSmokeTests(unittest.TestCase):
             self.assertEqual(ce + ce_bp + ce_ed + ce_tr, [])
             self.assertEqual(pe + pe_bp + pe_ed + pe_tr, [])
 
+    def test_r5_bridge_hover_dead_code_and_report_pagination(self) -> None:
+        proj = Path(self._tmp.name) / "r5-proj"
+        (proj / "app").mkdir(parents=True, exist_ok=True)
+        (proj / "tests").mkdir(parents=True, exist_ok=True)
+        (proj / "app" / "core.py").write_text(
+            "def live_entry(x):\n"
+            "    return x + 1\n\n"
+            "def _unused_helper():\n"
+            "    return 42\n\n"
+            "def only_tested_fn():\n"
+            "    return 99\n",
+            encoding="utf-8",
+        )
+        (proj / "app" / "main.py").write_text(
+            "from app.core import live_entry\n\n"
+            "def main():\n"
+            "    return live_entry(5)\n",
+            encoding="utf-8",
+        )
+        (proj / "tests" / "test_core.py").write_text(
+            "from app.core import only_tested_fn\n\n"
+            "def test_it():\n"
+            "    assert only_tested_fn() == 99\n",
+            encoding="utf-8",
+        )
+        # 28 risk reviews + 1 explicit DEAD-UNREF-01 review to exercise pagination (>25) & Dead Code tab
+        reviews = [
+            {
+                "code": f"R5-{idx:02d}",
+                "file": "app/core.py",
+                "target": "live_entry",
+                "line": 2,
+                "verdict": "risk",
+                "title": f"Synthetic risk item {idx}",
+            }
+            for idx in range(1, 29)
+        ]
+        reviews.append({
+            "code": "DEAD-UNREF-01",
+            "file": "app/core.py",
+            "target": "_unused_helper",
+            "line": 5,
+            "verdict": "info",
+            "kind": "dead_code_unreferenced",
+            "title": "Orphan helper confirmed unused",
+            "explanation": "No callers in production or UI.",
+        })
+        # Non-dead-code 'ok' review without flag on only_tested_fn: must NOT hide only_tested_fn from Dead Code!
+        reviews.append({
+            "code": "R5-OK-01",
+            "file": "app/core.py",
+            "target": "only_tested_fn",
+            "line": 8,
+            "verdict": "ok",
+            "title": "Return value shape is intentional",
+        })
+        rev_path = proj / "reviews.json"
+        rev_path.write_text(json.dumps(reviews), encoding="utf-8")
+        r5_out = proj / "out"
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "mindmap.py"),
+                "build",
+                str(proj),
+                "-o",
+                str(r5_out),
+                "--lang",
+                "tr",
+                "--reviews",
+                str(rev_path),
+            ],
+            check=True,
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+
+            # 1. Archmap bridges have zero inline pill labels / toggle, keep native tooltip, drawer click & module focus
+            p_arch = browser.new_page(viewport={"width": 1440, "height": 900})
+            ce_a, pe_a = self._open_and_track_errors(p_arch, (self.tr_dir / "architecture.html").as_uri())
+            p_arch.locator("#toggleBridgeApi").click()
+            self.assertEqual(
+                p_arch.locator(".bridge-pill-rect, .bridge-pill-text, #toggleBridgeLabels").count(),
+                0,
+            )
+            tip_txt = p_arch.locator("#bridgeApiLayer .bridge-group title").first.text_content() or ""
+            self.assertIn("Eşleşen HTTP uç noktaları", tip_txt)
+
+            # Selecting a module node activates connected bridges & dims unrelated bridges
+            first_from = p_arch.locator("#bridgeApiLayer .bridge-group").first.get_attribute("data-from")
+            self.assertTrue(first_from)
+            p_arch.locator(f"#node_{first_from}").click(force=True)
+            self.assertGreater(p_arch.locator(".bridge-group.focus-active").count(), 0)
+            p_arch.keyboard.press("Escape")
+            self.assertEqual(p_arch.locator(".bridge-group.focus-active").count(), 0)
+            self.assertEqual(p_arch.locator(".bridge-group.focus-dimmed").count(), 0)
+
+            # 2. Studio Report: Pagination (25/page -> Next -> All) + Dead Code tab & drill-down
+            p_rep = browser.new_page(viewport={"width": 1440, "height": 900})
+            ce_r, pe_r = self._open_and_track_errors(p_rep, (r5_out / "index.html").as_uri())
+            p_rep.locator("#tabReport").click()
+            rf = p_rep.frame_locator("#frameReport")
+            rf.locator("#kpiGrid .kpi-card").first.wait_for(state="visible", timeout=10000)
+
+            # 28 risk items paginated at 25/page; DEAD-UNREF-01 excluded from actionable
+            self.assertEqual(rf.locator("#secActionable .finding-card").count(), 25)
+            pager = rf.locator('.pager-bar[data-pager="actionable"]')
+            self.assertIn("1–25 / 28", pager.inner_text())
+            pager.locator("button.pager-btn").nth(1).click()
+            self.assertEqual(rf.locator("#secActionable .finding-card").count(), 3)
+            self.assertIn("26–28 / 28", pager.inner_text())
+
+            # Switch page size to All ("0") -> all 28 cards visible, pager disappears
+            rf.locator("#reportPageSize").select_option("0")
+            self.assertEqual(rf.locator("#secActionable .finding-card").count(), 28)
+            self.assertEqual(rf.locator('.pager-bar[data-pager="actionable"]').count(), 0)
+
+            # Dead Code KPI separates 1 AI-verified entry from +2 unreviewed AST candidates (main & only_tested_fn)
+            dead_kpi = rf.locator("#kpiGrid .kpi-card", has_text="Ölü Kod")
+            self.assertEqual(dead_kpi.locator(".kpi-val").inner_text(), "1")
+            self.assertIn("+2 aday", dead_kpi.locator(".kpi-lbl").inner_text())
+
+            # Dead Code filter pill opens #secDeadCode with _unused_helper (AI Verified) & only_tested_fn (Test-Only Candidate)
+            rf.locator("#filterPills .filter-pill", has_text="Ölü Kod").click()
+            dead_txt = rf.locator("#wrapDeadCode").inner_text()
+            self.assertIn("DEAD-UNREF-01", dead_txt)
+            self.assertIn("_unused_helper", dead_txt)
+            self.assertIn("AI Doğrulamalı", dead_txt)
+            self.assertIn("only_tested_fn", dead_txt)
+
+            # Unreviewed sub-filter isolates unreviewed AST candidate (only_tested_fn)
+            rf.locator("#deadTierPills .filter-pill", has_text="İncelenmemiş Aday").click()
+            self.assertIn("only_tested_fn", rf.locator("#wrapDeadCode").inner_text())
+            self.assertNotIn("_unused_helper", rf.locator("#wrapDeadCode").inner_text())
+
+            # Tier sub-filter isolates test_only
+            rf.locator("#deadTierPills .filter-pill", has_text="Yalnız Testte").click()
+            self.assertIn("only_tested_fn", rf.locator("#wrapDeadCode").inner_text())
+            self.assertNotIn("_unused_helper", rf.locator("#wrapDeadCode").inner_text())
+
+            # Drill from Dead Code row to Flow tab
+            rf.locator("#wrapDeadCode .loc-link", has_text="Akış").first.click()
+            self.assertTrue(p_rep.locator("#tabFlow").evaluate("el => el.classList.contains('active')"))
+
+            browser.close()
+            self.assertEqual(ce_a + ce_r, [])
+            self.assertEqual(pe_a + pe_r, [])
+
 
 if __name__ == "__main__":
     unittest.main()

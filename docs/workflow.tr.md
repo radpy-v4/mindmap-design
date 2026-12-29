@@ -163,7 +163,9 @@ Her bayrak hem teknik kodu hem de kod bilmeyen bir uzmanın anlayacağı **sade 
 Doğrudan `fn()` çağrısı görünmeyen sembolleri tek torbaya atmak yerine proje dosyalarının AST ağacını tarayarak kanıtlı 3 sınıfa ayırır:
 1. **Gerçekten Hiç Çağrılmayanlar (`unreferenced`):** Üretimde `0` çağrı, `0` callback/sözlük/`@property` referansı, testlerde `0` çağrı (öz-özyinelemeli ölü fonksiyonları ve yalnızca `__init__.py` içinde yeniden dışa aktarılan ölü sembolleri de yakalar).
 2. **Üretimde Ölü, Yalnızca Testte Çağrılanlar (`test_only`):** Üretim kodunda hiçbir referansı kalmamış, yalnızca eski testlerin hayatta tuttuğu semboller (hangi `test_dosyasi:satir` tarafından çağrıldığıyla birlikte).
-3. **Dinamik Referans / Callback / Kanca — Canlı (`dynamic_callbacks`):** Sözlük/tablo değerleri (`HANDLERS = {"x": fn}`), callback argümanları (`connect(self.kaydet)`, `Depends(fn)`, `set_defaults(func=...)`), gerçekten okunan `@property` metotları, çerçeve dekoratörleri (`@field_validator`, `@abstractmethod`, `@fixture`, `@pyqtSlot`), çağrılan üst sınıf metot ezmeleri (`overrides`), `getattr` sabit/önek (`f"cmd_{x}"`) çağrıları ve `pyproject.toml` `[project.scripts]` girişleri — her biri `dosya:satır` kanıtıyla canlı olarak işaretlenir.
+3. **Dinamik Referans / Callback / Kanca — Canlı (`dynamic_callbacks`):** Sözlük/tablo değerleri (`HANDLERS = {"x": fn}`), callback argümanları (`connect(self.kaydet)`, `Depends(fn)`, `set_defaults(func=...)`), gerçekten okunan `@property` metotları, çerçeve dekoratörleri (`@field_validator`, `@abstractmethod`, `@fixture`, `@pyqtSlot`), çağrılan üst sınıf metot ezmeleri (`overrides`), sınıf hiyerarşisi ve mixin üzerinden yapılan çok biçimli `nesne.metot()` çağrıları, dış `Q*` sınıflarından türeyen sınıflardaki Qt/PySide6 sanal metotları (`paint`, `sizeHint`, `eventFilter`, `rowCount`, `data` …), kayıt dekoratörleri (`@DatasetRegistry.register(...)`), `getattr` sabit/önek (`f"cmd_{x}"`) çağrıları ve `pyproject.toml` `[project.scripts]` girişleri — her biri `dosya:satır` kanıtıyla canlı olarak işaretlenir.
+
+**Sıfır örneklemeli ölü kod incelemesi:** Tüm adayları `mindmap_query(kind="dead_code", reviews="reviews.json", unreviewed_only=True, offset=0, limit=100)` ile sayfa sayfa (`next_offset`) gezin; kararları `DEAD-UNREF-*` / `DEAD-TEST-*` (doğrulanmış ölü) veya `verdict: "ok"` ile `DEAD-OK-*` (`.ui`/config/dış import ile canlı) olarak yazın. Denetim Raporu'ndaki Ölü Kod kartı ham AST toplamı yerine **doğrulanmış (+N incelenmemiş aday)** gösterir.
 
 ---
 
@@ -196,6 +198,7 @@ mindmap build . -o mindmap-out --scope services --lang tr --cache
 mindmap query callers OrderService.save -g mindmap-out/code_graph.json --lang tr
 mindmap query tests_for OrderService.save -g mindmap-out/code_graph.json
 mindmap query dead_code [klasör_veya_modül] -p . --lang tr
+mindmap query dead_code -p . --reviews mindmap-out/reviews --unreviewed-only --offset 0 --limit 100 --lang tr
 
 # 4. Tek bir Python dosyası için Visustin kontrol akışı HTML'i
 mindmap flow services/assign.py -o assign_flow.html --lang tr

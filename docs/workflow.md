@@ -163,7 +163,9 @@ Every flag carries both its technical code and a plain-language **process conseq
 Instead of dumping every zero-call symbol into one noisy list, `dead_code` scans workspace ASTs to classify symbols into three proven tiers:
 1. **Truly Unreferenced (`unreferenced`):** `0` production calls, `0` callback/dict/`@property` references, and `0` test calls (catches self-recursive dead helpers, dead methods sharing names with live methods on other classes, unused `@property` methods, and dead symbols merely re-exported in `__init__.py`).
 2. **Uncalled in Production — Test-Only (`test_only`):** `0` production references, kept alive solely by test files (cites the exact `test_file:line` callers).
-3. **Dynamic Reference / Callback / Hook — Live (`dynamic_callbacks`):** Dispatch tables (`HANDLERS = {"x": fn}`), callback arguments (`connect(self.on_save)`, `Depends(fn)`, `set_defaults(func=...)`), accessed `@property` descriptors, framework hooks (`@field_validator`, `@abstractmethod`, `@fixture`, `@pyqtSlot`), called base-class overrides, `getattr` literal/prefix (`f"cmd_{x}"`) dispatches, and `pyproject.toml` `[project.scripts]` entry points — each proven with `file:line` evidence.
+3. **Dynamic Reference / Callback / Hook — Live (`dynamic_callbacks`):** Dispatch tables (`HANDLERS = {"x": fn}`), callback arguments (`connect(self.on_save)`, `Depends(fn)`, `set_defaults(func=...)`), accessed `@property` descriptors, framework hooks (`@field_validator`, `@abstractmethod`, `@fixture`, `@pyqtSlot`), called base-class overrides, polymorphic/duck-typed `obj.method()` calls across class hierarchies and mixin hosts, Qt/PySide6 virtual hooks (`paint`, `sizeHint`, `eventFilter`, `rowCount`, `data` …) on classes deriving from external `Q*` bases, registry decorators (`@DatasetRegistry.register(...)`), `getattr` literal/prefix (`f"cmd_{x}"`) dispatches, and `pyproject.toml` `[project.scripts]` entry points — each proven with `file:line` evidence.
+
+**Zero-sampling dead-code review:** page through every candidate with `mindmap_query(kind="dead_code", reviews="reviews.json", unreviewed_only=True, offset=0, limit=100)` (follow `next_offset`), and record verdicts as `DEAD-UNREF-*` / `DEAD-TEST-*` (confirmed) or `DEAD-OK-*` with `verdict: "ok"` (live via `.ui`/config/external import). The Audit Report's Dead Code card then shows **verified (+N unreviewed candidates)** instead of the raw AST total.
 
 ---
 
@@ -194,6 +196,7 @@ mindmap build . -o mindmap-out --scope services --cache
 mindmap query callers OrderService.save -g mindmap-out/code_graph.json
 mindmap query tests_for OrderService.save -g mindmap-out/code_graph.json
 mindmap query dead_code [dir_or_module] -p .
+mindmap query dead_code -p . --reviews mindmap-out/reviews --unreviewed-only --offset 0 --limit 100
 
 # 4. Standalone Visustin control-flow HTML for one Python file
 mindmap flow services/assign.py -o assign_flow.html

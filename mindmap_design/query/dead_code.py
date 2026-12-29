@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from ..scanner import glob_match
+from ..scanner import _AMBIGUOUS_METHOD_NAMES, _extract_type_name, _infer_value_type, glob_match
 from ._base import _stale_note, _symbol_id
 from .traverse import _scope_for_symbol
 
@@ -32,10 +32,114 @@ _FRAMEWORK_HOOK_DECOS = frozenset({
     "callback",
     "Slot",
     "pyqtSlot",
+    "register",
 })
 _VISITOR_BASES = frozenset({"NodeVisitor", "NodeTransformer"})
 _HTTP_HANDLER_BASES = frozenset({"BaseHTTPRequestHandler", "SimpleHTTPRequestHandler"})
+_QT_VIRTUAL_HOOKS = frozenset({
+    # QObject / QThread / QRunnable
+    "event", "eventFilter", "timerEvent", "childEvent", "customEvent",
+    "connectNotify", "disconnectNotify", "run",
+    # QWidget / QDialog / QWizard / QWizardPage
+    "paintEvent", "resizeEvent", "showEvent", "hideEvent", "closeEvent",
+    "moveEvent", "changeEvent", "enterEvent", "leaveEvent",
+    "focusInEvent", "focusOutEvent", "focusNextPrevChild",
+    "keyPressEvent", "keyReleaseEvent",
+    "mousePressEvent", "mouseReleaseEvent", "mouseDoubleClickEvent", "mouseMoveEvent",
+    "wheelEvent", "contextMenuEvent", "tabletEvent", "actionEvent", "nativeEvent",
+    "dragEnterEvent", "dragMoveEvent", "dragLeaveEvent", "dropEvent",
+    "inputMethodEvent", "inputMethodQuery",
+    "sizeHint", "minimumSizeHint", "hasHeightForWidth", "heightForWidth",
+    "hitButton", "checkStateSet", "nextCheckState",
+    "accept", "reject", "done", "open", "exec", "exec_",
+    "initializePage", "cleanupPage", "validatePage", "isComplete", "nextId",
+    # QAbstractItemModel / QAbstractTableModel / QSortFilterProxyModel
+    "index", "parent", "rowCount", "columnCount", "hasChildren",
+    "data", "setData", "headerData", "setHeaderData", "flags",
+    "insertRows", "removeRows", "insertColumns", "removeColumns",
+    "fetchMore", "canFetchMore", "sort", "buddy", "match", "span", "roleNames",
+    "mimeTypes", "mimeData", "canDropMimeData", "dropMimeData",
+    "supportedDropActions", "supportedDragActions",
+    "filterAcceptsRow", "filterAcceptsColumn", "lessThan",
+    "mapFromSource", "mapToSource", "mapSelectionFromSource", "mapSelectionToSource",
+    # QAbstractItemDelegate / QStyledItemDelegate / QItemDelegate
+    "paint", "createEditor", "setEditorData", "setModelData",
+    "updateEditorGeometry", "editorEvent", "destroyEditor",
+    "displayText", "initStyleOption", "helpEvent",
+    # QGraphicsView / QGraphicsScene / QGraphicsItem
+    "boundingRect", "shape", "contains", "collidesWithItem", "collidesWithPath",
+    "isObscuredBy", "opaqueArea", "itemChange", "sceneEvent", "sceneEventFilter",
+    "hoverEnterEvent", "hoverMoveEvent", "hoverLeaveEvent",
+    "drawBackground", "drawForeground", "drawItems",
+    # QValidator / QSyntaxHighlighter / QHeaderView / QAbstractSpinBox
+    "validate", "fixup", "highlightBlock", "paintSection", "sectionSizeFromContents",
+    "stepBy", "stepEnabled", "textFromValue", "valueFromText",
+})
+_DEAD_REVIEW_CODE_RE = re.compile(r"^(?:DEAD[-_](?:UNREF|TEST|CODE)|UNREF[-_]|TEST[-_]ONLY)")
 _PYPROJECT_SCRIPT_RE = re.compile(r'^\s*[A-Za-z0-9_.-]+\s*=\s*["\']([A-Za-z0-9_./-]+):([A-Za-z0-9_.]+)["\']')
+
+
+def _is_hook_deco(dname: str) -> bool:
+    return bool(
+        dname in _FRAMEWORK_HOOK_DECOS
+        or dname.startswith("register_")
+        or dname.endswith("_register")
+    )
+
+
+def _is_qt_base(cls_name: str) -> bool:
+    return (
+        len(cls_name) >= 4
+        and cls_name[0] == "Q"
+        and cls_name[1].isupper()
+        and any(ch.islower() for ch in cls_name)
+    )
+
+
+def is_dead_code_review(review: dict[str, Any]) -> bool:
+    """True when ``review`` targets a dead-code or test-only candidate rather than a CFG bug/risk flag."""
+    if not isinstance(review, dict):
+        return False
+    code = str(review.get("code") or "").strip().upper()
+    flag = str(review.get("flag") or "").strip().upper()
+    kind = str(review.get("kind") or review.get("category") or "").strip().lower()
+    verdict = str(review.get("verdict") or "").strip().lower()
+    if verdict == "dead_code" or kind.startswith("dead_code"):
+        return True
+    if flag in ("DEAD_CODE", "UNREFERENCED", "TEST_ONLY"):
+        return True
+    if verdict in ("bug", "risk"):
+        return False
+    return bool(_DEAD_REVIEW_CODE_RE.match(code))
+
+
+def _norm_dead_path(raw: Any) -> str:
+    text = str(raw or "").replace("\\", "/").strip()
+    while text.startswith("./"):
+        text = text[2:]
+    return text.lower()
+
+
+def _match_dead_code_review(
+    cand: dict[str, Any],
+    reviews_by_file: dict[str, list[dict[str, Any]]],
+) -> dict[str, Any] | None:
+    nf = _norm_dead_path(cand.get("file"))
+    cands = reviews_by_file.get(nf)
+    if not cands:
+        return None
+    qual = str(cand.get("name") or "").strip().lower()
+    bare = qual.rsplit(".", 1)[-1] if "." in qual else qual
+    c_line = int(cand.get("line") or 0)
+    for rev in cands:
+        rt = str(rev.get("resolved_target") or rev.get("target") or "").strip().lower()
+        rl = int(rev.get("line") or 0)
+        if rt:
+            if rt == qual or rt == bare or rt.endswith("." + qual) or qual.endswith("." + rt):
+                return rev
+        elif c_line > 0 and rl == c_line:
+            return rev
+    return None
 
 
 def _safe_read_text(resolved_root: Path, rel: str) -> str | None:
@@ -154,6 +258,8 @@ def _collect_ast_evidence(
     test_files: set[str],
     pending: list[dict[str, Any]],
     class_bases: dict[str, set[str]],
+    exact_call_locs_by_name: dict[str, set[tuple[str, int]]] | None = None,
+    all_project_classes: set[str] | None = None,
 ) -> tuple[
     dict[str, list[str]],
     dict[str, list[str]],
@@ -187,10 +293,29 @@ def _collect_ast_evidence(
                 prod_ev[c["symbol_id"]].append(cite)
 
     token_re = re.compile(r"\b(?:" + "|".join(re.escape(n) for n in sorted(cand_names)) + r"|getattr|__all__)\b")
+    exact_locs = exact_call_locs_by_name or {}
+    proj_classes = all_project_classes if all_project_classes is not None else set(class_bases.keys())
+    class_ancestors: dict[str, set[str]] = {
+        cls_n: set(_ancestors_of(cls_n, class_bases)) for cls_n in proj_classes
+    }
+    host_cache: dict[tuple[str, str], bool] = {}
+
+    def _shares_host(a: str, b: str) -> bool:
+        """True when ``a`` and ``b`` are related or combined by a common subclass (mixin host)."""
+        key = (a, b)
+        if key not in host_cache:
+            host_cache[key] = (
+                a == b
+                or b in class_ancestors.get(a, ())
+                or a in class_ancestors.get(b, ())
+                or any(a in ancs and b in ancs for ancs in class_ancestors.values())
+            )
+        return host_cache[key]
     property_sids: set[str] = set()
     stored_attrs: set[str] = set()
     name_refs: list[tuple[str, str, int, str, str, bool, dict[str, str]]] = []
     attr_refs: list[tuple[str, str, int, str, str, str, bool]] = []
+    poly_call_refs: list[tuple[str, str, int, str, str, str, str, bool]] = []
     getattr_refs: list[tuple[str, bool, str, int, bool]] = []
     barrel_exports: list[tuple[str, str, int]] = []
 
@@ -214,17 +339,23 @@ def _collect_ast_evidence(
 
             call_func_ids: set[int] = set()
             file_imports: dict[str, str] = {}
+            imported_mod_aliases: set[str] = set()
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call):
                     call_func_ids.add(id(node.func))
                     ga = _extract_getattr_pattern(node)
                     if ga is not None:
                         getattr_refs.append((ga[0], ga[1], rel, getattr(node, "lineno", 1), is_test))
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        imported_mod_aliases.add(alias.asname or alias.name.split(".", 1)[0])
                 elif isinstance(node, ast.ImportFrom):
                     mod_src = (node.module or "").replace(".", "/")
                     for alias in node.names:
                         bound = alias.asname or alias.name
                         file_imports[bound] = mod_src
+                        if not mod_src:
+                            imported_mod_aliases.add(bound)
                         if is_barrel and alias.name in cand_names:
                             barrel_exports.append((alias.name, rel, getattr(node, "lineno", 1)))
                 elif isinstance(node, ast.Assign):
@@ -238,18 +369,24 @@ def _collect_ast_evidence(
                 elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Attribute):
                     stored_attrs.add(node.target.attr)
 
-            def visit_node(child: ast.AST, cur_cls: str, cur_qual: str) -> None:
+            def visit_node(child: ast.AST, cur_cls: str, cur_qual: str, local_types: dict[str, str]) -> None:
                 if isinstance(child, ast.ClassDef):
                     c_qual = f"{cur_cls}.{child.name}" if cur_cls else child.name
+                    cls_hit = by_file_qual.get((rel, c_qual))
                     for deco in child.decorator_list:
-                        visit_node(deco, cur_cls, cur_qual)
+                        dname = _deco_short_name(deco)
+                        if cls_hit is not None and _is_hook_deco(dname):
+                            prod_ev[cls_hit["symbol_id"]].append(
+                                f"{rel}:{getattr(deco, 'lineno', child.lineno)} (@{dname})"
+                            )
+                        visit_node(deco, cur_cls, cur_qual, local_types)
                     for base_expr in child.bases:
                         if isinstance(base_expr, ast.Name) and base_expr.id in cand_names:
                             name_refs.append((base_expr.id, rel, getattr(base_expr, "lineno", child.lineno), cur_cls, cur_qual, is_test, file_imports))
                         else:
-                            visit_node(base_expr, cur_cls, cur_qual)
+                            visit_node(base_expr, cur_cls, cur_qual, local_types)
                     for stmt in child.body:
-                        visit_node(stmt, c_qual, c_qual)
+                        visit_node(stmt, c_qual, c_qual, {})
                     return
 
                 if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -263,23 +400,61 @@ def _collect_ast_evidence(
                         if cand_hit is not None:
                             if dname in _PROPERTY_DECOS or dname in ("setter", "deleter"):
                                 property_sids.add(cand_hit["symbol_id"])
-                            elif dname in _FRAMEWORK_HOOK_DECOS:
+                            elif _is_hook_deco(dname):
                                 prod_ev[cand_hit["symbol_id"]].append(
                                     f"{rel}:{getattr(deco, 'lineno', child.lineno)} (@{dname})"
                                 )
                         if isinstance(deco, ast.Call):
                             for d_arg in (*deco.args, *(kw.value for kw in deco.keywords)):
-                                visit_node(d_arg, cur_cls, cur_qual)
+                                visit_node(d_arg, cur_cls, cur_qual, local_types)
                     for def_expr in (*child.args.defaults, *(d for d in child.args.kw_defaults if d is not None)):
-                        visit_node(def_expr, cur_cls, cur_qual)
+                        visit_node(def_expr, cur_cls, cur_qual, local_types)
+                    fn_locals = dict(local_types)
                     for arg in (*child.args.posonlyargs, *child.args.args, *child.args.kwonlyargs):
                         if arg.annotation is not None:
-                            visit_node(arg.annotation, cur_cls, cur_qual)
+                            tname = _extract_type_name(arg.annotation)
+                            if tname:
+                                fn_locals[arg.arg] = tname
+                            visit_node(arg.annotation, cur_cls, cur_qual, local_types)
                     if child.returns is not None:
-                        visit_node(child.returns, cur_cls, cur_qual)
+                        visit_node(child.returns, cur_cls, cur_qual, local_types)
                     for stmt in child.body:
-                        visit_node(stmt, cur_cls, f_qual)
+                        visit_node(stmt, cur_cls, f_qual, fn_locals)
                     return
+
+                if isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
+                    tname = _extract_type_name(child.annotation)
+                    if tname:
+                        local_types[child.target.id] = tname
+                elif isinstance(child, ast.Assign):
+                    inferred = _infer_value_type(child.value, local_types)
+                    if inferred:
+                        for tgt in child.targets:
+                            if isinstance(tgt, ast.Name):
+                                local_types[tgt.id] = inferred
+
+                if (
+                    isinstance(child, ast.Call)
+                    and isinstance(child.func, ast.Attribute)
+                    and child.func.attr in methods_by_name
+                    and child.func.attr not in _AMBIGUOUS_METHOD_NAMES
+                ):
+                    call_ln = getattr(child, "lineno", 1)
+                    attr_n = child.func.attr
+                    if (rel, call_ln) not in exact_locs.get(attr_n, ()):
+                        recv_n = child.func.value.id if isinstance(child.func.value, ast.Name) else ""
+                        is_mod_recv = bool(
+                            recv_n
+                            and (
+                                recv_n in imported_mod_aliases
+                                or (recv_n in file_imports and recv_n not in proj_classes)
+                            )
+                        )
+                        if not is_mod_recv and recv_n not in ("super", "cls"):
+                            ltype = local_types.get(recv_n, "") if recv_n else ""
+                            poly_call_refs.append(
+                                (attr_n, rel, call_ln, cur_cls, cur_qual, recv_n, ltype, is_test)
+                            )
 
                 if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load):
                     if child.id in cand_names and id(child) not in call_func_ids:
@@ -296,13 +471,14 @@ def _collect_ast_evidence(
                     recv = child.value.id if isinstance(child.value, ast.Name) else ""
                     attr_refs.append((child.attr, rel, getattr(child, "lineno", 1), cur_cls, cur_qual, recv, is_test))
                 for sub in ast.iter_child_nodes(child):
-                    visit_node(sub, cur_cls, cur_qual)
+                    visit_node(sub, cur_cls, cur_qual, local_types)
 
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", RecursionError)
                 try:
+                    top_locals: dict[str, str] = {}
                     for top_stmt in tree.body:
-                        visit_node(top_stmt, "", "")
+                        visit_node(top_stmt, "", "", top_locals)
                 except RecursionError:
                     continue
 
@@ -318,11 +494,26 @@ def _collect_ast_evidence(
                         continue
                     after = raw_ln[m.end():].lstrip()
                     if after.startswith("("):
+                        if (
+                            tok in methods_by_name
+                            and tok not in _AMBIGUOUS_METHOD_NAMES
+                            and raw_ln[:m.start()].rstrip().endswith(".")
+                            and (rel, ln_no) not in exact_locs.get(tok, ())
+                        ):
+                            for mc in methods_by_name.get(tok, ()):
+                                if mc["file"] == rel and int(mc["line"]) == ln_no:
+                                    continue
+                                if (files.get(mc["file"]) or {}).get("lang") not in ("javascript", "typescript"):
+                                    continue  # never credit Python methods from JS/TS call sites
+                                bucket = test_ev if is_test else prod_ev
+                                cite = f"{rel}:{ln_no} (polymorphic .{tok}() call)"
+                                if cite not in bucket[mc["symbol_id"]]:
+                                    bucket[mc["symbol_id"]].append(cite)
                         continue
                     if is_imp_exp or is_barrel:
                         barrel_exports.append((tok, rel, ln_no))
                         continue
-                    for c in top_by_name.get(tok, ()) + methods_by_name.get(tok, ()):
+                    for c in (*top_by_name.get(tok, ()), *methods_by_name.get(tok, ())):
                         if c["file"] == rel and int(c["line"]) == ln_no:
                             continue
                         bucket = test_ev if is_test else prod_ev
@@ -406,7 +597,38 @@ def _collect_ast_evidence(
                 if cite not in bucket[tc["symbol_id"]]:
                     bucket[tc["symbol_id"]].append(cite)
 
-    # 5. Match getattr(obj, "exact") and getattr(obj, f"prefix_{x}")
+    # 5. Match unresolved polymorphic / duck-typed .method(...) calls across multi-class interfaces
+    # shortcut: an untyped receiver (`def f(x): x.compute()`) keeps every same-named project method alive,
+    # trading some missed dead code for zero live-code deletions; add receiver type inference if precision matters.
+    for attr_n, ref_rel, ln_no, ref_cls, ref_qual, recv, ltype, is_test in poly_call_refs:
+        if ltype and ltype not in proj_classes:
+            continue  # known external/stdlib type (e.g. Path, MagicMock)
+        for mc in methods_by_name.get(attr_n, ()):
+            if mc["file"] == ref_rel and ref_qual == mc["name"]:
+                continue
+            p_cls = mc["parent"]
+            if recv == "self":
+                if not ref_cls:
+                    continue
+                if not _shares_host(ref_cls, p_cls):
+                    continue
+            elif recv in proj_classes:
+                if recv != p_cls and p_cls not in class_ancestors.get(recv, ()):
+                    continue
+            elif ltype:
+                related_type = (
+                    ltype == p_cls
+                    or p_cls in class_ancestors.get(ltype, ())
+                    or ltype in class_ancestors.get(p_cls, ())
+                )
+                if not related_type:
+                    continue
+            bucket = test_ev if is_test else prod_ev
+            cite = f"{ref_rel}:{ln_no} (polymorphic .{attr_n}() call)"
+            if cite not in bucket[mc["symbol_id"]]:
+                bucket[mc["symbol_id"]].append(cite)
+
+    # 6. Match getattr(obj, "exact") and getattr(obj, f"prefix_{x}")
     for pat, is_prefix, ref_rel, ln_no, is_test in getattr_refs:
         for c in pending:
             bname = c["bare_name"]
@@ -427,7 +649,10 @@ def query_dead_code_candidates(
     project_root: Path | None = None,
     target: str | None = None,
     target_files: set[str] | None = None,
-    limit: int = 100,
+    reviews: list[dict[str, Any]] | None = None,
+    unreviewed_only: bool = False,
+    offset: int = 0,
+    limit: int | None = 100,
     kind_label: str = "dead_code_candidates",
 ) -> dict[str, Any]:
     """Classify symbols with zero direct production ``()`` calls into 3 evidence-backed tiers:
@@ -440,7 +665,8 @@ def query_dead_code_candidates(
     callers = data.get("callers") or {}
     callers_by_id = data.get("callers_by_id") or {}
     has_id_index = bool(callers_by_id or "callers_by_id" in data)
-    lim = max(1, min(200, int(limit)))
+    eff_offset = max(0, int(offset))
+    lim: int | None = None if limit is None else max(1, int(limit))  # None = no cap (HTML reports)
 
     eff_root: Path | None = None
     if project_root is not None:
@@ -454,12 +680,14 @@ def query_dead_code_candidates(
     method_def_counts: Counter[str] = Counter()
     top_def_counts: Counter[str] = Counter()
     class_bases: dict[str, set[str]] = defaultdict(set)
+    all_project_classes: set[str] = set()
 
     for rel, info in files.items():
         if rel in test_files:
             continue
         for sym in info.get("symbols") or []:
             if sym["kind"] == "class":
+                all_project_classes.add(sym["name"])
                 for b in sym.get("bases") or []:
                     if b:
                         class_bases[sym["name"]].add(str(b))
@@ -537,7 +765,7 @@ def query_dead_code_candidates(
     test_ev: dict[str, list[str]] = defaultdict(list)
     reexports: dict[str, list[str]] = defaultdict(list)
 
-    # Inheritance / visitor / handler override check
+    # Inheritance / visitor / handler / Qt virtual override check
     for item in all_pending:
         if item["kind"] == "method" and item["parent"]:
             ancs = _ancestors_of(item["parent"], class_bases)
@@ -552,9 +780,30 @@ def query_dead_code_candidates(
                 if base_cls in _HTTP_HANDLER_BASES and bname.startswith("do_"):
                     prod_ev[item["symbol_id"]].append(f"{base_cls} hook ({bname})")
                     break
+                if _is_qt_base(base_cls) and base_cls not in all_project_classes and bname in _QT_VIRTUAL_HOOKS:
+                    prod_ev[item["symbol_id"]].append(f"Qt {base_cls} virtual hook ({bname})")
+                    break
 
     if eff_root is not None and all_pending:
-        ast_prod, ast_test, reexports = _collect_ast_evidence(eff_root, files, test_files, all_pending, class_bases)
+        exact_call_locs_by_name: dict[str, set[tuple[str, int]]] = defaultdict(set)
+        for sid_k, clist in callers_by_id.items():
+            bare_k = sid_k.rsplit("::", 1)[-1].rsplit(".", 1)[-1]
+            for c_ent in clist or ():
+                if c_ent.get("file"):
+                    exact_call_locs_by_name[bare_k].add((str(c_ent["file"]), int(c_ent.get("line") or 0)))
+        for bname_k, clist in callers.items():
+            for c_ent in clist or ():
+                if c_ent.get("confidence") == "exact" and c_ent.get("file"):
+                    exact_call_locs_by_name[bname_k].add((str(c_ent["file"]), int(c_ent.get("line") or 0)))
+        ast_prod, ast_test, reexports = _collect_ast_evidence(
+            eff_root,
+            files,
+            test_files,
+            all_pending,
+            class_bases,
+            exact_call_locs_by_name=exact_call_locs_by_name,
+            all_project_classes=all_project_classes,
+        )
         for sid, cites in ast_prod.items():
             for cite in cites:
                 if cite not in prod_ev[sid]:
@@ -563,10 +812,38 @@ def query_dead_code_candidates(
             for cite in cites:
                 if cite not in test_ev[sid]:
                     test_ev[sid].append(cite)
+    elif all_pending:
+        # In-memory graph fallback (no disk root): credit unresolved name-only method calls on multi-class methods
+        for item in all_pending:
+            bname = item["bare_name"]
+            if (
+                item["kind"] == "method"
+                and bname not in _AMBIGUOUS_METHOD_NAMES
+                and method_def_counts[bname] > 1
+                and top_def_counts[bname] == 0
+            ):
+                for c_ent in callers.get(bname) or ():
+                    if c_ent.get("confidence") == "name-only" and c_ent.get("file"):
+                        if c_ent["file"] == item["file"] and c_ent.get("caller") in (item["name"], bname):
+                            continue
+                        cite = f"{c_ent['file']}:{c_ent.get('line', 0)} (polymorphic .{bname}() call)"
+                        bucket = test_ev if c_ent["file"] in test_files else prod_ev
+                        if cite not in bucket[item["symbol_id"]]:
+                            bucket[item["symbol_id"]].append(cite)
+
+    dead_revs_by_file: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    has_reviews = reviews is not None
+    for rev in reviews or ():
+        if is_dead_code_review(rev):
+            nf = _norm_dead_path(rev.get("file"))
+            if nf:
+                dead_revs_by_file[nf].append(rev)
 
     unreferenced: list[dict[str, Any]] = []
     test_only: list[dict[str, Any]] = []
     dynamic_callbacks: list[dict[str, Any]] = []
+    dismissed_ok = 0
+    verified_dead = 0
 
     for item in all_pending:
         sid = item["symbol_id"]
@@ -586,6 +863,18 @@ def query_dead_code_candidates(
                 "evidence": p_cites[:3],
             })
             continue
+
+        rev_hit = _match_dead_code_review(base_rec, dead_revs_by_file) if dead_revs_by_file else None
+        if rev_hit is not None:
+            if str(rev_hit.get("verdict") or "").strip().lower() == "ok":
+                dismissed_ok += 1
+                continue
+            verified_dead += 1
+            if unreviewed_only:
+                continue
+            base_rec["verified"] = True
+            if rev_hit.get("code"):
+                base_rec["review_code"] = str(rev_hit["code"])
 
         t_cites = [f"{c['file']}:{c.get('line', 0)}" for c in item["_test_calls"] if c.get("file")]
         for tc in test_ev.get(sid) or []:
@@ -618,8 +907,20 @@ def query_dead_code_candidates(
     dynamic_callbacks.sort(key=lambda r: (r["file"], r["line"]))
 
     actionable = unreferenced + test_only
-    shown_candidates = actionable[:lim]
-    return {
+    shown_candidates = actionable[eff_offset:] if lim is None else actionable[eff_offset : eff_offset + lim]
+    has_more = (eff_offset + len(shown_candidates)) < len(actionable)
+    shown_unref = [c for c in shown_candidates if c["classification"] == "unreferenced"]
+    shown_test = [c for c in shown_candidates if c["classification"] == "test_only"]
+    summary_dict: dict[str, Any] = {
+        "unreferenced": len(unreferenced),
+        "test_only": len(test_only),
+        "dynamic_or_callback": len(dynamic_callbacks),
+    }
+    if has_reviews or unreviewed_only:
+        summary_dict["verified"] = verified_dead
+        summary_dict["dismissed_ok"] = dismissed_ok
+        summary_dict["unreviewed"] = len(actionable) if unreviewed_only else max(0, len(actionable) - verified_dead)
+    res_payload: dict[str, Any] = {
         "kind": kind_label,
         "target": scope_str or None,
         "experimental": True,
@@ -628,20 +929,20 @@ def query_dead_code_candidates(
             "are separated into dynamic_callbacks; symbols invoked solely via external config/.ui strings or "
             "out-of-repo dynamic dispatch imports may still appear unreferenced."
         ),
-        "summary": {
-            "unreferenced": len(unreferenced),
-            "test_only": len(test_only),
-            "dynamic_or_callback": len(dynamic_callbacks),
-        },
+        "summary": summary_dict,
+        "offset": eff_offset,
         "total": len(actionable),
         "shown": len(shown_candidates),
-        "truncated": len(actionable) > len(shown_candidates),
+        "truncated": has_more,
         "stale": bool(data.get("_stale")),
         "candidates": shown_candidates,
-        "unreferenced": unreferenced[:lim],
-        "test_only": test_only[:lim],
-        "dynamic_callbacks": dynamic_callbacks[:lim],
+        "unreferenced": shown_unref,
+        "test_only": shown_test,
+        "dynamic_callbacks": dynamic_callbacks[:lim] if (eff_offset == 0 and not unreviewed_only) else [],
     }
+    if has_more:
+        res_payload["next_offset"] = eff_offset + len(shown_candidates)
+    return res_payload
 
 
 def format_dead_code_candidates(res: dict[str, Any], lang: str = "en") -> str:
@@ -673,41 +974,63 @@ def format_dead_code_candidates(res: dict[str, Any], lang: str = "en") -> str:
     n_dyn = int(summary.get("dynamic_or_callback", len(dyn_list)))
     scope_txt = f" [scope={res['target']}]" if res.get("target") else ""
 
+    def _rev_tag(c: dict[str, Any]) -> str:
+        if not c.get("verified"):
+            return ""
+        return f" [incelendi: {c.get('review_code') or 'evet'}]" if is_tr else f" [reviewed: {c.get('review_code') or 'yes'}]"
+
     if is_tr:
         lines = [
             f"Ölü Kod ve Referans Sınıflandırması{scope_txt}: "
             f"{n_unref} hiç referanssız, {n_test} yalnızca testte, {n_dyn} dinamik/callback (canlı)"
         ]
+        if "verified" in summary:
+            lines.append(
+                f"İnceleme Durumu: {summary.get('verified', 0)} doğrulandı, "
+                f"{summary.get('dismissed_ok', 0)} bilinçli/canlı (ok), "
+                f"{summary.get('unreviewed', 0)} incelenmemiş aday"
+            )
     else:
         lines = [
             f"Dead-Code & Reference Classification{scope_txt}: "
             f"{n_unref} unreferenced, {n_test} test-only, {n_dyn} dynamic/callback (live)"
         ]
+        if "verified" in summary:
+            lines.append(
+                f"Review Status: {summary.get('verified', 0)} verified, "
+                f"{summary.get('dismissed_ok', 0)} intentional/live (ok), "
+                f"{summary.get('unreviewed', 0)} unreviewed candidate(s)"
+            )
 
     lines.append(
         f"1. Gerçekten Hiç Çağrılmayanlar ({n_unref}):"
         if is_tr else f"1. Truly Unreferenced Symbols ({n_unref}):"
     )
     if not unref_list:
-        lines.append("  (yok)" if is_tr else "  (none)")
+        if n_unref > 0:
+            lines.append("  (bu sayfada yok)" if is_tr else "  (not on this page)")
+        else:
+            lines.append("  (yok)" if is_tr else "  (none)")
     for c in unref_list:
         vis = ("private" if c.get("is_private") else "public") if not is_tr else ("iç/_private" if c.get("is_private") else "açık/public")
         reexp = (
             (f" [yalnızca re-export: {', '.join(c['reexported_in'])}]" if is_tr else f" [re-export only: {', '.join(c['reexported_in'])}]")
             if c.get("reexported_in") else ""
         )
-        lines.append(f"  {c['symbol_id']} ({c['kind']}, {vis} @ {c['file']}:{c['line']}){reexp}")
+        lines.append(f"  {c['symbol_id']} ({c['kind']}, {vis} @ {c['file']}:{c['line']}){reexp}{_rev_tag(c)}")
 
     if n_test or test_list:
         lines.append(
             f"2. Üretimde Ölü, Yalnızca Testte Çağrılanlar ({n_test}):"
             if is_tr else f"2. Uncalled in Production — Test-Only ({n_test}):"
         )
+        if not test_list and n_test > 0:
+            lines.append("  (sonraki sayfalarda)" if is_tr else "  (on subsequent pages)")
         for c in test_list:
             t_refs = ", ".join(c.get("test_callers") or [])
-            lines.append(f"  {c['symbol_id']} ({c['kind']} @ {c['file']}:{c['line']}) <- [{t_refs}]")
+            lines.append(f"  {c['symbol_id']} ({c['kind']} @ {c['file']}:{c['line']}) <- [{t_refs}]{_rev_tag(c)}")
 
-    if n_dyn or dyn_list:
+    if (n_dyn or dyn_list) and int(res.get("offset") or 0) == 0 and dyn_list:
         lines.append(
             f"3. Dinamik Referans / Callback / Kanca Olanlar — Canlı ({n_dyn}):"
             if is_tr else f"3. Dynamic Reference / Callback / Hook — Live ({n_dyn}):"
@@ -720,9 +1043,12 @@ def format_dead_code_candidates(res: dict[str, Any], lang: str = "en") -> str:
             lines.append(f"  ... (+{rem} daha)" if is_tr else f"  ... (+{rem} more)")
 
     if res.get("truncated"):
+        nxt = f", next_offset={res['next_offset']}" if res.get("next_offset") is not None else ""
+        off = int(res.get("offset") or 0)
+        rng = f"{off + 1}..{off + int(res.get('shown') or 0)}" if off > 0 else f"{res['shown']}"
         lines.append(
-            f"... [kırpıldı: {res['total']} adayın {res['shown']} tanesi gösteriliyor]"
-            if is_tr else f"... [truncated at {res['shown']} of {res['total']}]"
+            f"... [kırpıldı: {res['total']} adayın {rng} dilimi gösteriliyor{nxt}]"
+            if is_tr else f"... [truncated at {rng} of {res['total']}{nxt}]"
         )
     lines.append(
         "Not: Yalnızca kod dışı config/.ui metinleriyle veya başka repolardan import edilerek çağrılan açık sembolleri silmeden doğrulayın."

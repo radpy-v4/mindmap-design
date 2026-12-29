@@ -361,6 +361,7 @@ def write_review_report(
     refactor_candidates: list[dict[str, Any]] | None = None,
     cycles: dict[str, list[list[str]]] | None = None,
     arch_violations: list[dict[str, Any]] | None = None,
+    dead_code: dict[str, Any] | None = None,
 ) -> Path:
     """Write a structured Markdown (or standalone HTML if ``.html``/``.htm``) audit report."""
     out = Path(output_path)
@@ -375,6 +376,7 @@ def write_review_report(
             refactor_candidates=refactor_candidates,
             cycles=cycles,
             arch_violations=arch_violations,
+            dead_code=dead_code,
             include_flow_metrics=True,
         )
         return build_report_html(payload, out, title=hdr_title, lang=lang, reviews=reviews)
@@ -735,6 +737,7 @@ def build_report_payload(
     refactor_summary: dict[str, Any] | None = None,
     cycles: dict[str, list[list[str]]] | None = None,
     arch_violations: list[dict[str, Any]] | None = None,
+    dead_code: dict[str, Any] | None = None,
     include_flow_metrics: bool = True,
 ) -> dict[str, Any]:
     """Assemble compact JSON payload for ``report_template.html`` (standalone or Studio Tab 3)."""
@@ -742,10 +745,16 @@ def build_report_payload(
         "title": str(title or "Code Audit"),
         "lang": "tr" if lang == "tr" else "en",
         "remediation_plan": remediation_plan,
-        "unexplained_findings": collect_unexplained_bug_findings(findings, reviews),
+        "unexplained_findings": collect_unexplained_bug_findings(findings, reviews, limit=500),
         "cycles": cycles or {"module_cycles": [], "file_cycles": []},
         "arch_violations": list(arch_violations or []),
     }
+    if dead_code is not None:
+        payload["dead_code"] = {
+            "summary": dict(dead_code.get("summary") or {}),
+            "unreferenced": list(dead_code.get("unreferenced") or []),
+            "test_only": list(dead_code.get("test_only") or []),
+        }
     if include_flow_metrics:
         eff_cands = (
             refactor_candidates

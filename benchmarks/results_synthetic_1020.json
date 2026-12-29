@@ -5,7 +5,7 @@
   "assumptions": {
     "chars_per_token": 4,
     "base_prompt_tokens": 3000,
-    "mcp_7_tool_schema_tokens": 2634,
+    "mcp_7_tool_schema_tokens": 2739,
     "turn_model": "Turns are a modeled fixed-step workflow per task (not live LLM runs); raw character/token sizes are measured directly on the repository and live MCP outputs."
   },
   "repo_stats": {
@@ -63,17 +63,17 @@
       },
       "mcp": {
         "turns": 1,
-        "raw_chars": 2208,
-        "raw_tokens": 552,
-        "cumulative_tokens": 3552
+        "raw_chars": 2246,
+        "raw_tokens": 562,
+        "cumulative_tokens": 3562
       },
       "savings_vs_full_file": {
-        "raw_pct": 14.8,
-        "cumulative_pct": 74.5
+        "raw_pct": 13.3,
+        "cumulative_pct": 74.4
       },
       "savings_vs_targeted_slice": {
-        "raw_pct": 18.5,
-        "cumulative_pct": 74.7
+        "raw_pct": 17.0,
+        "cumulative_pct": 74.6
       }
     },
     {
@@ -94,17 +94,17 @@
       },
       "mcp": {
         "turns": 1,
-        "raw_chars": 333,
-        "raw_tokens": 83,
-        "cumulative_tokens": 3083
+        "raw_chars": 437,
+        "raw_tokens": 109,
+        "cumulative_tokens": 3109
       },
       "savings_vs_full_file": {
-        "raw_pct": 78.8,
-        "cumulative_pct": 51.9
+        "raw_pct": 72.1,
+        "cumulative_pct": 51.5
       },
       "savings_vs_targeted_slice": {
-        "raw_pct": 82.2,
-        "cumulative_pct": 52.6
+        "raw_pct": 76.6,
+        "cumulative_pct": 52.2
       }
     },
     {
@@ -125,18 +125,60 @@
       },
       "mcp": {
         "turns": 1,
-        "raw_chars": 2017,
-        "raw_tokens": 504,
-        "cumulative_tokens": 3504
+        "raw_chars": 2040,
+        "raw_tokens": 510,
+        "cumulative_tokens": 3510
       },
       "savings_vs_full_file": {
         "raw_pct": 97.2,
         "cumulative_pct": 94.6
       },
       "savings_vs_targeted_slice": {
-        "raw_pct": 91.9,
+        "raw_pct": 91.8,
         "cumulative_pct": 83.7
       }
+    },
+    {
+      "id": "target_discovery_and_review",
+      "task": "Target discovery + review (unknown target)",
+      "target": "CheckoutPipeline.execute_checkout",
+      "full_file_baseline": {
+        "turns": 3,
+        "raw_chars": 2206,
+        "raw_tokens": 552,
+        "cumulative_tokens": 9791
+      },
+      "targeted_slice_baseline": {
+        "turns": 3,
+        "raw_chars": 2351,
+        "raw_tokens": 589,
+        "cumulative_tokens": 9837
+      },
+      "mcp": {
+        "turns": 2,
+        "raw_chars": 2465,
+        "raw_tokens": 617,
+        "cumulative_tokens": 6672
+      },
+      "savings_vs_full_file": {
+        "raw_pct": -11.8,
+        "cumulative_pct": 31.9
+      },
+      "savings_vs_targeted_slice": {
+        "raw_pct": -4.8,
+        "cumulative_pct": 32.2
+      },
+      "wrong_file_detours": {
+        "baseline": 1,
+        "mcp": 0
+      }
     }
-  ]
+  ],
+  "drift_detection": {
+    "declared": "CheckoutPipeline.execute_checkout",
+    "drift_detected": true,
+    "out_of_scope_count": 1,
+    "verifier_context_tokens": 123,
+    "full_transcript_tokens": 552
+  }
 }

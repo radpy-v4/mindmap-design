@@ -62,7 +62,7 @@ Run mindmap_diff (base="HEAD") to map my uncommitted git changes onto affected s
 ### 8. Evidence-Backed 3-Tier Dead-Code Audit (`mindmap_query`)
 
 ```text
-Run mindmap_query with kind="dead_code" on this repository (or target="<module>") and separate truly unreferenced symbols from test-only symbols and live dynamic callbacks/hooks. Do not delete anything in dynamic_callbacks.
+Run mindmap_query with kind="dead_code" on this repository (or target="<module>") and separate truly unreferenced symbols from test-only symbols and live dynamic callbacks/hooks. Do not delete anything in dynamic_callbacks. For a full audit, page with reviews="mindmap-out/reviews.json", unreviewed_only=true, offset=0, limit=100 (follow next_offset) and record DEAD-UNREF-* / DEAD-TEST-* or DEAD-OK-* (verdict "ok") reviews.
 ```
 
 ---
@@ -114,7 +114,7 @@ mindmap_diff (base="HEAD", lang="tr") çalıştırarak son git değişikliklerim
 ### 8. AST Kanıtlı 3 Katmanlı Ölü Kod Taraması (`mindmap_query`)
 
 ```text
-Bu repo (veya target="<modül>") üzerinde mindmap_query (kind="dead_code", lang="tr") çalıştır; gerçekten hiç çağrılmayan sembolleri, yalnızca testte çağrılanları ve dinamik referans/callback ile canlı olanları kanıtlarıyla ayır.
+Bu repo (veya target="<modül>") üzerinde mindmap_query (kind="dead_code", lang="tr") çalıştır; gerçekten hiç çağrılmayan sembolleri, yalnızca testte çağrılanları ve dinamik referans/callback ile canlı olanları kanıtlarıyla ayır. Tam denetim için reviews="mindmap-out/reviews.json", unreviewed_only=true, offset=0, limit=100 ile sayfa sayfa ilerle (next_offset) ve kararları DEAD-UNREF-* / DEAD-TEST-* veya DEAD-OK-* (verdict "ok") olarak yaz.
 ```
 
 ---
