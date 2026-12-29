@@ -135,7 +135,7 @@ def _match_dead_code_review(
         rt = str(rev.get("resolved_target") or rev.get("target") or "").strip().lower()
         rl = int(rev.get("line") or 0)
         if rt:
-            if rt == qual or rt == bare or rt.endswith("." + qual) or qual.endswith("." + rt):
+            if rt in (qual, bare) or rt.endswith("." + qual) or qual.endswith("." + rt):
                 return rev
         elif c_line > 0 and rl == c_line:
             return rev

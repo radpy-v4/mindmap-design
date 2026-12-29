@@ -1023,9 +1023,9 @@ class BrowserSmokeTests(unittest.TestCase):
             self.assertIn("only_tested_fn", rf.locator("#wrapDeadCode").inner_text())
             self.assertNotIn("_unused_helper", rf.locator("#wrapDeadCode").inner_text())
 
-            # Drill from Dead Code row to Flow tab
+            # Drill from Dead Code row to Flow tab (tab switch arrives via async postMessage)
             rf.locator("#wrapDeadCode .loc-link", has_text="Akış").first.click()
-            self.assertTrue(p_rep.locator("#tabFlow").evaluate("el => el.classList.contains('active')"))
+            p_rep.locator("#tabFlow.active").wait_for(state="attached", timeout=5000)
 
             browser.close()
             self.assertEqual(ce_a + ce_r, [])
