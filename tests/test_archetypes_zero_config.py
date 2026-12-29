@@ -210,7 +210,7 @@ class ZeroConfigArchetypesTests(unittest.TestCase):
         self.assertIn("Scanned", buf.getvalue())
         self.assertTrue((out / "index.html").is_file())
         self.assertTrue((out / "architecture.html").is_file())
-        self.assertTrue((out / "mindmap.html").is_file())
+        self.assertFalse((out / "mindmap.html").exists())
 
 
 if __name__ == "__main__":

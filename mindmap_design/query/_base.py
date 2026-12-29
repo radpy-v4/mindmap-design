@@ -21,6 +21,7 @@ QUERY_KINDS: tuple[str, ...] = (
     "trace",
     "tests_for",
     "subclasses",
+    "dead_code",
 )
 
 _SEARCH_PREFIXES = ("sym", "doc", "route", "table", "path")
@@ -102,9 +103,12 @@ def load_graph_data(
             if payload.get("root") == root.name:
                 cfg = load_config(root, config_path.resolve() if config_path else None)
                 if not _is_cache_fresh(root, cfg, payload):
-                    return {**payload, "_stale": True}
+                    return {**payload, "_stale": True, "_project_root": str(root)}
+            return {**payload, "_project_root": str(root)}
         return payload
 
+    if project_root is not None and not Path(project_root).is_dir():
+        raise FileNotFoundError(f"Project directory not found: {project_root}")
     root = (project_root or Path(".")).resolve()
     cfg = load_config(root, config_path.resolve() if config_path else None)
     if output_dir is not None:
@@ -119,10 +123,11 @@ def load_graph_data(
         except (OSError, ValueError):
             payload = None
         if isinstance(payload, dict) and _is_cache_fresh(root, cfg, payload):
-            return payload
+            return {**payload, "_project_root": str(root)}
 
     graph = CodeGraph(cfg).scan(cache_path=default_cache if default_cache.is_file() else None)
     return {
+        "_project_root": str(root),
         "root": graph.root.name,
         "graph_digest": graph.graph_digest,
         "files": graph.files,

@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.7.0] - 2026-12-29
+
+### Added
+
+- **Interactive offline HTML Audit & Transparency Report (`assets/report_template.html`, `render.py`, `docs.py`, `cli.py`):** replaced the default Mind Map tab in `index.html` with **`3 · 📋 Audit Report` (`📋 Denetim Raporu`)** — a two-stage interactive dashboard showing initial static triage (`0/N` coverage), high-risk unexplained candidates, the `CC × Depth × LOC` SVG scatter plot, and one-click AI review prompt copy even before `reviews.json` exists, and rendering KPI cards, section filters, `Ctrl+K` search, Before/After verified fixes, topological fix waves, upstream side-effect shadows (`⚠️ Stale ok`), and one-click drill-down into Flow Map & Architecture Map once `--reviews` is provided. `mindmap report -o report.html` and `mindmap build --report report.html` also emit standalone offline HTML reports while `.md` reports remain intact for AI agents.
+- **Audit Transparency Coverage Ledger & plain-language consequences (`docs.py`, `flow.py`, `remediation.py`, `mcp_server.py`):** added `compute_audit_coverage` (`explained / bug_risk_total`, per-flag breakdown, topbar coverage pill), AST-derived `SWALLOWED_EXCEPTION` `risk_tier` (`high` / `medium` / `low`) + `wrapped_calls`, plain-language `human_impact` descriptions (EN/TR), collision-free multi-flag review matching via optional `flag` and `occurrence` fields, and `mindmap_findings` pagination/filters (`offset`, `next_offset`, `swallow_risk`, `min_loc`, `min_depth`, live `coverage`).
+- **Live code execution-flow tours & pragmatic `CC × Depth × LOC` Refactor Matrix (`autospec.py`, `archmap_template.html`, `flow.py`, `flow_template.html`):** Architecture Map automatically traces current execution scenarios (`▶️ Flow:` / `▶️ Mevcut Akış`: `Entry Route/CLI -> Service -> Repository / SQL Table`) with touched tables, risk badges, and one-click Flow drill-down; static maintainability analysis deduplicates per-function metrics into three tiers (`monolith` `350+` LOC, `dense` `< 350` LOC, and `flat_long` `170–349` LOC with `depth <= 3` excluded from active refactor churn) with an interactive SVG scatter plot.
+- **Post-fix upstream side-effect shadow detection (`remediation.py`, `query/diff.py`):** `build_remediation_plan` (`side_effect_shadows`) and `mindmap diff` / `mindmap_diff` (`side_effect_warnings`) detect 1–2 hop upstream callers wrapping modified or planned symbols inside `SWALLOWED_EXCEPTION` or `FINALLY_OVERRIDES_EXIT` blocks — flagging `[STALE OK — re-verify]` even when the upstream caller was previously marked `"ok"`.
+- **AST evidence-backed 3-tier dead-code classifier (`query/dead_code.py`, `mindmap query dead_code`, `mindmap_query`, `mindmap diff`):** classifies zero-call symbols across workspace Python ASTs into `unreferenced` (0 prod calls, 0 dynamic/callback refs, 0 test calls — catching self-recursive dead functions, unused `@property` methods, and `__init__.py`-only re-exports), `test_only` (citing exact `test_file:line` callers), and `dynamic_callbacks` (dispatch tables, callback args, accessed `@property` descriptors, framework decorators, called base overrides, `getattr` literal/prefix patterns, and `pyproject.toml` `[project.scripts]` entry points with `file:line` proof). `mindmap diff` / `mindmap_diff` also surfaces `orphaned_symbols` in changed files.
+
+### Changed
+
+- **Default 3-tab Studio, full 3-way navigation & opt-in `--mindmap` (`cli.py`, `unified_template.html`, `archmap_template.html`, `flow_template.html`, `report_template.html`, `modules.py`):** `mindmap build` now opens on `1 · 🏗️ Architecture Map`, followed by `2 · 🔀 Flow Map` and `3 · 📋 Audit Report`, with bidirectional contextual drill-downs across all 3 tabs (module-scoped report filtering from Architecture, exact line/CFG node focus from Report & Architecture into Flow, clickable upstream callers & Report jumps from Flow, and a topbar `↩ Back` / `Alt+Left` history button), and skips generating `mindmap.html` / `mindmap.md` unless `--mindmap` is passed (or `outline_markdown` is configured). Honored explicit `modules[].layer` assignments in `detect_layer()` and enhanced Architecture Map `Ctrl+K` search to match and auto-focus secondary module files (`node.files`).
+- **Self-hosted live demo & refreshed visuals (`examples/self-demo/`, `.github/workflows/pages.yml`, `docs/images/*`, `README.{md,tr.md}`):** replaced the toy `examples/sample-shop-out/` showcase and GitHub Pages root demo with `mindmap-design` mapping and auditing itself (`examples/self-demo/`), and refreshed `architecture.png`, `flow.png`, `report.png`, and `demo.gif`.
+- **End-to-end bilingual workflow guides (`docs/workflow.md`, `docs/workflow.tr.md`):** rewritten from installation through architecture internals, MCP routing, zero-sampling review loop, 3-tier dead-code auditing, and Studio output reading guide.
+
+### Removed
+
+- **Legacy test-only helper wrappers (`flow.py`, `query/relations.py`, `query/__init__.py`):** removed unused `analyze_project_hotspots`, `format_callers`, and `format_deps` wrappers identified by `mindmap query dead_code`.
+
 ## [2.6.2] - 2026-12-28
 
 ### Added

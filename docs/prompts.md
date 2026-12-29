@@ -23,10 +23,10 @@ Copy-paste prompts that reliably produce the **exact output you want** (includin
 Map this repository with mindmap-design: run mindmap_build with docs/cache enabled and summarize the main modules, circular dependencies, and top 3 complexity hotspots. Link the generated mindmap-out/index.html.
 ```
 
-### 2. Bug-Hunt / Bottleneck Review + Remediation Plan & HTML
+### 2. Zero-Sampling Bug-Hunt + Remediation Plan & HTML Studio
 
 ```text
-Review <file_or_module> for logic bugs, swallowed exceptions, mutable defaults, and bottlenecks using mindmap-design. Verify every static flag against actual source lines via mindmap_review_context, write grounded findings (with verbatim "before" snippets) to mindmap-out/reviews.json, and run mindmap_build with reviews="mindmap-out/reviews.json", strict_reviews=true, plan=true, and report="mindmap-out/audit_report.md" so all HTML views and the topological remediation plan are generated.
+Audit <file_or_module> with mindmap-design using zero sampling: page through mindmap_findings(unreviewed_only=True, offset=0, limit=50) starting with swallow_risk="high", verify every candidate against actual source lines via mindmap_review_context, and write grounded verdicts ("bug", "risk", or "ok" — with verbatim "before" snippets on bug/risk) to mindmap-out/reviews.json. Then run mindmap_build with reviews="mindmap-out/reviews.json", strict_reviews=true, plan=true, and report="mindmap-out/audit_report.md" so index.html (1 Architecture · 2 Flow · 3 Audit Report) and the topological remediation plan are generated.
 ```
 
 ### 3. Impact Analysis Before Editing (Read-Only, Fast)
@@ -53,10 +53,16 @@ Compare mindmap-out-before and mindmap-out-after using `mindmap diff-arch` and r
 Run mindmap_audit with preset="strict_audit" on this repository and report any single points of failure (SPOFs), high-centrality bottlenecks, untested hub files, and swallowed-exception hotspots.
 ```
 
-### 7. Pre-Commit Git Diff Impact (`mindmap_diff`)
+### 7. Pre-Commit Git Diff, Side-Effect Shadow & Orphan Check (`mindmap_diff`)
 
 ```text
-Run mindmap_diff (base="HEAD") to map my uncommitted git changes onto affected symbols, upstream callers, modules, and the exact tests I should run before committing.
+Run mindmap_diff (base="HEAD") to map my uncommitted git changes onto affected symbols, upstream callers, side_effect_warnings (callers wrapping my changes in silent except/finally blocks), orphaned_symbols, and the exact tests I should run before committing.
+```
+
+### 8. Evidence-Backed 3-Tier Dead-Code Audit (`mindmap_query`)
+
+```text
+Run mindmap_query with kind="dead_code" on this repository (or target="<module>") and separate truly unreferenced symbols from test-only symbols and live dynamic callbacks/hooks. Do not delete anything in dynamic_callbacks.
 ```
 
 ---
@@ -69,10 +75,10 @@ Run mindmap_diff (base="HEAD") to map my uncommitted git changes onto affected s
 Bu repoyu mindmap-design ile haritala: mindmap_build (lang="tr") çalıştır; ana modülleri, döngüsel bağımlılıkları ve en karmaşık 3 sıcak noktayı özetle. Üretilen mindmap-out/index.html dosyasının bağlantısını paylaş.
 ```
 
-### 2. Hata / Darboğaz İncelemesi + Düzeltme Planı & Etkileşimli HTML
+### 2. Sıfır Örneklemeli Hata / Darboğaz İncelemesi + Düzeltme Planı & HTML Stüdyo
 
 ```text
-<dosya_veya_modül> içindeki olası mantık hatalarını, yutulmuş istisnaları, değiştirilebilir varsayılan argümanları ve darboğazları mindmap-design ile araştır. Her statik bayrağı mindmap_review_context ile gerçek kaynak kod satırlarından doğrula, bulguları ("before" kod kesitleriyle) mindmap-out/reviews.json dosyasına yaz ve mindmap_build (lang="tr", reviews="mindmap-out/reviews.json", strict_reviews=true, plan=true, report="mindmap-out/audit_report.md") çalıştırarak tüm HTML görünümlerini ve topolojik düzeltme planını üret.
+<dosya_veya_modül> içindeki tüm hata riski adaylarını mindmap-design ile sıfır örnekleme ilkesiyle incele: mindmap_findings(unreviewed_only=True, offset=0, limit=50) üzerinden (öncelikle swallow_risk="high") sayfalar halinde ilerle, her adayı mindmap_review_context ile gerçek satırlardan doğrula ve kararları ("bug", "risk" veya "ok" — hata/risklerde birebir "before" kod kesitiyle) mindmap-out/reviews.json dosyasına yaz. Ardından mindmap_build (lang="tr", reviews="mindmap-out/reviews.json", strict_reviews=true, plan=true, report="mindmap-out/audit_report.md") çalıştırarak 3 sekmeli index.html (Mimari · Kod Akışı · Denetim Raporu) ve topolojik düzeltme planını üret.
 ```
 
 ### 3. Değişiklik Öncesi Etki Analizi (Salt-Okunur, Hızlı)
@@ -99,10 +105,16 @@ Bu repoyu mindmap-design ile haritala: mindmap_build (lang="tr") çalıştır; a
 Bu repo üzerinde mindmap_audit (preset="strict_audit", lang="tr") çalıştır; tek hata noktalarını (SPOF), yüksek merkezilikli darboğazları, test edilmemiş hub dosyalarını ve yutulmuş istisna odaklarını raporla.
 ```
 
-### 7. Commit Öncesi Değişiklik Etki Analizi (`mindmap_diff`)
+### 7. Commit Öncesi Etki, Yan Etki Gölgesi & Yetim Kod Kontrolü (`mindmap_diff`)
 
 ```text
-mindmap_diff (base="HEAD", lang="tr") çalıştırarak son git değişikliklerimin etkilediği sembolleri, çağıran fonksiyonları, etkilenen modülleri ve commit öncesi çalıştırmam gereken testleri listele.
+mindmap_diff (base="HEAD", lang="tr") çalıştırarak son git değişikliklerimin etkilediği sembolleri, üst katman hata yutma gölgelerini (side_effect_warnings / bayat ok), yetim kalan sembolleri (orphaned_symbols) ve commit öncesi çalıştırmam gereken testleri listele.
+```
+
+### 8. AST Kanıtlı 3 Katmanlı Ölü Kod Taraması (`mindmap_query`)
+
+```text
+Bu repo (veya target="<modül>") üzerinde mindmap_query (kind="dead_code", lang="tr") çalıştır; gerçekten hiç çağrılmayan sembolleri, yalnızca testte çağrılanları ve dinamik referans/callback ile canlı olanları kanıtlarıyla ayır.
 ```
 
 ---

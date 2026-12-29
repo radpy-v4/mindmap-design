@@ -15,7 +15,7 @@ from mindmap_design.autospec import build_arch_spec  # noqa: E402
 from mindmap_design.cli import main as cli_main  # noqa: E402
 from mindmap_design.config import ConfigError, load_config  # noqa: E402
 from mindmap_design.docs import write_docs  # noqa: E402
-from mindmap_design.flow import analyze_project_hotspots, analyze_python_source  # noqa: E402
+from mindmap_design.flow import analyze_project, analyze_python_source  # noqa: E402
 from mindmap_design.modules import build_modules, unmatched_patterns  # noqa: E402
 from mindmap_design.outline import build_outline, clean  # noqa: E402
 from mindmap_design.parser import MarkdownMindMapParser  # noqa: E402
@@ -221,8 +221,14 @@ class EndToEndTests(unittest.TestCase):
             code, stdout, _ = _run_cli(["build", str(SAMPLE), "-o", d, "--docs", "--cache"])
             self.assertEqual(code, 0)
             self.assertIn("Scanned", stdout)
-            for name in ("mindmap.md", "mindmap.html", "architecture.html", "index.html", "code_graph.json", "docs/README.md"):
+            for name in ("architecture.html", "index.html", "code_graph.json", "docs/README.md"):
                 self.assertTrue((Path(d) / name).exists(), name)
+            self.assertFalse((Path(d) / "mindmap.html").exists())
+            self.assertFalse((Path(d) / "mindmap.md").exists())
+            code_mm, _, _ = _run_cli(["build", str(SAMPLE), "-o", d, "--mindmap", "--cache"])
+            self.assertEqual(code_mm, 0)
+            self.assertTrue((Path(d) / "mindmap.html").exists())
+            self.assertTrue((Path(d) / "mindmap.md").exists())
 
     def test_shorthand_and_empty_project(self):
         with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as empty:
@@ -235,19 +241,23 @@ class EndToEndTests(unittest.TestCase):
 
     def test_turkish_ui_language(self):
         with tempfile.TemporaryDirectory() as d:
-            rc, _, _ = _run_cli(["build", str(SAMPLE), "-o", d, "--lang", "tr"])
+            rc, _, _ = _run_cli(["build", str(SAMPLE), "-o", d, "--lang", "tr", "--mindmap"])
             self.assertEqual(rc, 0)
             self.assertIn('lang="tr"', (Path(d) / "architecture.html").read_text(encoding="utf-8"))
+            self.assertIn("📋 Denetim Raporu", (Path(d) / "index.html").read_text(encoding="utf-8"))
             self.assertIn("modül", (Path(d) / "mindmap.md").read_text(encoding="utf-8"))
 
     def test_html_contains_ai_context_buttons(self):
         with tempfile.TemporaryDirectory() as d:
-            rc, _, _ = _run_cli(["build", str(SAMPLE), "-o", d])
+            rc, _, _ = _run_cli(["build", str(SAMPLE), "-o", d, "--mindmap"])
             self.assertEqual(rc, 0)
             mm = (Path(d) / "mindmap.html").read_text(encoding="utf-8")
             am = (Path(d) / "architecture.html").read_text(encoding="utf-8")
+            idx = (Path(d) / "index.html").read_text(encoding="utf-8")
             self.assertIn('id="btnCopyContext"', mm)
             self.assertIn('id="btnCopyArchContext"', am)
+            self.assertIn('id="frameReport"', idx)
+            self.assertIn("btnHeaderCopyPrompt", idx)
 
     def test_four_file_docs_preserve_readme_unless_refreshed(self):
         g = scan(SAMPLE)
@@ -402,7 +412,7 @@ def deep_and_complex(a, b, c, d, e):
 
     def test_project_hotspots_and_merge_with_flow(self):
         g = scan(SAMPLE)
-        hot = analyze_project_hotspots(SAMPLE, list(g.files.keys()), max_functions=5, lang="tr")
+        hot, _ = analyze_project(SAMPLE, list(g.files.keys()), max_functions=5, lang="tr")
         self.assertTrue(hot["multi_file"])
         self.assertGreaterEqual(len(hot["functions"]), 1)
         self.assertTrue(all("file" in f and "code_slice" in f for f in hot["functions"]))
@@ -475,7 +485,7 @@ class EdgeCaseTests(unittest.TestCase):
                 "şube/çalışan.py": '"""Çalışan yönetim modülü 🚀."""\ndef maaş_hesapla():\n    """日本語テスト"""\n    return 42\n',
             })
             out_dir = base / "out"
-            code, _, _ = _run_cli(["build", str(base), "-o", str(out_dir), "--docs", "--lang", "tr"])
+            code, _, _ = _run_cli(["build", str(base), "-o", str(out_dir), "--docs", "--lang", "tr", "--mindmap"])
             self.assertEqual(code, 0)
             for fname in ("mindmap.html", "architecture.html", "index.html"):
                 html = (out_dir / fname).read_text(encoding="utf-8")
@@ -542,14 +552,18 @@ class EdgeCaseTests(unittest.TestCase):
             self.assertEqual(loaded[0]["verdict"], "risk")
 
             out_dir = base / "out"
-            code, _, _ = _run_cli(["build", str(SAMPLE), "-o", str(out_dir), "--reviews", str(reviews_file), "--lang", "tr"])
+            code, _, _ = _run_cli(["build", str(SAMPLE), "-o", str(out_dir), "--reviews", str(reviews_file), "--lang", "tr", "--mindmap"])
             self.assertEqual(code, 0)
             mm = (out_dir / "mindmap.html").read_text(encoding="utf-8")
             am = (out_dir / "architecture.html").read_text(encoding="utf-8")
             idx = (out_dir / "index.html").read_text(encoding="utf-8")
-            for html in (mm, am, idx):
+            rep_html_path = base / "audit_tr.html"
+            self.assertEqual(_run_cli(["report", str(reviews_file), "-o", str(rep_html_path), "--title", "Sample Shop", "--lang", "tr"])[0], 0)
+            rep_html = rep_html_path.read_text(encoding="utf-8")
+            for html in (mm, am, idx, rep_html):
                 self.assertNotIn(evil, html)
-                self.assertIsNone(re.search(r"(\{\{REVIEWS_JSON\}\}|__REVIEWS_JSON__)", html))
+                self.assertIsNone(re.search(r"(\{\{REVIEWS_JSON\}\}|__REVIEWS_JSON__|__REPORT_DATA_JSON__)", html))
+            self.assertIn("Denetim Şeffaflığı", rep_html)
             self.assertIn('id="btnOpenArch"', mm)
             self.assertIn('id="btnArchOpenMindmap"', am)
             self.assertIn("btnFlowOpenMindmap", idx)
@@ -660,13 +674,12 @@ def trapped(xs):
                 "edges": [[a, b, n] for (a, b), n in g.edges.items()],
                 "callers": g.callers,
             }
-            from mindmap_design.query import format_deps
-            self.assertIn("File: .github/ci.py", format_deps(payload, ".github/ci.py"))
-            self.assertIn("matched 2 files", format_deps(payload, "ci.py"))
+            from mindmap_design.query import format_deps_result, query_deps
+            self.assertIn("File: .github/ci.py", format_deps_result(query_deps(payload, ".github/ci.py")))
+            self.assertIn("matched 2 files", format_deps_result(query_deps(payload, "ci.py")))
 
     def test_wave2_schema_include_and_hotspot_ranking(self):
         from mindmap_design.config import Config
-        from mindmap_design.flow import analyze_project_hotspots
 
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
@@ -690,7 +703,7 @@ def trapped(xs):
             self.assertIn("orders", g.table_schemas)
             self.assertNotIn("secret_tbl", g.table_schemas)
 
-            hot = analyze_project_hotspots(base, ["included/simple.py", "included/risky.py"], max_functions=2)
+            hot, _ = analyze_project(base, ["included/simple.py", "included/risky.py"], max_functions=2)
             self.assertEqual(len(hot["functions"]), 2)
             self.assertEqual(hot["functions"][0]["name"], "risky_fn")
 
@@ -760,7 +773,6 @@ def trapped(xs):
         from unittest import mock
 
         from mindmap_design.config import Config
-        from mindmap_design.flow import analyze_project_hotspots
         from mindmap_design.query import load_graph_data
 
         # 1. INFINITE_LOOP_RISK must NOT fire when break/return is in except or match_case
@@ -808,7 +820,7 @@ def trapped(xs):
                 "many_clean.py": complex_clean,
                 "dead_code.py": "def tiny_dead():\n    return 1\n    x = 2\n",
             })
-            hot = analyze_project_hotspots(base, ["many_clean.py", "dead_code.py"], max_functions=10)
+            hot, _ = analyze_project(base, ["many_clean.py", "dead_code.py"], max_functions=10)
             self.assertEqual(hot["functions"][0]["name"], "tiny_dead")
             self.assertEqual(hot["functions"][0]["findings"][0]["code"], "UNREACHABLE_CODE")
 
@@ -900,7 +912,7 @@ def trapped(xs):
     def test_drawer_and_panel_accordion_with_review_tabs(self):
         with tempfile.TemporaryDirectory() as d:
             out_dir = Path(d) / "out"
-            code, _, _ = _run_cli(["build", str(SAMPLE), "-o", str(out_dir), "--lang", "tr"])
+            code, _, _ = _run_cli(["build", str(SAMPLE), "-o", str(out_dir), "--lang", "tr", "--mindmap"])
             self.assertEqual(code, 0)
 
             arch_html = (out_dir / "architecture.html").read_text(encoding="utf-8")

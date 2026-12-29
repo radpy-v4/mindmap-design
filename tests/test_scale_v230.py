@@ -17,7 +17,7 @@ from mindmap_design.config import Config, load_config, slugify  # noqa: E402
 from mindmap_design.docs import write_docs  # noqa: E402
 from mindmap_design.flow import analyze_python_source  # noqa: E402
 from mindmap_design.modules import build_modules, flat_mega_warnings  # noqa: E402
-from mindmap_design.query import _GRAPH_MEM_CACHE, format_callers, load_graph_data  # noqa: E402
+from mindmap_design.query import _GRAPH_MEM_CACHE, format_callers_result, load_graph_data, query_callers  # noqa: E402
 from mindmap_design.scanner import CodeGraph  # noqa: E402
 from tests.synthetic_fixture import generate_synthetic_project  # noqa: E402
 
@@ -199,7 +199,7 @@ class PrecisionAndCfgV230Tests(unittest.TestCase):
                 "callers_by_id": dict(g.callers_by_id),
                 "truncated": {"callers": {}, "callers_by_id": {}},
             }
-            out = format_callers(payload, "A.save")
+            out = format_callers_result(query_callers(payload, "A.save"))
             self.assertIn("A.work", out)
             self.assertNotIn("B.persist", out)
             self.assertIn("[exact]", out)

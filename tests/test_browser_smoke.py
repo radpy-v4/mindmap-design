@@ -40,6 +40,7 @@ _DOTTED_I_TRAP_RE = re.compile(
 @unittest.skipUnless(HAS_CHROMIUM, "Playwright Chromium not available")
 class BrowserSmokeTests(unittest.TestCase):
     out_dir: Path
+    mindmap_dir: Path
     tr_dir: Path
     capped_dir: Path
     js_only_dir: Path
@@ -50,6 +51,7 @@ class BrowserSmokeTests(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory()
         base = Path(cls._tmp.name)
         cls.out_dir = base / "sample-shop-out"
+        cls.mindmap_dir = base / "sample-shop-mm"
         cls.tr_dir = base / "sample-shop-tr"
         cls.capped_dir = base / "sample-shop-capped"
         cls.js_only_dir = base / "js-only"
@@ -66,6 +68,23 @@ class BrowserSmokeTests(unittest.TestCase):
                 str(sample_dir),
                 "-o",
                 str(cls.out_dir),
+                "--reviews",
+                str(reviews_file),
+            ],
+            check=True,
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "mindmap.py"),
+                "build",
+                str(sample_dir),
+                "-o",
+                str(cls.mindmap_dir),
+                "--mindmap",
                 "--reviews",
                 str(reviews_file),
             ],
@@ -102,6 +121,7 @@ class BrowserSmokeTests(unittest.TestCase):
                 str(cls.tr_dir),
                 "--lang",
                 "tr",
+                "--mindmap",
                 "--include-tests",
                 "--reviews",
                 str(reviews_file),
@@ -298,13 +318,18 @@ class BrowserSmokeTests(unittest.TestCase):
             self.assertEqual(page_errors, [], f"Page errors: {page_errors}")
 
     def test_studio_index_tabs_and_theme(self) -> None:
+        self.assertFalse((self.out_dir / "mindmap.html").exists())
         index_url = (self.out_dir / "index.html").as_uri()
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             console_errors, page_errors = self._open_and_track_errors(page, index_url)
 
-            page.locator("#tabArchmap").click()
+            self.assertEqual(
+                page.locator("#tabMindmap").evaluate("el => getComputedStyle(el).display"),
+                "none",
+            )
+            self.assertTrue(page.locator("#tabArchmap").evaluate("el => el.classList.contains('active')"))
             arch_frame = page.frame_locator("#frameArchmap")
             arch_frame.locator("body.in-studio").wait_for(state="attached", timeout=10000)
             in_studio = arch_frame.locator("body").evaluate(
@@ -322,25 +347,31 @@ class BrowserSmokeTests(unittest.TestCase):
             self.assertGreater(flow_frame.locator("#fileList .file-item").count(), 0)
             flow_frame.locator("#btnSortFlags").click()
             flow_frame.locator("#btnSortFixOrder").click()
-            page.locator("#tabMindmap").click()
-            mind_frame = page.frame_locator("#frameMindmap")
-            mind_frame.locator("body.in-studio").wait_for(state="attached", timeout=10000)
+
+            page.locator("#tabReport").click()
+            report_frame = page.frame_locator("#frameReport")
+            report_frame.locator("body.in-studio").wait_for(state="attached", timeout=10000)
             self.assertTrue(
-                mind_frame.locator("body").evaluate("el => el.classList.contains('in-studio')")
+                report_frame.locator("body").evaluate("el => el.classList.contains('in-studio')")
             )
+            self.assertGreaterEqual(report_frame.locator("#kpiGrid .kpi-card").count(), 4)
+            self.assertGreater(report_frame.locator("#secActionable .finding-card").count(), 0)
 
             theme_btn = page.locator("#btnStudioTheme")
             before_light = page.locator("html").evaluate("el => el.classList.contains('light')")
             theme_btn.click()
             after_light = page.locator("html").evaluate("el => el.classList.contains('light')")
             self.assertNotEqual(before_light, after_light)
+            self.assertTrue(
+                report_frame.locator("html").evaluate("el => el.classList.contains('light')")
+            )
 
             browser.close()
             self.assertEqual(console_errors, [], f"Console errors: {console_errors}")
             self.assertEqual(page_errors, [], f"Page errors: {page_errors}")
 
     def test_mindmap_and_flow_render_and_zoom(self) -> None:
-        mind_url = (self.out_dir / "mindmap.html").as_uri()
+        mind_url = (self.mindmap_dir / "mindmap.html").as_uri()
         flow_url = (self.out_dir / "orders_flow.html").as_uri()
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
@@ -373,31 +404,35 @@ class BrowserSmokeTests(unittest.TestCase):
             ce, pe = self._open_and_track_errors(page, capped_url)
 
             # Tooltips & quick guide popover
-            for sel in ("#tabMindmap", "#tabArchmap", "#tabFlow", "#btnStudioHelp"):
+            for sel in ("#tabArchmap", "#tabFlow", "#tabReport", "#btnStudioHelp"):
                 self.assertTrue(page.locator(sel).get_attribute("title"))
             page.locator("#btnStudioHelp").click()
             self.assertTrue(page.locator("#studioHelpPopover").evaluate("el => el.classList.contains('open')"))
             page.keyboard.press("Escape")
             self.assertFalse(page.locator("#studioHelpPopover").evaluate("el => el.classList.contains('open')"))
 
-            # Clickable 1 / 2 / 3 buttons switch tabs
-            page.locator('.studio-kbd-btn[data-view="archmap"]').click()
-            self.assertTrue(page.locator("#tabArchmap").evaluate("el => el.classList.contains('active')"))
-            self.assertTrue(page.locator("#frameArchmap").evaluate("el => el.classList.contains('is-active')"))
-
+            # Clickable 1 / 2 / 3 buttons switch tabs (1=archmap, 2=flow, 3=report)
             page.locator('.studio-kbd-btn[data-view="flow"]').click()
             self.assertTrue(page.locator("#tabFlow").evaluate("el => el.classList.contains('active')"))
             self.assertTrue(page.locator("#frameFlow").evaluate("el => el.classList.contains('is-active')"))
 
-            page.locator('.studio-kbd-btn[data-view="mindmap"]').click()
-            self.assertTrue(page.locator("#tabMindmap").evaluate("el => el.classList.contains('active')"))
+            page.locator('.studio-kbd-btn[data-view="report"]').click()
+            self.assertTrue(page.locator("#tabReport").evaluate("el => el.classList.contains('active')"))
+            self.assertTrue(page.locator("#frameReport").evaluate("el => el.classList.contains('is-active')"))
 
-            # Inspect in Flow Map on non-Python file (Cart.tsx) -> Tab 3 + #flowNoticeBanner
-            mind_frame = page.frame_locator("#frameMindmap")
-            mind_frame.locator("#viewport g.node").first.wait_for(state="attached", timeout=10000)
-            mind_frame.locator("#searchInput").fill("Cart.tsx")
-            mind_frame.locator("#sidePanel.open #btnOpenFlow").wait_for(state="visible", timeout=5000)
-            mind_frame.locator("#btnOpenFlow").click()
+            page.locator('.studio-kbd-btn[data-view="archmap"]').click()
+            self.assertTrue(page.locator("#tabArchmap").evaluate("el => el.classList.contains('active')"))
+
+            # Inspect in Flow Map on non-Python file (Cart.tsx) from Tab 1 (Architecture Map) -> Tab 2 + #flowNoticeBanner
+            arch_frame = page.frame_locator("#frameArchmap")
+            arch_frame.locator(".node-group").first.wait_for(state="attached", timeout=10000)
+            arch_frame.locator("#searchInput").fill("Cart.tsx")
+            arch_frame.locator("#codeDrawer.open #btnArchOpenFlow").wait_for(state="visible", timeout=5000)
+            self.assertEqual(
+                arch_frame.locator("#btnArchOpenMindmap").evaluate("el => getComputedStyle(el).display"),
+                "none",
+            )
+            arch_frame.locator("#btnArchOpenFlow").click()
             page.locator("#tabFlow.active").wait_for(state="attached", timeout=5000)
             flow_frame = page.frame_locator("#frameFlow")
             flow_frame.locator("#flowNoticeBanner").wait_for(state="visible", timeout=10000)
@@ -406,10 +441,10 @@ class BrowserSmokeTests(unittest.TestCase):
             self.assertIn("Python", banner_txt)
 
             # Inspect in Flow Map on unqueued Python file (capped at Top 2 -> pricing.py is outside Top 2)
-            page.locator('.studio-kbd-btn[data-view="mindmap"]').click()
-            mind_frame.locator("#searchInput").fill("pricing.py")
-            mind_frame.locator("#sidePanel.open #btnOpenFlow").wait_for(state="visible", timeout=5000)
-            mind_frame.locator("#btnOpenFlow").click()
+            page.locator('.studio-kbd-btn[data-view="archmap"]').click()
+            arch_frame.locator("#searchInput").fill("pricing.py")
+            arch_frame.locator("#codeDrawer.open #btnArchOpenFlow").wait_for(state="visible", timeout=5000)
+            arch_frame.locator("#btnArchOpenFlow").click()
             page.locator("#tabFlow.active").wait_for(state="attached", timeout=5000)
             flow_frame.locator("#flowNoticeBanner").wait_for(state="visible", timeout=10000)
             unqueued_txt = flow_frame.locator("#flowNoticeText").inner_text()
@@ -432,13 +467,21 @@ class BrowserSmokeTests(unittest.TestCase):
                 page2.locator("#tabFlow").evaluate("el => getComputedStyle(el).display"),
                 "none",
             )
-            m2 = page2.frame_locator("#frameMindmap")
-            m2.locator("#viewport g.node").first.wait_for(state="attached", timeout=10000)
-            m2.locator("#searchInput").fill("app.ts")
-            m2.locator("#sidePanel.open #btnOpenFlow").wait_for(state="visible", timeout=5000)
-            m2.locator("#btnOpenFlow").click()
+            self.assertNotEqual(
+                page2.locator("#tabReport").evaluate("el => getComputedStyle(el).display"),
+                "none",
+            )
+            a2 = page2.frame_locator("#frameArchmap")
+            a2.locator(".node-group").first.wait_for(state="attached", timeout=10000)
+            a2.locator("#searchInput").fill("app.ts")
+            a2.locator("#codeDrawer.open #btnArchOpenFlow").wait_for(state="visible", timeout=5000)
+            a2.locator("#btnArchOpenFlow").click()
             page2.locator("#studioToast").wait_for(state="visible", timeout=5000)
             self.assertIn("Flow Map", page2.locator("#studioToastText").inner_text())
+
+            page2.locator('.studio-kbd-btn[data-view="report"]').click()
+            r2 = page2.frame_locator("#frameReport")
+            r2.locator("body.in-studio").wait_for(state="attached", timeout=10000)
 
             browser.close()
             self.assertEqual(ce + ce2, [])
@@ -446,51 +489,68 @@ class BrowserSmokeTests(unittest.TestCase):
 
     def test_r1_cold_start_cross_tab_drilldown_without_prewarming(self) -> None:
         index_url = (self.out_dir / "index.html").as_uri()
+        tr_index_url = (self.tr_dir / "index.html").as_uri()
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
 
-            # 1. Fresh index.html -> Tab 1 search orders.py -> #btnOpenArch -> Tab 2 opens with #codeDrawer.open
+            # 1. Fresh index.html -> cold-start Tab 3 (Audit Report) -> click orders.py finding -> cold-loads Tab 2 (Flow Map)
             p1 = browser.new_page(viewport={"width": 1366, "height": 768})
             ce1, pe1 = self._open_and_track_errors(p1, index_url)
-            mf1 = p1.frame_locator("#frameMindmap")
-            mf1.locator("#viewport g.node").first.wait_for(state="attached", timeout=10000)
-            mf1.locator("#searchInput").fill("orders.py")
-            mf1.locator("#sidePanel.open #btnOpenArch").wait_for(state="visible", timeout=5000)
-            mf1.locator("#btnOpenArch").click()
-            p1.locator("#tabArchmap.active").wait_for(state="attached", timeout=5000)
-            af1 = p1.frame_locator("#frameArchmap")
-            af1.locator("#codeDrawer.open").wait_for(state="visible", timeout=10000)
-            self.assertIn("Services", af1.locator("#drawerTitle").inner_text())
+            p1.locator("#tabReport").click()
+            rf1 = p1.frame_locator("#frameReport")
+            orders_btn = rf1.locator("#secActionable .loc-link", has_text="orders.py").first
+            orders_btn.wait_for(state="visible", timeout=10000)
+            orders_btn.click()
+            p1.locator("#tabFlow.active").wait_for(state="attached", timeout=5000)
+            ff1 = p1.frame_locator("#frameFlow")
+            ff1.locator("#flowBreadcrumb").wait_for(state="visible", timeout=10000)
+            self.assertIn("orders.py", ff1.locator("#flowBreadcrumb").get_attribute("title") or "")
             p1.close()
 
-            # 2. Fresh index.html -> Tab 1 search Cart.tsx -> #btnOpenFlow -> Tab 3 opens with #flowNoticeBanner naming Cart.tsx
+            # 2. Fresh index.html -> Tab 1 (Architecture Map) search Cart.tsx -> #btnArchOpenFlow -> cold-loads Tab 2 with #flowNoticeBanner
             p2 = browser.new_page(viewport={"width": 1366, "height": 768})
             ce2, pe2 = self._open_and_track_errors(p2, index_url)
-            mf2 = p2.frame_locator("#frameMindmap")
-            mf2.locator("#viewport g.node").first.wait_for(state="attached", timeout=10000)
-            mf2.locator("#searchInput").fill("Cart.tsx")
-            mf2.locator("#sidePanel.open #btnOpenFlow").wait_for(state="visible", timeout=5000)
-            mf2.locator("#btnOpenFlow").click()
+            af2 = p2.frame_locator("#frameArchmap")
+            af2.locator(".node-group").first.wait_for(state="attached", timeout=10000)
+            af2.locator("#searchInput").fill("Cart.tsx")
+            af2.locator("#codeDrawer.open #btnArchOpenFlow").wait_for(state="visible", timeout=5000)
+            af2.locator("#btnArchOpenFlow").click()
             p2.locator("#tabFlow.active").wait_for(state="attached", timeout=5000)
             ff2 = p2.frame_locator("#frameFlow")
             ff2.locator("#flowNoticeBanner").wait_for(state="visible", timeout=10000)
             self.assertIn("Cart.tsx", ff2.locator("#flowNoticeText").inner_text())
             p2.close()
 
-            # 3. Fresh index.html -> click Tab 2 -> select Web -> #btnArchOpenFlow -> Tab 3 opens with #flowNoticeBanner visible
+            # 3. Fresh Turkish index.html -> Tab 3 (Denetim Raporu) -> verify TR strings, module drill to Tab 1, and zero dotted-İ traps
             p3 = browser.new_page(viewport={"width": 1366, "height": 768})
-            ce3, pe3 = self._open_and_track_errors(p3, index_url)
-            p3.locator("#tabArchmap").click()
+            ce3, pe3 = self._open_and_track_errors(p3, tr_index_url)
+            p3.locator("#tabReport").click()
+            rf3 = p3.frame_locator("#frameReport")
+            rf3.locator("#hdrActionable").wait_for(state="visible", timeout=10000)
+            rep_tr_txt = rf3.locator("body").inner_text()
+            self.assertIn("Doğrulanmış Bulgular", rep_tr_txt)
+            self.assertIsNone(_DOTTED_I_TRAP_RE.search(rep_tr_txt), f"Dotted-İ trap in TR Audit Report: {rep_tr_txt}")
+            arch_jump = rf3.locator("#secActionable .loc-link", has_text="Mimari").first
+            arch_jump.wait_for(state="visible", timeout=5000)
+            arch_jump.click()
+            p3.locator("#tabArchmap.active").wait_for(state="attached", timeout=5000)
             af3 = p3.frame_locator("#frameArchmap")
-            web_node = af3.locator(".node-group", has_text="Web").first
-            web_node.wait_for(state="visible", timeout=10000)
-            web_node.click(force=True)
-            af3.locator("#codeDrawer.open #btnArchOpenFlow").wait_for(state="visible", timeout=5000)
-            af3.locator("#btnArchOpenFlow").click()
+            af3.locator("#codeDrawer.open #btnArchOpenReport").wait_for(state="visible", timeout=10000)
+            af3.locator("#btnArchOpenReport").click()
+            p3.locator("#tabReport.active").wait_for(state="attached", timeout=5000)
+            rf3.locator("#scopeBanner.show").wait_for(state="visible", timeout=5000)
+            rf3.locator("#btnClearScope").click()
+            self.assertFalse(rf3.locator("#scopeBanner").evaluate("el => el.classList.contains('show')"))
+
+            # Drill from Report -> Flow -> Report -> Studio Back button (↩ Geri)
+            rf3.locator("#secActionable .loc-link", has_text="orders.py").first.click()
             p3.locator("#tabFlow.active").wait_for(state="attached", timeout=5000)
             ff3 = p3.frame_locator("#frameFlow")
-            ff3.locator("#flowNoticeBanner").wait_for(state="visible", timeout=10000)
-            self.assertIn("Python", ff3.locator("#flowNoticeText").inner_text())
+            ff3.locator("#btnFlowOpenReport").wait_for(state="visible", timeout=10000)
+            ff3.locator("#btnFlowOpenReport").click()
+            p3.locator("#tabReport.active").wait_for(state="attached", timeout=5000)
+            p3.locator("#btnStudioBack").click()
+            p3.locator("#tabFlow.active").wait_for(state="attached", timeout=5000)
             p3.close()
 
             browser.close()
@@ -498,7 +558,7 @@ class BrowserSmokeTests(unittest.TestCase):
             self.assertEqual(pe1 + pe2 + pe3, [])
 
     def test_r2_mindmap_colors_badges_legend_viewport_search_and_accordion(self) -> None:
-        mind_en_url = (self.out_dir / "mindmap.html").as_uri()
+        mind_en_url = (self.mindmap_dir / "mindmap.html").as_uri()
         mind_tr_url = (self.tr_dir / "mindmap.html").as_uri()
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)

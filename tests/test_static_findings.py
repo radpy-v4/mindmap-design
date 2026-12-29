@@ -21,7 +21,7 @@ from mindmap_design.docs import (  # noqa: E402
     write_static_findings,
     write_static_findings_json,
 )
-from mindmap_design.flow import analyze_project, analyze_project_hotspots, analyze_python_source  # noqa: E402
+from mindmap_design.flow import analyze_project, analyze_python_source  # noqa: E402
 from mindmap_design.render import render_flow_html  # noqa: E402
 
 SWALLOW = "def f{n}(x):\n    try:\n        x()\n    except ValueError:\n        pass\n"
@@ -59,14 +59,6 @@ class AnalyzeProjectTests(unittest.TestCase):
             self.assertEqual({f["function"] for f in found}, {f"f{i}" for i in range(6)})
             self.assertTrue(all(f["file"] == "mod.py" and f["fn_line"] <= f["line"] <= f["fn_end"] for f in found))
             self.assertNotIn("code_slice", found[0])  # compact: no code, no CFG
-
-    def test_hotspots_wrapper_is_unchanged_and_has_counters(self):
-        with tempfile.TemporaryDirectory() as d:
-            base = Path(d)
-            make_project(base, 3)
-            hot = analyze_project_hotspots(base, ["mod.py"], max_functions=1)
-            self.assertEqual(len(hot["functions"]), 1)
-            self.assertEqual(hot["total_functions"], 3)
 
 
 class StaticFindingsReportTests(unittest.TestCase):

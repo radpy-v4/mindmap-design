@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 from statistics import median
 from typing import Any
 
+from .docs import FINDINGS_SCHEMA_VERSION
 from .modules import detect_cycles, module_of_file, resolve_scope
 from .query import _stale_note
 from .query._base import _symbol_id
@@ -354,10 +355,10 @@ def load_audit_findings(
             candidates.append(out_dir / "scopes" / scope_dir_name / "static_findings.json")
     candidates.append(out_dir / "static_findings.json")
     for path in candidates:
-        if path.is_file():
-            with contextlib.suppress(OSError, json.JSONDecodeError):
+        if not path.is_symlink() and path.is_file():
+            with contextlib.suppress(OSError, ValueError, json.JSONDecodeError):
                 payload = json.loads(path.read_text(encoding="utf-8"))
-                if isinstance(payload, dict):
+                if isinstance(payload, dict) and payload.get("version") == FINDINGS_SCHEMA_VERSION:
                     return payload
     return None
 

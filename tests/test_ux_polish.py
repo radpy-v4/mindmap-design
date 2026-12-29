@@ -145,6 +145,7 @@ class OutlineAndCliPolishTests(unittest.TestCase):
                 str(out_dir),
                 "--lang",
                 "tr",
+                "--mindmap",
                 "--reviews",
                 str(reviews_path),
             ]
@@ -491,9 +492,13 @@ class TurkishHtmlAuditTests(unittest.TestCase):
                     str(out_dir),
                     "--lang",
                     "tr",
+                    "--mindmap",
                     "--include-tests",
                     "--reviews",
                     str(reviews_file),
+                    "--report",
+                    str(out_dir / "audit_report.html"),
+                    "--plan",
                 ],
                 check=True,
                 cwd=str(ROOT),
@@ -519,7 +524,7 @@ class TurkishHtmlAuditTests(unittest.TestCase):
                 text=True,
             )
 
-            for fname in ("mindmap.html", "architecture.html", "index.html", "flow.html"):
+            for fname in ("mindmap.html", "architecture.html", "index.html", "flow.html", "audit_report.html"):
                 html = (out_dir / fname).read_text(encoding="utf-8")
                 self.assertNotRegex(
                     html,

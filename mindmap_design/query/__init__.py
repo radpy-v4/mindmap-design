@@ -29,23 +29,23 @@ from ._base import (  # noqa: F401
     load_graph_data,
 )
 from .basic import (  # noqa: F401
-    format_callers,
     format_callers_result,
-    format_deps,
     format_deps_result,
-    format_file,
     format_file_result,
     query_callers,
     query_deps,
     query_file,
 )
+from .dead_code import (  # noqa: F401
+    find_orphaned_symbols_in_files,
+    format_dead_code_candidates,
+    query_dead_code_candidates,
+)
 from .diff import (  # noqa: F401
     _DIFF_FILE_RE,
     _DIFF_HUNK_RE,
     _parse_unified_diff,
-    format_dead_code_candidates,
     format_diff_result,
-    query_dead_code_candidates,
     query_diff,
 )
 from .dispatch import (  # noqa: F401
@@ -88,14 +88,12 @@ from .traverse import (  # noqa: F401
 
 __all__ = [
     "QUERY_KINDS",
+    "find_orphaned_symbols_in_files",
     "format_callees_result",
-    "format_callers",
     "format_callers_result",
     "format_dead_code_candidates",
-    "format_deps",
     "format_deps_result",
     "format_diff_result",
-    "format_file",
     "format_file_result",
     "format_overview_result",
     "format_query_result",

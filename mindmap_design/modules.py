@@ -345,6 +345,17 @@ def detect_layer(module: dict[str, Any], cfg: Config) -> tuple[str, str, str, st
             return (lid, tr_name, tr_sub, color)
         return (lid, name, sub, color)
 
+    explicit = str(module.get("layer") or "").strip().lower()
+    if explicit:
+        for layer in cfg.layers:
+            if layer["id"].lower() == explicit or slugify(str(layer.get("name", ""))) == explicit:
+                return (layer["id"], layer["name"], layer.get("subtitle", ""), layer.get("color", "#38BDF8"))
+        for lh in LAYER_HINTS:
+            if lh[0] == explicit:
+                return _loc(*lh[:4])
+        if explicit == "other":
+            return _loc(*OTHER_LAYER)
+
     files = module["files"]
     if cfg.layers:
         best, best_score = None, 0.0

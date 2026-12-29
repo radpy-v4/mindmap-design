@@ -43,7 +43,7 @@ _FORBIDDEN_SCHEMA_COMBINATORS = frozenset({"oneOf", "allOf", "anyOf", "not"})
 SERVER_INSTRUCTIONS = (
     "Static, zero-execution codebase graph & analysis server. "
     "Routing: (1) mindmap_review_context to inspect 1..10 symbols (bundles source, callers, hub contracts, tests, AST flags); "
-    "(2) mindmap_query for single graph lookups (overview, callers, callees, trace, deps, file, search, tests_for, subclasses); "
+    "(2) mindmap_query for single graph lookups (overview, callers, callees, trace, deps, file, search, tests_for, subclasses, dead_code); "
     "(3) mindmap_findings for repo/module static bug triage after mindmap_build, or mindmap_flow for single-file Python CFG without building; "
     "(4) mindmap_diff for git-change blast radius and mindmap_audit for SPOF/cycle architecture health; "
     "(5) mindmap_build to write/refresh offline HTML studio, module docs, static_findings.json, and audit reports (set no_html=true for fast headless refresh)."
@@ -78,9 +78,8 @@ TOOLS: list[dict[str, Any]] = [
         "name": "mindmap_build",
         "description": (
             "Statically scan 'project' (never executes code) and write HTML maps, docs, "
-            "static_findings.{md,json}, and code_graph.json (overwrites outputs; keeps module "
-            "README.md unless refresh_readmes=true; no_html=true skips HTML). "
-            "Use mindmap_query/audit/diff for read-only checks."
+            "static_findings.{md,json}, and code_graph.json (keeps module README.md unless "
+            "refresh_readmes=true; no_html=true skips HTML). Use mindmap_query/audit/diff for read-only checks."
         ),
         "inputSchema": {
             "type": "object",
@@ -153,9 +152,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_query",
         "description": (
-            "Query code graph by 'kind' (reuses fresh code_graph.json or scans in memory; "
-            "errors on unknown kind or missing target). Use for single lookups; "
-            "prefer mindmap_review_context for symbol source + callers + tests."
+            "Query code graph by 'kind' (reuses fresh code_graph.json or scans in memory). "
+            "Use for single lookups; prefer mindmap_review_context for symbol source + callers + tests."
         ),
         "inputSchema": {
             "type": "object",
@@ -163,7 +161,7 @@ TOOLS: list[dict[str, Any]] = [
                 "kind": {
                     "type": "string",
                     "enum": list(QUERY_KINDS),
-                    "description": "Mode ('target' needed except 'overview').",
+                    "description": "Mode ('target' optional for overview/dead_code).",
                 },
                 "target": {
                     "type": "string",
@@ -208,8 +206,7 @@ TOOLS: list[dict[str, Any]] = [
         "name": "mindmap_flow",
         "description": (
             "Parse one .py file via AST (never executes code) for per-function CFGs and bug-risk "
-            "flags without building (oversized outputs auto-omit CFGs to stay bounded). "
-            "Prefer mindmap_findings for repo triage or mindmap_review_context for callers."
+            "flags without building. Prefer mindmap_findings for repo triage or mindmap_review_context for callers."
         ),
         "inputSchema": {
             "type": "object",
@@ -247,9 +244,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_findings",
         "description": (
-            "Filter Python AST bug/maintainability flags from static_findings.json "
-            "(requires mindmap_build, errors if missing; read-only, lists modified files in stale_files). "
-            "Prefer mindmap_flow for single unbuilt files."
+            "Filter/page AST bug & maintainability flags from static_findings.json "
+            "(requires mindmap_build; read-only). Prefer mindmap_flow for single unbuilt files."
         ),
         "inputSchema": {
             "type": "object",
@@ -279,12 +275,33 @@ TOOLS: list[dict[str, Any]] = [
                     "minimum": 1,
                     "description": "Min CC.",
                 },
+                "min_loc": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Min fn LOC.",
+                },
+                "min_depth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Min nesting depth.",
+                },
+                "swallow_risk": {
+                    "type": "string",
+                    "enum": ["high", "medium", "low"],
+                    "description": "Swallowed-except tier.",
+                },
                 "unreviewed_only": {
                     "type": "boolean",
                     "default": False,
                     "description": "Skip reviewed findings.",
                 },
                 "reviews": _REVIEWS,
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Page offset.",
+                },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
@@ -324,9 +341,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_review_context",
         "description": (
-            "Bundle source, callers, high-fan-in callee docstrings, tests, and AST flags for 1..10 "
-            "symbols (auto-splits max_source_lines). Prefer over separate mindmap_query/mindmap_flow "
-            "calls; use those for >10 symbols or single lookups."
+            "Bundle source, callers, hub callee contracts, tests, and AST flags for 1..10 "
+            "symbols. Prefer over separate mindmap_query/mindmap_flow calls."
         ),
         "inputSchema": {
             "type": "object",
@@ -385,9 +401,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "mindmap_diff",
         "description": (
-            "Map 'git diff' vs 'base' (git repo required) to symbols, callers, modules, tests; "
-            "'limit' caps symbols/tests/non-graph files. Pass 'declared' to report unexpected/missing "
-            "scope drift. Use mindmap_query for lookups, mindmap_audit for repo health."
+            "Map 'git diff' vs 'base' to symbols, callers, tests, orphaned symbols, and upstream swallowed-exception hazards."
         ),
         "inputSchema": {
             "type": "object",
@@ -442,8 +456,7 @@ TOOLS: list[dict[str, Any]] = [
         "name": "mindmap_audit",
         "description": (
             "Read-only graph audit (SPOFs, bridges, bottlenecks, backbone, balance, untested hubs, "
-            "missing review targets); writes no files, works without build (reads static_findings.json "
-            "if present). Use mindmap_findings for AST flags, mindmap_diff for git impact."
+            "missing review targets); writes no files. Use mindmap_findings for AST flags."
         ),
         "inputSchema": {
             "type": "object",
@@ -514,6 +527,7 @@ _QUERY_MODE_ALLOWED_KEYS: dict[str, tuple[str, ...]] = {
     "overview": ("kind", "target", "project", "limit"),
     "tests_for": ("kind", "target", "project", "limit"),
     "subclasses": ("kind", "target", "project", "limit"),
+    "dead_code": ("kind", "target", "project", "limit"),
 }
 
 
@@ -542,8 +556,10 @@ def _summarize_flow_fn(fn: dict[str, Any]) -> dict[str, Any]:
         "name": fn["name"],
         "line": fn["line"],
         "end_line": fn["end_line"],
+        "loc": fn.get("loc", max(1, fn["end_line"] - fn["line"] + 1)),
         "complexity": fn["complexity"],
         "max_depth": fn["max_depth"],
+        "refactor_tier": fn.get("refactor_tier", ""),
         "node_count": len(fn.get("nodes") or []),
         "edge_count": len(fn.get("edges") or []),
         "findings": fn.get("findings") or [],
@@ -591,10 +607,6 @@ def _format_flow_mcp_structured(
         kept = trial_list
     final_obj = {**base, "functions": kept, "truncated": True, "omitted_functions": len(funcs) - len(kept)}
     return json.dumps(final_obj, ensure_ascii=False, separators=(",", ":")), final_obj
-
-
-def _format_flow_mcp(file_path: str, func_name: str | None = None, max_chars: int = MAX_OUTPUT_CHARS) -> str:
-    return _format_flow_mcp_structured(file_path, func_name=func_name, max_chars=max_chars)[0]
 
 
 def _truncate_text(text: str, max_chars: int = MAX_OUTPUT_CHARS) -> str:
@@ -763,7 +775,7 @@ def _call_query(args: dict[str, Any], workspace_root: Path | str | None) -> tupl
     hint = "use kind='trace' for multi-hop callers" if kind == "callers" and "depth" in args else ""
     _check_allowed_keys(args, mode_keys, f"mindmap_query (kind={kind!r})", hint=hint)
     raw_target = args.get("target")
-    if kind != "overview" and (raw_target is None or not str(raw_target).strip()):
+    if kind not in ("overview", "dead_code") and (raw_target is None or not str(raw_target).strip()):
         raise ValueError(f"'target' is required for kind='{kind}'; {_format_allowed_keys(mode_keys)}")
     limit = _validate_clamped_limit(args.get("limit"), 40)
     depth_val = _validate_int_range(args["depth"], "depth", 1, 5) if args.get("depth") is not None else None
@@ -797,7 +809,15 @@ def _call_findings(args: dict[str, Any], workspace_root: Path | str | None) -> t
     if flag_val is not None and flag_val not in _VALID_FLAGS:
         raise ValueError(f"invalid flag '{flag_val}'")
     min_cc_val = _validate_int_range(args["min_cc"], "min_cc", 1) if args.get("min_cc") is not None else None
+    min_loc_val = _validate_int_range(args["min_loc"], "min_loc", 1) if args.get("min_loc") is not None else None
+    min_depth_val = _validate_int_range(args["min_depth"], "min_depth", 1) if args.get("min_depth") is not None else None
+    srisk_val: str | None = None
+    if args.get("swallow_risk") is not None:
+        srisk_val = str(args["swallow_risk"]).strip().lower()
+        if srisk_val not in ("high", "medium", "low"):
+            raise ValueError("'swallow_risk' must be 'high', 'medium', or 'low'")
     unreviewed = _validate_bool(args["unreviewed_only"], "unreviewed_only") if args.get("unreviewed_only") is not None else False
+    offset_val = _validate_int_range(args["offset"], "offset", 0) if args.get("offset") is not None else 0
     limit_val = _validate_clamped_limit(args.get("limit"), 50)
     lang_val = _validate_lang(args["lang"]) if args.get("lang") is not None else None
     res = query_findings(
@@ -806,8 +826,12 @@ def _call_findings(args: dict[str, Any], workspace_root: Path | str | None) -> t
         scope=str(args["scope"]) if args.get("scope") else None,
         flag=flag_val,
         min_cc=min_cc_val,
+        min_loc=min_loc_val,
+        min_depth=min_depth_val,
+        swallow_risk=srisk_val,
         unreviewed_only=unreviewed,
         reviews_path=reviews_file,
+        offset=offset_val,
         limit=limit_val,
         lang=lang_val,
     )

@@ -14,7 +14,16 @@ from . import __version__
 from .autospec import build_arch_spec
 from .config import CONFIG_NAMES, Config, ConfigError, load_config
 from .diagnostics import format_audit_result, load_audit_findings, run_audit
-from .docs import write_docs, write_review_report, write_static_findings, write_static_findings_json
+from .docs import (
+    FINDINGS_SCHEMA_VERSION,
+    build_report_payload,
+    compute_audit_coverage,
+    is_fresh_finding_stamp,
+    write_docs,
+    write_review_report,
+    write_static_findings,
+    write_static_findings_json,
+)
 from .flow import analyze_project, analyze_python_file
 from .modules import (
     build_modules,
@@ -169,6 +178,42 @@ def _write_docs_and_graph(
     return graph_path
 
 
+def _load_fresh_cached_findings(
+    out_dir: Path,
+    root: Path,
+    expected_py_files: list[str] | None = None,
+) -> list[dict[str, Any]] | None:
+    """Reuse ``out_dir/static_findings.json`` when present, schema-matched, confined to ``root``, and fresh."""
+    sf_path = out_dir / "static_findings.json"
+    if sf_path.is_symlink() or not sf_path.is_file():
+        return None
+    try:
+        payload = json.loads(sf_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError):
+        return None
+    if (
+        not isinstance(payload, dict)
+        or payload.get("version") != FINDINGS_SCHEMA_VERSION
+        or not isinstance(payload.get("findings"), list)
+    ):
+        return None
+    stamps = payload.get("file_stamps") or {}
+    if not isinstance(stamps, dict):
+        return None
+    check_files = (
+        [r for r in expected_py_files if r.lower().endswith((".py", ".pyw"))]
+        if expected_py_files is not None
+        else list(stamps.keys())
+    )
+    if expected_py_files is not None and set(check_files) != set(stamps.keys()):
+        return None
+    resolved_root = root.resolve()
+    for rel in check_files:
+        if not is_fresh_finding_stamp(resolved_root, rel, stamps.get(rel)):
+            return None
+    return payload["findings"]
+
+
 def _write_report(
     reviews: list[dict[str, Any]],
     report_arg: str | None,
@@ -179,11 +224,24 @@ def _write_report(
     title: str,
     want_plan: bool,
     lines: list[str],
+    findings: list[dict[str, Any]] | None = None,
+    refactor_candidates: list[dict[str, Any]] | None = None,
 ) -> None:
     if not report_arg:
         return
-    plan_obj = build_remediation_plan(reviews, gdict, all_modules, cfg, lang=cfg.lang) if want_plan else None
-    rep = write_review_report(reviews, report_arg, title=title, lang=cfg.lang, remediation_plan=plan_obj)
+    plan_obj = (
+        build_remediation_plan(reviews, gdict, all_modules, cfg, lang=cfg.lang, findings=findings)
+        if want_plan else None
+    )
+    rep = write_review_report(
+        reviews,
+        report_arg,
+        title=title,
+        lang=cfg.lang,
+        remediation_plan=plan_obj,
+        findings=findings,
+        refactor_candidates=refactor_candidates,
+    )
     lines.append(f"Audit report        -> {rep.resolve()}")
 
 
@@ -202,29 +260,40 @@ def _render_html_studio(
     *,
     scope_arg: str | None,
     max_hotspots: int,
+    mindmap: bool = False,
     lines: list[str],
-) -> tuple[int, int]:
-    if cfg.outline_markdown and not scope_arg:
-        mindmap_source: Any = root / cfg.outline_markdown
-        lines.append(f"Using hand-written outline: {mindmap_source}")
-    else:
-        outline_path = render_out_dir / "mindmap.md"
-        outline_path.write_text(build_outline(graph, render_modules, cfg, reviews=reviews), encoding="utf-8")
-        mindmap_source = build_mindmap_tree(graph, render_modules, cfg, reviews=reviews)
-    mindmap = build_mindmap(mindmap_source, render_out_dir / "mindmap.html", title=render_title, lang=cfg.lang, reviews=reviews)
-    lines.append(f"Mind map            -> {mindmap}")
+) -> tuple[int, int, list[dict[str, Any]], list[dict[str, Any]]]:
+    flow_data, static_findings = analyze_project(
+        root, flow_files, max_functions=max_hotspots, lang=cfg.lang, reviews=reviews, graph_data=gdict
+    )
+    coverage = compute_audit_coverage(static_findings, reviews)
+    flow_data["coverage"] = coverage
+
+    want_mindmap = bool(mindmap or (cfg.outline_markdown and not scope_arg))
+    if want_mindmap:
+        if cfg.outline_markdown and not scope_arg:
+            mindmap_source: Any = root / cfg.outline_markdown
+            lines.append(f"Using hand-written outline: {mindmap_source}")
+        else:
+            outline_path = render_out_dir / "mindmap.md"
+            outline_path.write_text(build_outline(graph, render_modules, cfg, reviews=reviews), encoding="utf-8")
+            mindmap_source = build_mindmap_tree(graph, render_modules, cfg, reviews=reviews)
+        mm_out = build_mindmap(mindmap_source, render_out_dir / "mindmap.html", title=render_title, lang=cfg.lang, reviews=reviews)
+        lines.append(f"Mind map            -> {mm_out}")
 
     if cfg.architecture_spec and not scope_arg:
         spec = json.loads((root / cfg.architecture_spec).read_text(encoding="utf-8"))
         lines.append(f"Using hand-written architecture spec: {root / cfg.architecture_spec}")
     else:
-        spec = build_arch_spec(graph, render_modules, cfg, all_modules=all_modules, reviews=reviews)
+        spec = build_arch_spec(
+            graph, render_modules, cfg, all_modules=all_modules, reviews=reviews, findings=static_findings
+        )
+    has_flow = bool(flow_data.get("functions"))
+    if not has_flow:
+        spec["coverage"] = coverage
     archmap = build_archmap(spec, render_out_dir / "architecture.html", title=f"{render_title} — Architecture", reviews=reviews)
     lines.append(f"Architecture map    -> {archmap}")
 
-    flow_data, static_findings = analyze_project(
-        root, flow_files, max_functions=max_hotspots, lang=cfg.lang, reviews=reviews, graph_data=gdict
-    )
     cycles = detect_cycles(graph, render_modules, active_files=set(flow_files), include_tests=cfg.include_tests)
     file_cycles = len(cycles["file_cycles"])
     module_cycles = len(cycles["module_cycles"])
@@ -262,12 +331,30 @@ def _render_html_studio(
             f"Static findings     -> {findings_path} ({len(static_findings)} unverified flag(s) in "
             f"{flow_data['flagged_functions']} function(s))"
         )
+    studio_plan = (
+        build_remediation_plan(reviews, gdict, all_modules, cfg, lang=cfg.lang, findings=static_findings)
+        if reviews else None
+    )
+    report_payload = build_report_payload(
+        static_findings,
+        reviews,
+        title=render_title,
+        lang=cfg.lang,
+        remediation_plan=studio_plan,
+        coverage=coverage,
+        refactor_candidates=list(flow_data.get("refactor_candidates") or []),
+        refactor_summary=flow_data.get("refactor_summary"),
+        cycles=cycles,
+        arch_violations=arch_violations,
+        include_flow_metrics=not has_flow,
+    )
     unified = build_unified(
-        mindmap_source, spec, render_out_dir / "index.html",
+        None, spec, render_out_dir / "index.html",
         title=render_title, lang=cfg.lang, flow_data=flow_data, reviews=reviews,
+        report_data=report_payload,
     )
     lines.append(f"Unified studio      -> {unified}")
-    return file_cycles, module_cycles
+    return file_cycles, module_cycles, static_findings, list(flow_data.get("refactor_candidates") or [])
 
 
 def build_project(
@@ -282,6 +369,7 @@ def build_project(
     reviews_arg: str | None = None,
     strict_reviews: bool = False,
     no_html: bool = False,
+    mindmap: bool = False,
     hotspots: int | None = None,
     report_arg: str | None = None,
     plan: bool = False,
@@ -372,20 +460,42 @@ def build_project(
     )
     gdict = _graph_dict(graph)
     file_cycles, module_cycles = 0, 0
+    static_findings_for_report: list[dict[str, Any]] | None = None
+    refactor_cands_for_report: list[dict[str, Any]] | None = None
     if no_html:
         _emit_arch_violations(arch_violations, lines)
+        if report_arg:
+            cached_sf = _load_fresh_cached_findings(render_out_dir, root, flow_files)
+            if cached_sf is not None:
+                static_findings_for_report = cached_sf
+            else:
+                hl_flow, static_findings_for_report = analyze_project(
+                    root, flow_files, max_functions=0, lang=cfg.lang, reviews=reviews, graph_data=gdict
+                )
+                refactor_cands_for_report = list(hl_flow.get("refactor_candidates") or [])
     else:
-        file_cycles, module_cycles = _render_html_studio(
+        file_cycles, module_cycles, static_findings_for_report, refactor_cands_for_report = _render_html_studio(
             root, cfg, graph, gdict, all_modules, render_modules, render_out_dir,
             render_title, flow_files, reviews, arch_violations,
-            scope_arg=scope_arg, max_hotspots=hotspots or cfg.max_hotspots, lines=lines,
+            scope_arg=scope_arg, max_hotspots=hotspots or cfg.max_hotspots, mindmap=mindmap, lines=lines,
         )
 
     graph_path = _write_docs_and_graph(
         graph, render_modules, all_modules, cfg, root_out_dir, render_out_dir,
         docs=docs, refresh_readmes=refresh_readmes, use_cache=effective_cache, lines=lines,
     )
-    _write_report(reviews, report_arg, gdict, all_modules, cfg, title=render_title, want_plan=plan, lines=lines)
+    _write_report(
+        reviews,
+        report_arg,
+        gdict,
+        all_modules,
+        cfg,
+        title=render_title,
+        want_plan=plan,
+        lines=lines,
+        findings=static_findings_for_report,
+        refactor_candidates=refactor_cands_for_report,
+    )
 
     return BuildResult(
         files_scanned=len(graph.files),
@@ -416,6 +526,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         reviews_arg=getattr(args, "reviews", None),
         strict_reviews=bool(getattr(args, "strict_reviews", False)),
         no_html=bool(getattr(args, "no_html", False)),
+        mindmap=bool(getattr(args, "mindmap", False)),
         hotspots=getattr(args, "hotspots", None),
         report_arg=getattr(args, "report", None),
         plan=bool(getattr(args, "plan", False)),
@@ -511,10 +622,26 @@ def cmd_flow(args: argparse.Namespace) -> int:
         return 0
     reviews = load_reviews(getattr(args, "reviews", None))
     src = Path(args.file)
+    src_resolved = src.resolve()
+    src_posix = src_resolved.as_posix()
+    src_norm = src.as_posix().lstrip("./")
     strict_rev = getattr(args, "strict_reviews", False)
+
+    def _matches_src(r: dict[str, Any]) -> bool:
+        rf = (r.get("file") or "").replace("\\", "/").lstrip("./")
+        if not rf:
+            return True
+        rf_low = rf.lower()
+        if "/" in rf_low:
+            return (
+                src_posix.lower().endswith("/" + rf_low)
+                or rf_low == src_norm.lower()
+                or rf_low.endswith("/" + src_norm.lower())
+            )
+        return rf_low == src.name.lower()
+
+    matched_reviews = [r for r in reviews if _matches_src(r)]
     if reviews:
-        src_resolved = src.resolve()
-        src_posix = src_resolved.as_posix()
         flow_syms = [
             {
                 "id": f"{src_posix}::{fn['name']}",
@@ -534,12 +661,8 @@ def cmd_flow(args: argparse.Namespace) -> int:
                 "routes": [],
             }
         }
-        def _matches_src(r: dict[str, Any]) -> bool:
-            rf = (r.get("file") or "").replace("\\", "/")
-            return not rf or rf == src.name or rf.endswith("/" + src.name)
-
         all_codes = {str(r.get("code") or "").strip() for r in reviews if str(r.get("code") or "").strip()}
-        local_codes = {str(r.get("code") or "").strip() for r in reviews if _matches_src(r) and str(r.get("code") or "").strip()}
+        local_codes = {str(r.get("code") or "").strip() for r in matched_reviews if str(r.get("code") or "").strip()}
         rel_reviews = [
             {
                 **r,
@@ -548,20 +671,38 @@ def cmd_flow(args: argparse.Namespace) -> int:
                     d for d in (r.get("depends_on") or []) if d in local_codes or d not in all_codes
                 ],
             }
-            for r in reviews
-            if _matches_src(r)
+            for r in matched_reviews
         ]
         flow_graph_files[src.name] = flow_graph_files[src_posix]
         if not _run_review_validation(rel_reviews, flow_graph_files, src_resolved.parent, strict=strict_rev):
             return 1
-    html, _ = render_flow_html(data, title=args.title, reviews=reviews)
+    html, _ = render_flow_html(data, title=args.title, reviews=matched_reviews)
     out = Path(args.output) if args.output else src.with_name(f"{src.stem}_flow.html")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
     flags = sum(len(f["findings"]) for f in data["functions"])
     print(f"Flow map ({len(data['functions'])} function(s), {flags} flag(s)) -> {out.resolve()}")
     if getattr(args, "report", None):
-        rep = write_review_report(reviews, args.report, title=args.title or src.name, lang=args.lang)
+        flow_findings = [
+            {
+                **f,
+                "file": src.name,
+                "function": fn["name"],
+                "fn_line": fn["line"],
+                "fn_end": fn.get("end_line", fn["line"]),
+                "fn_loc": fn.get("loc", max(1, int(fn.get("end_line", fn["line"])) - int(fn["line"]) + 1)),
+                "complexity": fn.get("complexity", 1),
+                "max_depth": fn.get("max_depth", 0),
+                "cc_x_depth": fn.get("cc_x_depth", 1),
+                "refactor_tier": fn.get("refactor_tier", ""),
+            }
+            for fn in data.get("functions", [])
+            for f in fn.get("findings", [])
+        ]
+        rep_reviews = [{**r, "file": r.get("file") or src.name} for r in matched_reviews]
+        rep = write_review_report(
+            rep_reviews, args.report, title=args.title or src.name, lang=args.lang, findings=flow_findings
+        )
         print(f"Audit report -> {rep.resolve()}")
     return 0
 
@@ -599,8 +740,34 @@ def cmd_report(args: argparse.Namespace) -> int:
             gview.edges = {(a, b): int(w) for a, b, w in data.get("edges") or []}
             modules = build_modules(gview, cfg)
 
-    plan_obj = build_remediation_plan(reviews, data, modules, cfg, lang=args.lang) if want_plan else None
-    out = write_review_report(reviews, args.output, title=args.title, lang=args.lang, remediation_plan=plan_obj)
+    report_findings: list[dict[str, Any]] | None = None
+    cand_dirs: list[Path] = []
+    g_dir: Path | None = None
+    if getattr(args, "graph", None):
+        gp = Path(args.graph).resolve()
+        g_dir = gp if gp.is_dir() else gp.parent
+        cand_dirs.append(g_dir)
+    eff_root = proj_dir
+    if eff_root is None and g_dir is not None and g_dir.parent.is_dir():
+        sample_files = list(((data or {}).get("files") or {}).keys())[:3]
+        if sample_files and all((g_dir.parent / sf).is_file() for sf in sample_files):
+            eff_root = g_dir.parent
+    if eff_root is not None and eff_root.is_dir():
+        default_out = eff_root / "mindmap-out"
+        if default_out not in cand_dirs:
+            cand_dirs.append(default_out)
+        for cdir in cand_dirs:
+            report_findings = _load_fresh_cached_findings(cdir, eff_root)
+            if report_findings is not None:
+                break
+    plan_obj = (
+        build_remediation_plan(reviews, data, modules, cfg, lang=args.lang, findings=report_findings)
+        if want_plan else None
+    )
+    out = write_review_report(
+        reviews, args.output, title=args.title, lang=args.lang,
+        remediation_plan=plan_obj, findings=report_findings,
+    )
     print(f"Audit report -> {out.resolve()}")
     return 0
 
@@ -617,7 +784,7 @@ def cmd_diff_arch(args: argparse.Namespace) -> int:
 
 
 def cmd_query(args: argparse.Namespace) -> int:
-    if args.kind != "overview" and not (args.target and str(args.target).strip()):
+    if args.kind not in ("overview", "dead_code") and not (args.target and str(args.target).strip()):
         raise ValueError(f"'target' is required for query kind '{args.kind}'")
     if args.depth is not None and (args.depth < 1 or args.depth > 5):
         raise ValueError(f"'--depth' must be between 1 and 5, got {args.depth}")
@@ -640,7 +807,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
         Path(args.config).resolve() if args.config else None,
     )
     if getattr(args, "dead_code_candidates", False):
-        res = query_dead_code_candidates(data, limit=args.limit)
+        res = query_dead_code_candidates(data, project_root=proj_dir, limit=args.limit)
         if args.json:
             print(json.dumps(res, indent=2, ensure_ascii=False))
         else:
@@ -735,10 +902,12 @@ def make_parser() -> argparse.ArgumentParser:
                         "code_graph.json is always written")
     b.add_argument("--no-html", action="store_true",
                    help="fast refresh: write only code_graph.json (+ docs with --docs), skip HTML and flow analysis")
+    b.add_argument("--mindmap", action="store_true",
+                   help="opt-in: also write standalone mindmap.md and mindmap.html on code builds")
     b.add_argument("--reviews", help="optional JSON file or directory of JSON files of AI review verdicts to embed in HTML")
     b.add_argument("--strict-reviews", action="store_true",
                    help="fail (exit 1) if reviews fail file/line/target/before grounding checks")
-    b.add_argument("--report", help="also write a Markdown audit report from --reviews")
+    b.add_argument("--report", help="also write a standalone audit report (.md or .html) from --reviews")
     b.add_argument("--plan", action="store_true",
                    help="include deterministic topological remediation plan (Mermaid + impact matrix + waves) in --report")
     b.add_argument("--scope", help="slice HTML, docs, and static findings to a module slug or file glob while keeping the full root code_graph.json")
@@ -803,9 +972,9 @@ def make_parser() -> argparse.ArgumentParser:
     f.add_argument("--report", help="also write a Markdown audit report from --reviews")
     f.set_defaults(func=cmd_flow)
 
-    rp = sub.add_parser("report", help="reviews.json -> structured Markdown audit report")
+    rp = sub.add_parser("report", help="reviews.json -> structured Markdown or standalone HTML audit report")
     rp.add_argument("reviews", help="JSON file or directory of AI review verdicts")
-    rp.add_argument("-o", "--output", required=True, help="output Markdown report path")
+    rp.add_argument("-o", "--output", required=True, help="output report path (.md or .html)")
     rp.add_argument("-t", "--title", help="report title")
     rp.add_argument("--lang", default="en")
     rp.add_argument("-p", "--project", default=None, help="project directory for file/line/target validation")
@@ -825,9 +994,9 @@ def make_parser() -> argparse.ArgumentParser:
     da.add_argument("--fail-on-regression", action="store_true", help="exit 1 if cycles or bug-risk/high-CC counts increased")
     da.set_defaults(func=cmd_diff_arch)
 
-    q = sub.add_parser("query", help="query callers, callees, deps, file, search, overview, trace, tests_for, or subclasses")
+    q = sub.add_parser("query", help="query callers, callees, deps, file, search, overview, trace, tests_for, subclasses, or dead_code")
     q.add_argument("kind", choices=list(QUERY_KINDS))
-    q.add_argument("target", nargs="?", default=None, help="symbol, file path, or search query (optional for overview)")
+    q.add_argument("target", nargs="?", default=None, help="symbol, file/scope, or search query (optional for overview and dead_code)")
     q.add_argument("-g", "--graph", help="path to code_graph.json (default: <project>/mindmap-out/code_graph.json or live scan)")
     q.add_argument("-p", "--project", default=None, help="project directory for live scan or staleness check (default: .)")
     q.add_argument("-c", "--config", help="path to mindmap.config.json")

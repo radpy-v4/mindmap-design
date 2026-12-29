@@ -130,13 +130,6 @@ def _select_file_symbols(
     return picked, hidden_top
 
 
-def _file_symbols(info: dict[str, Any], limit: int, file_reviews: list[dict[str, Any]] | None = None,
-                  stem: str = "") -> list[dict[str, Any]]:
-    """Classes (with a few public methods) first, then public functions; capped at ``limit`` entries."""
-    picked, _ = _select_file_symbols(info, limit, file_reviews=file_reviews, stem=stem)
-    return picked
-
-
 def _trim(text: str, limit: int = 160) -> str:
     """Collapse whitespace without stripping ``#``, ``[``, or ``]`` for direct IR nodes."""
     text = re.sub(r"\s+", " ", str(text)).strip()

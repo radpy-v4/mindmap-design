@@ -696,6 +696,60 @@
     body.in-studio .fn-select,
     body.in-studio .flow-breadcrumb { margin-right: auto; padding: 5px 10px; }
     body.in-studio .btn { padding: 5px 10px; white-space: nowrap; flex-shrink: 0; }
+    .finding-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+    .finding-impact { font-size: 11px; color: var(--muted); line-height: 1.38; }
+    .finding-tag {
+      font-family: var(--font-mono); font-size: 9.5px; font-weight: 700;
+      padding: 1px 5px; border-radius: 4px; margin-left: 5px; display: inline-block;
+    }
+    .finding-tag.is-high { background: rgba(244, 63, 94, 0.16); color: var(--red); border: 1px solid rgba(244, 63, 94, 0.35); }
+    .finding-tag.is-unexp { background: rgba(251, 191, 36, 0.14); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+    .finding-tag.is-exp { background: rgba(52, 211, 153, 0.14); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .impact-banner.is-callers { background: rgba(56, 189, 248, 0.08); border-left: 3px solid var(--accent); }
+    .matrix-backdrop {
+      position: fixed; inset: 0; background: rgba(9, 13, 22, 0.72);
+      z-index: 60; display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    .matrix-backdrop.open { display: flex; }
+    .matrix-dialog {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      width: min(940px, 100%); max-height: 88vh; display: flex; flex-direction: column;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45); overflow: hidden;
+    }
+    .matrix-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--border);
+    }
+    .matrix-hdr-title { font-size: 13.5px; font-weight: 700; color: var(--text); }
+    .matrix-body {
+      padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+    }
+    .matrix-card {
+      border: 1px solid var(--border); border-radius: 9px; padding: 12px; background: var(--bg);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .matrix-card-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .matrix-card-title { font-size: 12.5px; font-weight: 700; color: var(--accent); }
+    .matrix-note { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+    .cov-bar-track {
+      height: 8px; width: 100%; background: var(--surface-2); border-radius: 999px; overflow: hidden;
+    }
+    .cov-bar-fill { height: 100%; background: var(--green); transition: width 0.2s ease; }
+    .matrix-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .matrix-filter-btn {
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+      border-radius: 6px; padding: 4px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .matrix-filter-btn.is-active { border-color: var(--accent); color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+    .matrix-grid { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(280px, 1.25fr); gap: 12px; align-items: start; }
+    @media (max-width: 780px) { .matrix-grid { grid-template-columns: 1fr; } }
+    .matrix-svg-wrap { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 6px; }
+    .matrix-table-wrap { max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+    .matrix-table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: var(--font-mono); }
+    .matrix-table th, .matrix-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    .matrix-table th { background: var(--surface); color: var(--muted); position: sticky; top: 0; }
+    .matrix-table tr.is-clickable { cursor: pointer; }
+    .matrix-table tr.is-clickable:hover { background: rgba(56, 189, 248, 0.1); }
   </style>
 </head>
 <body>
@@ -708,10 +762,12 @@
       <button class="btn btn-toggle is-active" id="btnToggleExplorer" type="button" aria-pressed="true" aria-controls="explorerPane" data-i18n="explorer_pane" data-i18n-title="toggle_explorer_t" title="Toggle file explorer (E)">◨ Explorer</button>
       <div id="flowBreadcrumb" class="flow-breadcrumb" aria-live="polite"></div>
       <select id="fnSelect" class="fn-select"></select>
+      <button class="btn" id="btnRefactorMatrix" type="button" data-i18n="matrix_btn" data-i18n-title="matrix_btn_t" style="display:none;">📊 CC×Depth</button>
       <button class="btn" id="btnExportSvg" data-i18n="export_svg">⬇ SVG</button>
       <button class="btn btn-toggle is-active" id="btnToggleCode" type="button" aria-pressed="true" aria-controls="codePane" data-i18n="code_pane" data-i18n-title="toggle_code_hide_t" title="Hide code panel (P)">◧ Code Panel</button>
       <button class="btn" id="btnFlowOpenMindmap" data-i18n="open_mindmap_btn" data-i18n-title="open_mindmap_t" style="display:none;" title="Show in Mind Map">🧠 Mind</button>
       <button class="btn" id="btnFlowOpenArch" data-i18n="open_arch_btn" data-i18n-title="open_arch_t" style="display:none;" title="Show in Architecture">🏗️ Arch</button>
+      <button class="btn" id="btnFlowOpenReport" data-i18n="open_report_btn" data-i18n-title="open_report_t" style="display:none;" title="Show in Audit Report">📋 Report</button>
       <button class="btn" id="btnTheme">🌓</button>
       <button class="btn btn-ai" id="btnCopyBugPrompt" data-i18n="copy_bug">🐞 Copy AI Bug-Hunt</button>
     </div>
@@ -748,6 +804,7 @@
         <button type="button" class="flow-notice-close" id="btnCloseNotice" aria-label="Close">✕</button>
       </div>
       <div class="metrics-bar">
+        <div class="metric-pill"><span data-i18n="loc_lbl">LOC</span>: <strong id="metricLOC">1</strong></div>
         <div class="metric-pill"><span data-i18n="cc">CC</span>: <strong id="metricCC">1</strong></div>
         <div class="metric-pill"><span data-i18n="depth">Depth</span>: <strong id="metricDepth">0</strong></div>
         <button type="button" class="metric-pill metric-pill-btn" id="pillRisks" data-i18n-title="risks_pill_t" title="Show findings & source code"><span data-i18n="risks">Risks</span>: <strong id="metricRisks">0</strong></button>
@@ -799,12 +856,75 @@
     </aside>
   </main>
 
+  <div class="matrix-backdrop" id="matrixModal" role="dialog" aria-modal="true">
+    <div class="matrix-dialog">
+      <div class="matrix-hdr">
+        <span class="matrix-hdr-title" id="matrixModalTitle" data-i18n="matrix_title">Transparency Ledger &amp; Refactor Matrix (CC × Depth × LOC)</span>
+        <button type="button" class="flow-notice-close" id="btnCloseMatrix" aria-label="Close">✕</button>
+      </div>
+      <div class="matrix-body">
+        <div class="matrix-card" id="matrixCoverageCard">
+          <div class="matrix-card-hdr">
+            <span class="matrix-card-title" data-i18n="cov_card_title">1. Unexplained Areas &amp; AI Audit Coverage</span>
+            <button type="button" class="btn btn-ai" id="btnCopyUnexplained" data-i18n="copy_unexp_btn">📋 Copy Unexplained Prompt for AI</button>
+          </div>
+          <div class="matrix-note" id="matrixCovSummary"></div>
+          <div class="cov-bar-track"><div class="cov-bar-fill" id="matrixCovFill" style="width:0%"></div></div>
+          <div class="matrix-note" data-i18n="cov_glossary">✅ Intentional (ok) = code was inspected and confirmed safe (re-check if downstream functions change). ❓ Unexplained = flagged by static scanner, not yet read by AI.</div>
+          <div class="matrix-table-wrap" id="matrixCovTableWrap"></div>
+        </div>
+        <div class="matrix-card" id="matrixRefactorCard">
+          <div class="matrix-card-hdr">
+            <span class="matrix-card-title" data-i18n="ref_card_title">2. Pragmatic Refactor Matrix (CC × Depth × LOC)</span>
+            <div class="matrix-pills" id="matrixTierFilters"></div>
+          </div>
+          <div class="matrix-note" data-i18n="ref_glossary">⚪ Flat 170–349 LOC flows (depth &lt;= 3) are separated out of active refactoring so working code is not churned. Focus refactoring on 🔴 350+ LOC deep monoliths.</div>
+          <div class="matrix-grid">
+            <div class="matrix-svg-wrap"><svg id="matrixScatterSvg" viewBox="0 0 320 210" width="100%" height="200"></svg></div>
+            <div class="matrix-table-wrap" id="matrixRefTableWrap"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     let FLOW_DATA = __FLOW_DATA_JSON__;
     let REVIEWS_DATA = __REVIEWS_JSON__;
     const I18N = {
       en: {
-        cc: "Complexity", depth: "Max Depth", risks: "Flags",
+        cc: "Complexity", depth: "Max Depth", loc_lbl: "Lines", risks: "Flags",
+        matrix_btn: "📊 CC×Depth", matrix_btn_t: "Open Unexplained Coverage Ledger & CC×Depth×LOC Refactor Matrix",
+        matrix_title: "Transparency Ledger & Pragmatic Refactor Matrix (CC × Depth × LOC)",
+        cov_card_title: "1. Unexplained Areas & AI Audit Coverage",
+        copy_unexp_btn: "📋 Copy Unexplained Prompt for AI",
+        cov_summary_txt: "{explained} of {total} bug-risk candidate(s) explained ({pct}%) · {unexplained} still unexplained by AI.",
+        cov_no_flags: "✓ Zero static bug-risk candidates detected in this project.",
+        cov_glossary: "✅ Intentional (ok) = inspected & confirmed safe (re-verify if callees change). ❓ Unexplained = flagged statically, not yet inspected by AI.",
+        ref_card_title: "2. Pragmatic Refactor Matrix (CC × Depth × LOC)",
+        ref_glossary: "⚪ Flat 170–349 LOC functions (depth <= 3) are excluded from active refactoring to avoid churning working code. Focus on 🔴 350+ LOC deep monoliths.",
+        tier_monolith: "🔴 Monoliths (350+ LOC)",
+        tier_dense: "🟡 Dense Logic (<350 LOC)",
+        tier_flat: "⚪ Flat Long (170–349 · Skip)",
+        tier_all: "All",
+        ref_empty: "No functions in this refactor tier.",
+        tag_high_risk: "High Risk",
+        tag_explained: "✓ Explained",
+        tag_unexplained: "? Unexplained",
+        called_by_flow: "📌 Upstream Callers ({n}): {list}",
+        mat_axis_loc: "LOC ({n}+ monolith)",
+        mat_cols_ref: ["Function", "LOC", "CC", "D", "CC×D"],
+        mat_cols_cov: ["Flag", "Total", "Bug/Risk", "ok", "? Unexplained"],
+        impact_by_code: {
+          UNREACHABLE_CODE: "This step sits after an exit and never executes in actual runs.",
+          INFINITE_LOOP_RISK: "Loop has no visible exit condition and may freeze the process.",
+          FINALLY_OVERRIDES_EXIT: "Cleanup block overrides the outcome and silently discards active errors.",
+          SWALLOWED_EXCEPTION: "If an error occurs here, execution does not stop — it hides the failure and continues.",
+          INCONSISTENT_RETURN: "Some conditions return data while others silently fall through empty (None).",
+          MUTABLE_DEFAULT_ARG: "Default collection is shared across calls and may leak state between operations.",
+          DEEP_NESTING: "Many conditions are nested inside each other; edge cases are harder to verify.",
+          HIGH_COMPLEXITY: "High number of decision branches packed into a single step.",
+        },
         scope: "Top {shown} of {total} functions · {flagged} flagged",
         scope_files: "Top {qfiles} of {tfiles} files · ",
         scope_split: " ({bugs} bug-risk, {maint} maintainability)",
@@ -815,8 +935,8 @@
         ai_badge: "AI",
         no_flagged_fns: "✓ No flagged functions",
         copy_bug: "🐞 Copy AI Bug-Hunt Prompt", copied: "✓ Copied!", export_svg: "⬇ SVG",
-        open_mindmap_btn: "🧠 Mind", open_arch_btn: "🏗️ Arch",
-        open_mindmap_t: "Show in Mind Map", open_arch_t: "Show in Architecture Map",
+        open_mindmap_btn: "🧠 Mind", open_arch_btn: "🏗️ Arch", open_report_btn: "📋 Report",
+        open_mindmap_t: "Show in Mind Map", open_arch_t: "Show in Architecture Map", open_report_t: "Show active file in Audit Report",
         explorer_pane: "◨ Explorer", toggle_explorer_t: "Toggle file & function explorer (E)",
         files_h: "File Queue", outline_h: "Functions",
         outline_flagged: "Flagged", outline_flagged_t: "Show only functions with warnings or AI findings",
@@ -834,7 +954,38 @@
         notice_unqueued: "Not in Top-{topN} Python Flow queue — run: mindmap flow {target}",
       },
       tr: {
-        cc: "Karmaşıklık", depth: "Maks. Derinlik", risks: "Uyarı",
+        cc: "Karmaşıklık", depth: "Maks. Derinlik", loc_lbl: "Satır", risks: "Uyarı",
+        matrix_btn: "📊 KK×Derinlik", matrix_btn_t: "Karanlık Alan Muhasebesini ve KK×Derinlik×Satır Refaktör Matrisini Aç",
+        matrix_title: "Şeffaflık Muhasebesi ve Pragmatik Refaktör Matrisi (KK × Derinlik × Satır)",
+        cov_card_title: "1. Açıklanmamış Alanlar ve AI Denetim Kapsamı",
+        copy_unexp_btn: "📋 Açıklanmamış Adayları AI İçin Kopyala",
+        cov_summary_txt: "{total} hata adayının {explained} tanesi açıklandı (%{pct}) · {unexplained} aday henüz AI tarafından incelenmedi.",
+        cov_no_flags: "✓ Bu projede statik hata riski adayı bulunmadı.",
+        cov_glossary: "✅ Bilinçli (ok) = kod okundu ve güvenli olduğu kanıtlandı (alt fonksiyon değişirse yeniden bakılmalı). ❓ Açıklanmadı = tarayıcı işaretledi ama AI henüz okumadı.",
+        ref_card_title: "2. Pragmatik Refaktör Matrisi (KK × Derinlik × Satır Sayısı)",
+        ref_glossary: "⚪ 170–349 satırlık düz akışlar (derinlik <= 3) çalışan kodu bozmamak için refaktör listesinden ayrılmıştır. Yalnızca 🔴 350+ satırlık derin monolitlere odaklanın.",
+        tier_monolith: "🔴 Monolitler (350+ satır)",
+        tier_dense: "🟡 Yoğun Mantık (<350 satır)",
+        tier_flat: "⚪ Uzun Düz (170–349 · Hariç)",
+        tier_all: "Tümü",
+        ref_empty: "Bu kümede fonksiyon bulunmuyor.",
+        tag_high_risk: "Yüksek Risk",
+        tag_explained: "✓ Açıklandı",
+        tag_unexplained: "? Açıklanmadı",
+        called_by_flow: "📌 Çağıran Akışlar ({n}): {list}",
+        mat_axis_loc: "Satır ({n}+ monolit)",
+        mat_cols_ref: ["Fonksiyon", "Satır", "KK", "Der.", "KK×D"],
+        mat_cols_cov: ["Uyarı", "Toplam", "Hata/Risk", "Bilinçli (ok)", "? Açıklanmadı"],
+        impact_by_code: {
+          UNREACHABLE_CODE: "Bu adım bir çıkışın arkasında kaldığı için gerçek çalışmada hiç devreye girmez.",
+          INFINITE_LOOP_RISK: "Döngünün görünür bir çıkış koşulu yok; işlemi kilitleyebilir.",
+          FINALLY_OVERRIDES_EXIT: "Temizlik (finally) bloğu önceki sonucu ezer ve oluşmuş hataları sessizce yok sayar.",
+          SWALLOWED_EXCEPTION: "Bu adımda hata çıkarsa sistem durmaz; hatayı gizleyip sonraki adıma devam eder.",
+          INCONSISTENT_RETURN: "Bazı durumlar veri dönerken bazı durumlar sessizce boş (None) döner.",
+          MUTABLE_DEFAULT_ARG: "Varsayılan koleksiyon çağrılar arasında ortak kullanılır; önceki işlemin verisi sızabilir.",
+          DEEP_NESTING: "Çok sayıda koşul birbiri içine geçmiş; kenar durumların doğrulanması zorlaşır.",
+          HIGH_COMPLEXITY: "Tek adımda çok fazla karar dalı toplanmış.",
+        },
         scope: "İlk {shown} / {total} fonksiyon · {flagged} uyarılı",
         scope_files: "İlk {qfiles} / {tfiles} dosya · ",
         scope_split: " ({bugs} hata adayı, {maint} bakım)",
@@ -845,8 +996,8 @@
         ai_badge: "AI",
         no_flagged_fns: "✓ Uyarılı fonksiyon yok",
         copy_bug: "🐞 AI Hata Analizi Kopyala", copied: "✓ Kopyalandı!", export_svg: "⬇ SVG",
-        open_mindmap_btn: "🧠 Zihin", open_arch_btn: "🏗️ Mimari",
-        open_mindmap_t: "Zihin Haritasında Göster", open_arch_t: "Mimari Haritada Göster",
+        open_mindmap_btn: "🧠 Zihin", open_arch_btn: "🏗️ Mimari", open_report_btn: "📋 Rapor",
+        open_mindmap_t: "Zihin Haritasında Göster", open_arch_t: "Mimari Haritada Göster", open_report_t: "Aktif dosyayı Denetim Raporunda göster",
         explorer_pane: "◨ Gezgin", toggle_explorer_t: "Dosya ve fonksiyon gezginini aç/kapat (E)",
         files_h: "Dosya Kuyruğu", outline_h: "Fonksiyonlar",
         outline_flagged: "Uyarılı", outline_flagged_t: "Yalnızca uyarılı veya AI bulgulu fonksiyonları göster",
@@ -930,6 +1081,8 @@
     const btnCopyBugPrompt = document.getElementById("btnCopyBugPrompt");
     const btnFlowOpenMindmap = document.getElementById("btnFlowOpenMindmap");
     const btnFlowOpenArch = document.getElementById("btnFlowOpenArch");
+    const btnFlowOpenReport = document.getElementById("btnFlowOpenReport");
+    let STUDIO_HAS_REPORT = false;
     if (window.parent !== window) {
       document.body.classList.add("in-studio");
       btnFlowOpenMindmap.style.display = "inline-block";
@@ -940,10 +1093,23 @@
         window.parent.postMessage({ type: "studio:drill", target: "mindmap", query: q }, "*");
       });
       btnFlowOpenArch.addEventListener("click", () => {
-        if (!activeFn) return;
-        const q = activeFn.file || FLOW_DATA.file || activeFn.name;
-        window.parent.postMessage({ type: "studio:drill", target: "archmap", query: q }, "*");
+        if (!activeFn && !activeFile) return;
+        const f = (activeFn && activeFn.file) || activeFile || FLOW_DATA.file || "";
+        window.parent.postMessage({ type: "studio:drill", target: "archmap", file: f, query: f || (activeFn && activeFn.name) || "" }, "*");
       });
+      if (btnFlowOpenReport) {
+        btnFlowOpenReport.addEventListener("click", () => {
+          if (!STUDIO_HAS_REPORT) return;
+          const f = (activeFn && activeFn.file) || activeFile || FLOW_DATA.file || "";
+          window.parent.postMessage({
+            type: "studio:drill",
+            target: "report",
+            filter: "all",
+            files: f ? [f] : [],
+            label: f || (activeFn && activeFn.name) || "",
+          }, "*");
+        });
+      }
     }
 
     let zoom = 1, panX = 40, panY = 24, isDragging = false, startX = 0, startY = 0;
@@ -1255,6 +1421,51 @@
           jump.textContent = depRel.split("/").slice(-2).join("/");
           jump.title = depRel;
           jump.addEventListener("click", () => selectFile(depRel));
+          impactBannerEl.appendChild(jump);
+        });
+        impactBannerEl.style.display = "flex";
+        return;
+      }
+      if (fn && Array.isArray(fn.callers_sample) && fn.callers_sample.length > 0) {
+        impactBannerEl.classList.add("is-callers");
+        const prefix = (L.called_by_flow || I18N.en.called_by_flow)
+          .replace(/:\s*\{list\}.*$/, ":")
+          .replace("{n}", String(Number(fn.symbol_fan_in) || fn.callers_sample.length));
+        const msg = document.createElement("span");
+        msg.textContent = prefix;
+        impactBannerEl.appendChild(msg);
+        fn.callers_sample.slice(0, 4).forEach(rawEntry => {
+          const cm = /^([^:]+):(\d+)\s*\(([^)]+)\)$/.exec(String(rawEntry || ""));
+          if (!cm) {
+            const sp = document.createElement("span");
+            sp.textContent = rawEntry;
+            impactBannerEl.appendChild(sp);
+            return;
+          }
+          const cFile = cm[1].trim();
+          const cLine = Number(cm[2]) || 0;
+          const cFn = cm[3].trim();
+          const jump = document.createElement("button");
+          jump.type = "button";
+          jump.className = "dep-jump-btn";
+          jump.textContent = `${cFile.split("/").pop()}:${cLine} (${cFn})`;
+          jump.title = rawEntry;
+          jump.addEventListener("click", () => {
+            const cSid = `${normFlowPath(cFile)}::${cFn.toLowerCase()}`;
+            let hitIdx = allFunctions.findIndex(x => `${normFlowPath(x.file)}::${String(x.name || "").toLowerCase()}` === cSid);
+            if (hitIdx < 0) hitIdx = allFunctions.findIndex(x => matchFlowFile(x.file, cFile));
+            if (hitIdx >= 0) {
+              fnSelect.value = String(hitIdx);
+              selectFunction(allFunctions[hitIdx], hitIdx);
+              if (cLine > 0) {
+                const hitNode = findNodeForLine(allFunctions[hitIdx], cLine);
+                if (hitNode) selectNode(hitNode.id, { focusCanvas: true, highlightCode: false });
+                highlightCodeLines(cLine, cLine);
+              }
+            } else if (window.parent !== window) {
+              window.parent.postMessage({ type: "studio:drill", target: "archmap", file: cFile, query: cFile }, "*");
+            }
+          });
           impactBannerEl.appendChild(jump);
         });
         impactBannerEl.style.display = "flex";
@@ -1861,6 +2072,26 @@
           msg.textContent = [r.title, r.explanation, r.suggestion ? (L.fix_prefix + r.suggestion) : ""].filter(Boolean).join(" — ");
           item.appendChild(badge);
           item.appendChild(msg);
+          if (STUDIO_HAS_REPORT && window.parent !== window) {
+            const repJump = document.createElement("button");
+            repJump.type = "button";
+            repJump.className = "dep-jump-btn";
+            repJump.style.marginLeft = "auto";
+            repJump.textContent = r.code ? `${L.open_report_btn} · ${r.code}` : L.open_report_btn;
+            repJump.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              const f = fn.file || activeFile || "";
+              window.parent.postMessage({
+                type: "studio:drill",
+                target: "report",
+                filter: verdict === "ok" ? "ok" : "actionable",
+                query: r.code || r.title || "",
+                files: f ? [f] : [],
+                label: r.code ? `${r.code} (${f})` : f,
+              }, "*");
+            });
+            item.appendChild(repJump);
+          }
           if (r.line) {
             item.addEventListener("click", () => {
               const hit = findNodeForLine(fn, r.line);
@@ -1886,16 +2117,96 @@
         findingsList.appendChild(ok);
         return;
       }
+      const codeLinesMap = {};
+      fn.findings.forEach(itemF => {
+        if (!codeLinesMap[itemF.code]) codeLinesMap[itemF.code] = [];
+        codeLinesMap[itemF.code].push(itemF.line);
+      });
+      Object.keys(codeLinesMap).forEach(k => codeLinesMap[k].sort((a, b) => a - b));
+
       fn.findings.forEach(f => {
         const item = document.createElement("div");
         item.className = `finding-item sev-${f.severity}`;
         const lineSpan = document.createElement("span");
         lineSpan.className = "finding-line";
         lineSpan.textContent = `L${f.line} [${f.code}]`;
+
+        const bodyWrap = document.createElement("div");
+        bodyWrap.className = "finding-body";
+        const topMsg = document.createElement("div");
         const msgSpan = document.createElement("span");
-        msgSpan.textContent = f.message;
+        const wrappedTxt = (Array.isArray(f.wrapped_calls) && f.wrapped_calls.length)
+          ? ` (try -> ${f.wrapped_calls.slice(0, 3).join(", ")})`
+          : "";
+        msgSpan.textContent = f.message + wrappedTxt;
+        topMsg.appendChild(msgSpan);
+
+        if (f.risk_tier === "high") {
+          const hTag = document.createElement("span");
+          hTag.className = "finding-tag is-high";
+          hTag.textContent = L.tag_high_risk || "High Risk";
+          topMsg.appendChild(hTag);
+        }
+        const isMaint = f.code === "HIGH_COMPLEXITY" || f.code === "DEEP_NESTING";
+        const hasReviewCtx = Boolean(FLOW_DATA.multi_file || (Array.isArray(REVIEWS_DATA) && REVIEWS_DATA.length > 0));
+        if (!isMaint && hasReviewCtx) {
+          const linesForCode = codeLinesMap[f.code] || [f.line];
+          const occIdx = linesForCode.indexOf(f.line) + 1;
+          const hasMatchingRev = reviews.some(r => {
+            const rf = String(r.flag || "").toUpperCase();
+            if (rf && rf !== f.code) return false;
+            if (typeof r.occurrence === "number" && r.occurrence >= 1) {
+              return r.occurrence === occIdx;
+            }
+            if (typeof r.line === "number") {
+              if (rf) {
+                if (r.line === f.line) return true;
+                if (linesForCode.length > 1) {
+                  const best = linesForCode.reduce((acc, ln) => Math.abs(ln - r.line) < Math.abs(acc - r.line) ? ln : acc, linesForCode[0]);
+                  return Math.abs(best - r.line) <= 2 && f.line === best;
+                }
+                return Math.abs(f.line - r.line) <= 2 || r.line === fnStart;
+              }
+              if (linesForCode.length > 1 && r.line !== fnStart) {
+                const best = linesForCode.reduce((acc, ln) => Math.abs(ln - r.line) < Math.abs(acc - r.line) ? ln : acc, linesForCode[0]);
+                if (Math.abs(best - r.line) <= 2) return f.line === best;
+              }
+            }
+            return true;
+          });
+          const covTag = document.createElement("span");
+          covTag.className = "finding-tag " + (hasMatchingRev ? "is-exp" : "is-unexp");
+          covTag.textContent = hasMatchingRev ? (L.tag_explained || "✓ Explained") : (L.tag_unexplained || "? Unexplained");
+          if (STUDIO_HAS_REPORT && window.parent !== window) {
+            covTag.style.cursor = "pointer";
+            covTag.title = L.open_report_t || "";
+            covTag.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              const fpath = fn.file || activeFile || "";
+              window.parent.postMessage({
+                type: "studio:drill",
+                target: "report",
+                filter: hasMatchingRev ? "all" : "unexp",
+                query: f.code,
+                files: fpath ? [fpath] : [],
+                label: fpath,
+              }, "*");
+            });
+          }
+          topMsg.appendChild(covTag);
+        }
+        bodyWrap.appendChild(topMsg);
+
+        const impactTxt = f.human_impact || (L.impact_by_code && L.impact_by_code[f.code]) || "";
+        if (impactTxt) {
+          const impSpan = document.createElement("div");
+          impSpan.className = "finding-impact";
+          impSpan.textContent = impactTxt;
+          bodyWrap.appendChild(impSpan);
+        }
+
         item.appendChild(lineSpan);
-        item.appendChild(msgSpan);
+        item.appendChild(bodyWrap);
         item.addEventListener("click", () => {
           let targetId = f.node_id;
           const mappedNode = targetId && fn.nodes.find(n => n.id === targetId);
@@ -1920,6 +2231,9 @@
         fnSelect.value = String(resolvedIdx);
       }
       if (fn.file) activeFile = fn.file;
+      const fnLoc = Number(fn.loc) || Math.max(1, (Number(fn.end_line) || Number(fn.line) || 1) - (Number(fn.line) || 1) + 1);
+      const locEl = document.getElementById("metricLOC");
+      if (locEl) locEl.textContent = String(fnLoc);
       document.getElementById("metricCC").textContent = String(fn.complexity);
       document.getElementById("metricDepth").textContent = String(fn.max_depth);
       document.getElementById("metricRisks").textContent = String(fn.findings.length);
@@ -1999,11 +2313,20 @@
       if (msg.type === "studio:init" && msg.data) {
         FLOW_DATA = msg.data;
         REVIEWS_DATA = Array.isArray(msg.reviews) ? msg.reviews : [];
+        if (btnFlowOpenMindmap && msg.hasMindmap === false) {
+          btnFlowOpenMindmap.style.display = "none";
+        }
+        STUDIO_HAS_REPORT = Boolean(msg.hasReport);
+        if (btnFlowOpenReport) {
+          btnFlowOpenReport.style.display = (window.parent !== window && STUDIO_HAS_REPORT) ? "inline-block" : "none";
+        }
         bootFlow();
       } else if (msg.type === "studio:theme") {
         document.documentElement.classList.toggle("light", msg.theme === "light");
       } else if (msg.type === "studio:toggle-code-pane") {
         toggleCodePane();
+      } else if (msg.type === "studio:open-matrix") {
+        if (matrixModal) matrixModal.classList.add("open");
       } else if (msg.type === "studio:open-flow" && FLOW_DATA.functions) {
         const sid = normFlowPath(msg.symbol_id);
         const fpath = normFlowPath(msg.file);
@@ -2026,7 +2349,14 @@
         if (idx >= 0) {
           hideFlowNotice();
           fnSelect.value = String(idx);
-          selectFunction(FLOW_DATA.functions[idx], idx);
+          const fnObj = FLOW_DATA.functions[idx];
+          selectFunction(fnObj, idx);
+          const targetLine = Number(msg.line) || 0;
+          if (targetLine > 0 && fnObj) {
+            const hitNode = findNodeForLine(fnObj, targetLine);
+            if (hitNode) selectNode(hitNode.id, { focusCanvas: true, highlightCode: false, animate: false });
+            highlightCodeLines(targetLine, targetLine);
+          }
         } else {
           const target = String(msg.file || (Array.isArray(msg.files) && msg.files[0]) || msg.query || msg.symbol_id || "");
           const hasExt = /\.[a-z0-9]{1,8}$/i.test(target);
@@ -2046,6 +2376,16 @@
     });
 
     window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && matrixModal && matrixModal.classList.contains("open")) {
+        e.preventDefault();
+        matrixModal.classList.remove("open");
+        return;
+      }
+      if (window.parent !== window && e.altKey && e.key === "ArrowLeft" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        window.parent.postMessage({ type: "studio:switch-view", key: "back" }, "*");
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT" || e.target.isContentEditable)) return;
       if (e.key === "p" || e.key === "P") {
@@ -2124,6 +2464,235 @@
       if (activeFn) {
         selectFunction(activeFn, activeFnIdx);
         if (savedHidden || defaultExpHidden) refitFlow();
+      }
+      initRefactorAndCoverageMatrix();
+    }
+
+    const btnRefactorMatrix = document.getElementById("btnRefactorMatrix");
+    const matrixModal = document.getElementById("matrixModal");
+    const btnCloseMatrix = document.getElementById("btnCloseMatrix");
+    const btnCopyUnexplained = document.getElementById("btnCopyUnexplained");
+    let activeMatrixTier = "monolith";
+
+    function jumpFromMatrixCandidate(cand) {
+      if (matrixModal) matrixModal.classList.remove("open");
+      const targetSid = `${normFlowPath(cand.file)}::${String(cand.name || "").toLowerCase()}`;
+      let idx = allFunctions.findIndex(f => `${normFlowPath(f.file)}::${String(f.name || "").toLowerCase()}` === targetSid);
+      if (idx < 0) {
+        idx = allFunctions.findIndex(f => matchFlowFile(f.file, cand.file));
+      }
+      if (idx >= 0) {
+        fnSelect.value = String(idx);
+        selectFunction(allFunctions[idx], idx);
+      } else {
+        const topN = Number(FLOW_DATA.max_queue_files || rawFileQueue.length || 20);
+        showFlowNotice((L.notice_unqueued || I18N.en.notice_unqueued)
+          .replace(/\{target\}/g, `${cand.file} ${cand.name}`)
+          .replace(/\{topN\}/g, String(topN)));
+      }
+    }
+
+    function renderMatrixRefactorSection() {
+      const cands = Array.isArray(FLOW_DATA && FLOW_DATA.refactor_candidates) ? FLOW_DATA.refactor_candidates : [];
+      const summary = (FLOW_DATA && FLOW_DATA.refactor_summary) || {};
+      const counts = summary.counts || { monolith: 0, dense: 0, flat_long: 0, total: cands.length };
+      const filtersWrap = document.getElementById("matrixTierFilters");
+      const tableWrap = document.getElementById("matrixRefTableWrap");
+      const svg = document.getElementById("matrixScatterSvg");
+      if (!filtersWrap || !tableWrap || !svg) return;
+
+      filtersWrap.textContent = "";
+      [
+        ["monolith", `${L.tier_monolith} (${counts.monolith || 0})`],
+        ["dense", `${L.tier_dense} (${counts.dense || 0})`],
+        ["flat_long", `${L.tier_flat} (${counts.flat_long || 0})`],
+        ["all", `${L.tier_all} (${cands.length})`],
+      ].forEach(([key, label]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "matrix-filter-btn" + (activeMatrixTier === key ? " is-active" : "");
+        b.textContent = label;
+        b.addEventListener("click", () => {
+          activeMatrixTier = key;
+          renderMatrixRefactorSection();
+        });
+        filtersWrap.appendChild(b);
+      });
+
+      // SVG scatter plot: X = LOC, Y = CC * Depth
+      svg.textContent = "";
+      const NS = "http://www.w3.org/2000/svg";
+      const padL = 36, padR = 14, padT = 14, padB = 26;
+      const plotW = 320 - padL - padR, plotH = 210 - padT - padB;
+      const maxLoc = Math.max(420, ...cands.map(c => Number(c.loc) || 1));
+      const maxScore = Math.max(80, ...cands.map(c => Number(c.cc_x_depth) || 1));
+      const monoLoc = Number(summary.monolith_loc_threshold) || 350;
+      const xOf = v => padL + Math.min(1, Math.max(0, v / maxLoc)) * plotW;
+      const yOf = v => padT + plotH - Math.min(1, Math.max(0, v / maxScore)) * plotH;
+
+      const ax = document.createElementNS(NS, "path");
+      ax.setAttribute("d", `M ${padL} ${padT} V ${padT + plotH} H ${padL + plotW}`);
+      ax.setAttribute("stroke", "#475569");
+      ax.setAttribute("fill", "none");
+      svg.appendChild(ax);
+
+      const thX = xOf(monoLoc);
+      const thLine = document.createElementNS(NS, "line");
+      thLine.setAttribute("x1", String(thX)); thLine.setAttribute("x2", String(thX));
+      thLine.setAttribute("y1", String(padT)); thLine.setAttribute("y2", String(padT + plotH));
+      thLine.setAttribute("stroke", "#f43f5e");
+      thLine.setAttribute("stroke-dasharray", "4 3");
+      svg.appendChild(thLine);
+
+      const xLbl = document.createElementNS(NS, "text");
+      xLbl.setAttribute("x", String(padL + plotW / 2)); xLbl.setAttribute("y", "204");
+      xLbl.setAttribute("text-anchor", "middle"); xLbl.setAttribute("fill", "#94a3b8");
+      xLbl.setAttribute("font-size", "9.5");
+      xLbl.textContent = (L.mat_axis_loc || "LOC ({n}+ monolith)").replace("{n}", String(monoLoc));
+      svg.appendChild(xLbl);
+
+      const yLbl = document.createElementNS(NS, "text");
+      yLbl.setAttribute("x", "6"); yLbl.setAttribute("y", String(padT + 8));
+      yLbl.setAttribute("fill", "#94a3b8"); yLbl.setAttribute("font-size", "9.5");
+      yLbl.textContent = "CC×D";
+      svg.appendChild(yLbl);
+
+      cands.forEach(c => {
+        if (activeMatrixTier !== "all" && c.tier !== activeMatrixTier) return;
+        const dot = document.createElementNS(NS, "circle");
+        dot.setAttribute("cx", String(Math.round(xOf(Number(c.loc) || 1))));
+        dot.setAttribute("cy", String(Math.round(yOf(Number(c.cc_x_depth) || 1))));
+        dot.setAttribute("r", c.role === "hub" ? "5.2" : "4");
+        const col = c.tier === "monolith" ? "#f43f5e" : (c.tier === "dense" ? "#fbbf24" : "#94a3b8");
+        dot.setAttribute("fill", col);
+        dot.style.cursor = "pointer";
+        const tt = document.createElementNS(NS, "title");
+        tt.textContent = `${c.name} (${c.file}:${c.line}) — ${c.loc} LOC, CC=${c.complexity}, D=${c.max_depth}`;
+        dot.appendChild(tt);
+        dot.addEventListener("click", () => jumpFromMatrixCandidate(c));
+        svg.appendChild(dot);
+      });
+
+      tableWrap.textContent = "";
+      const shownRows = cands.filter(c => activeMatrixTier === "all" || c.tier === activeMatrixTier);
+      if (!shownRows.length) {
+        const emp = document.createElement("div");
+        emp.className = "matrix-note";
+        emp.style.padding = "10px";
+        emp.textContent = L.ref_empty;
+        tableWrap.appendChild(emp);
+        return;
+      }
+      const tbl = document.createElement("table");
+      tbl.className = "matrix-table";
+      const thead = document.createElement("thead");
+      const htr = document.createElement("tr");
+      (L.mat_cols_ref || ["Function", "LOC", "CC", "D", "CC×D"]).forEach(h => {
+        const th = document.createElement("th");
+        th.textContent = h;
+        htr.appendChild(th);
+      });
+      thead.appendChild(htr);
+      tbl.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      shownRows.slice(0, 80).forEach(c => {
+        const tr = document.createElement("tr");
+        tr.className = "is-clickable";
+        const fnShort = `${c.file.split("/").pop()}:${c.line} ${c.name}`;
+        [fnShort, String(c.loc), String(c.complexity), String(c.max_depth), String(c.cc_x_depth)].forEach(val => {
+          const td = document.createElement("td");
+          td.textContent = val;
+          tr.appendChild(td);
+        });
+        tr.title = `${c.file}:${c.line} :: ${c.name}`;
+        tr.addEventListener("click", () => jumpFromMatrixCandidate(c));
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      tableWrap.appendChild(tbl);
+    }
+
+    function initRefactorAndCoverageMatrix() {
+      if (!btnRefactorMatrix || !matrixModal || !FLOW_DATA) return;
+      const cov = FLOW_DATA.coverage;
+      const cands = Array.isArray(FLOW_DATA.refactor_candidates) ? FLOW_DATA.refactor_candidates : [];
+      if (!FLOW_DATA.multi_file && !cands.length && !cov) return;
+      btnRefactorMatrix.style.display = "";
+      if (!cands.some(c => c.tier === "monolith")) {
+        activeMatrixTier = cands.some(c => c.tier === "dense") ? "dense" : "all";
+      }
+
+      const covSummaryEl = document.getElementById("matrixCovSummary");
+      const covFillEl = document.getElementById("matrixCovFill");
+      const covTableWrap = document.getElementById("matrixCovTableWrap");
+      if (cov && covSummaryEl && covFillEl && covTableWrap) {
+        if (Number(cov.bug_risk_total) <= 0) {
+          covSummaryEl.textContent = L.cov_no_flags;
+          covFillEl.style.width = "100%";
+        } else {
+          covSummaryEl.textContent = L.cov_summary_txt
+            .replace("{explained}", String(cov.explained))
+            .replace("{total}", String(cov.bug_risk_total))
+            .replace("{pct}", String(cov.coverage_pct))
+            .replace("{unexplained}", String(cov.unexplained));
+          covFillEl.style.width = `${Math.min(100, Math.max(0, Number(cov.coverage_pct) || 0))}%`;
+          covTableWrap.textContent = "";
+          const tbl = document.createElement("table");
+          tbl.className = "matrix-table";
+          const thead = document.createElement("thead");
+          const htr = document.createElement("tr");
+          (L.mat_cols_cov || ["Flag", "Total", "Bug/Risk", "ok", "? Unexplained"]).forEach(h => {
+            const th = document.createElement("th");
+            th.textContent = h;
+            htr.appendChild(th);
+          });
+          thead.appendChild(htr);
+          tbl.appendChild(thead);
+          const tbody = document.createElement("tbody");
+          (cov.by_flag || []).forEach(r => {
+            const tr = document.createElement("tr");
+            [r.code, String(r.total), String(r.actionable), String(r.intentional), String(r.unexplained)].forEach(v => {
+              const td = document.createElement("td");
+              td.textContent = v;
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+          });
+          tbl.appendChild(tbody);
+          covTableWrap.appendChild(tbl);
+        }
+      }
+
+      renderMatrixRefactorSection();
+
+      btnRefactorMatrix.onclick = () => matrixModal.classList.add("open");
+      if (btnCloseMatrix) btnCloseMatrix.onclick = () => matrixModal.classList.remove("open");
+      matrixModal.onclick = (ev) => {
+        if (ev.target === matrixModal) matrixModal.classList.remove("open");
+      };
+      if (btnCopyUnexplained) {
+        btnCopyUnexplained.onclick = () => {
+          const unexp = (cov && Number(cov.unexplained)) || 0;
+          const byFlag = ((cov && cov.by_flag) || [])
+            .filter(r => r.unexplained > 0)
+            .map(r => `- ${r.code}: ${r.unexplained} unexplained (total ${r.total})`)
+            .join("\n");
+          const prompt = [
+            `Inspect every remaining unexplained static bug-risk candidate (${unexp} remaining — zero sampling):`,
+            byFlag || "- Query mindmap_findings(unreviewed_only=True, offset=0)",
+            "Workflow: Page through mindmap_findings(unreviewed_only=True, reviews='reviews.json', offset=0, limit=50) starting with swallow_risk='high', read actual source lines via mindmap_review_context, translate actual current behavior into reviews.json (bug / risk / ok with verbatim 'before' on bug/risk), and rebuild with strict_reviews=True.",
+          ].join("\n");
+          const done = () => {
+            btnCopyUnexplained.textContent = L.copied;
+            setTimeout(() => { btnCopyUnexplained.textContent = L.copy_unexp_btn; }, 1400);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(prompt).then(done).catch(() => { fallbackCopy(prompt); done(); });
+          } else {
+            fallbackCopy(prompt);
+            done();
+          }
+        };
       }
     }
 

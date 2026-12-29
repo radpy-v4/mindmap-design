@@ -214,12 +214,6 @@ def iter_source_file_stats(
                 stack.append(sd)
 
 
-def iter_source_files(cfg: Config) -> Iterator[Path]:
-    """Yield source files under the project root, honouring include/exclude settings."""
-    for path, _, _ in iter_source_file_stats(cfg):
-        yield path
-
-
 # --------------------------------------------------------------------------- language rules
 
 _JS_IMPORT = re.compile(

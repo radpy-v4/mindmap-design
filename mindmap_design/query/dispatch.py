@@ -6,6 +6,7 @@ from typing import Any
 
 from ._base import QUERY_KINDS, _clamp_depth
 from .basic import format_callers_result, format_deps_result, format_file_result, query_callers, query_deps, query_file
+from .dead_code import format_dead_code_candidates, query_dead_code_candidates
 from .overview import format_overview_result, query_overview
 from .relations import format_subclasses_result, format_tests_for_result, query_subclasses, query_tests_for
 from .search import format_search_result, query_search
@@ -26,6 +27,8 @@ def run_query(
         raise ValueError(f"unknown query kind '{kind}'; expected one of {', '.join(QUERY_KINDS)}")
     if kind == "overview":
         return query_overview(data, target=target, limit=limit)
+    if kind == "dead_code":
+        return query_dead_code_candidates(data, target=target, limit=limit, kind_label="dead_code")
     if not target or not str(target).strip():
         raise ValueError(f"'target' is required for kind='{kind}'")
     t = str(target)
@@ -66,4 +69,6 @@ def format_query_result(result: dict[str, Any], lang: str = "en") -> str:
         return format_tests_for_result(result, lang=lang)
     if kind == "subclasses":
         return format_subclasses_result(result, lang=lang)
+    if kind in ("dead_code", "dead_code_candidates"):
+        return format_dead_code_candidates(result, lang=lang)
     raise ValueError(f"unknown query result kind: {kind}")

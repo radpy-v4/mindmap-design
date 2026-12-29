@@ -2,7 +2,7 @@
 
 # 🧠 MindMap Design
 
-### Interactive mind maps & architecture maps of **your** project
+### Interactive architecture maps, control-flow charts & audit reports of **your** project
 
 **One command. Self-contained HTML. No server, no cloud, no dependencies.**
 
@@ -22,18 +22,18 @@
 
 ```bash
 git clone https://github.com/radpy-v4/mindmap-design.git && cd mindmap-design
-python mindmap.py build examples/sample-shop -o mindmap-out
+python mindmap.py build . -o mindmap-out --reviews examples/self-demo/reviews.json --plan
 ```
 
-Open `mindmap-out/index.html` in your browser (`1` Mind Map · `2` Architecture Map · `3` Flow Map). Requires **Python 3.9+** and nothing else.
+Open `mindmap-out/index.html` in your browser (`1` Architecture Map · `2` Flow Map · `3` Audit Report — mapping `mindmap-design` itself!). Requires **Python 3.9+** and nothing else.
 
 ## 3 Core Workflows
 
 > New to `mindmap-design`? See the [Step-by-Step Usage Guide (`docs/workflow.md`)](docs/workflow.md) for the exact run order (`build` → AI `reviews.json` → `--reviews --plan` → daily `query`/`diff` loop).
 
-1. **Understand a codebase offline:** `mindmap build . -o mindmap-out --docs --cache` generates the unified 3-tab Studio (`index.html`), module-first Markdown docs, and `code_graph.json` (`code_graph.json` is always written; `--cache` enables incremental re-use via `scan_cache.json` + git-blob content hashing, and `--no-html` refreshes `code_graph.json` / `docs/` in sub-seconds).
-2. **Check blast radius before editing:** `mindmap query callers <Symbol>` / `tests_for` / `trace` (or `mindmap_query` via MCP) maps impact before you touch code.
-3. **Audit architecture & hunt bugs with AI (3-step flow):** `mindmap audit` detects SPOFs, bottlenecks, and blind spots; **(1)** `mindmap build . -o mindmap-out --docs --cache` surfaces zero-token **maintainability signals** (`HIGH_COMPLEXITY`, `DEEP_NESTING`) and **unverified bug-risk candidates** (`SWALLOWED_EXCEPTION`, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`) in `static_findings.md`; **(2)** the AI review layer (`mindmap_review_context`) verifies actual code lines and writes `reviews.json`; **(3)** *only after the AI generates `reviews.json`*, run `mindmap build --reviews reviews.json --report audit_report.md --plan --strict-reviews` to embed verdicts into HTML and build the remediation plan (`mindmap diff-arch` catches cycle/complexity regressions).
+1. **Understand a codebase & its live business flows offline:** `mindmap build . -o mindmap-out --docs --cache` generates the unified 3-tab Studio (`index.html`: `1` Architecture Map with **`▶️ Flow:`** live execution chains · `2` 3-Pane Flow Map · `3` Interactive Audit Report), module-first Markdown docs, and `code_graph.json` (`--cache` enables incremental re-use via `scan_cache.json` + git-blob content hashing, and `--no-html` refreshes `code_graph.json` / `docs/` in sub-seconds).
+2. **Check blast radius & 3-tier dead code before/after editing:** `mindmap query callers <Symbol>` / `tests_for` / `trace` / `dead_code` (or `mindmap_query` via MCP) maps caller impact and classifies zero-call symbols into **Truly Unreferenced**, **Test-Only**, and **Dynamic Callback / Hook (Live)** with AST `file:line` evidence; `mindmap diff` checks `--declared` scope drift, `orphaned_symbols`, and upstream exception-swallowing `side_effect_warnings`.
+3. **Audit architecture & hunt bugs with full transparency (3-step flow):** `mindmap audit` detects SPOFs, bottlenecks, and blind spots; **(1)** `mindmap build . -o mindmap-out --docs --cache` surfaces zero-token **unverified bug-risk candidates** (`SWALLOWED_EXCEPTION` with `high/medium/low` risk tiers, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`) and the deduplicated **`CC × Depth × LOC` Pragmatic Refactor Matrix**; **(2)** the AI agent pages through `mindmap_findings` (`unreviewed_only=True`, zero sampling) + `mindmap_review_context` and records `bug`, `risk`, or `ok` verdicts in `reviews.json`; **(3)** *only after `reviews.json` exists*, run `mindmap build --reviews reviews.json --report audit_report.md --plan --strict-reviews` to embed verified Before/After fixes, topological remediation waves, upstream side-effect shadows (`⚠️ Stale ok`), and the **Audit Transparency Coverage Ledger (`explained / total`)** into `index.html` and `audit_report.md` (or `.html`).
 
 ## What it does
 
@@ -41,29 +41,30 @@ Point it at any code base and get an offline **3-tab HTML studio** (`index.html`
 
 | Output | What you see |
 | :-- | :-- |
-| `index.html` | Unified 3-tab studio (`1` Mind Map · `2` Architecture Map · `3` Flow Map) with `?` quick-guide/legend, clickable `1–3` shortcuts, cross-view drill-down, and shared Dark/Light theme |
-| `mindmap.html` | `project → modules → files → classes / functions`, foldable (progressive expand on large repos), searchable (`Ctrl+K`), `★` hub & `🔴`/`🟡` AI review rollup badges, grounded citations + **Copy AI Context** |
-| `architecture.html` | layered modules (with parent-path disambiguation on large repos), dependency & SQL/API bridge arrows, Color Legend, `Overlays ▾` & **Diagnostics Mode** gauges, details drawer, and guided *Dependency* & *Fix Order* tours |
-| `mindmap flow <file.py>` | 3-pane VS Code-style Flow Map (`Core→UI` File Queue with `HUB / SERVICE / LEAF` roles + `Flagged \| All` outline, Visustin CFG with click-to-focus camera, upstream Core Dependency banner, AI verdicts & synchronized code) + **Copy AI Bug-Hunt Prompt** |
-| `static_findings.md` | **Every** static signal in the project split into **Bug-risk candidates** vs **Maintainability signals** (Flow Map embeds the top 20 unique Python files, prioritizing flagged/bug-risk candidates first). *Unverified candidates* — actual bug confirmation belongs to the AI review layer (`reviews.json` / `audit_report.md`) |
+| `index.html` | Unified 3-tab studio (`1` 🏗️ Architecture Map · `2` 🔀 Flow Map · `3` 📋 Audit Report) with live `explained / total` coverage pill, `?` quick-guide, clickable `1–3` shortcuts, cross-view drill-down, and shared Dark/Light theme |
+| `architecture.html` | Layered modules (`80+` module clustering, `Ctrl+K` module & secondary-file search), dependency & SQL/API bridge arrows, **`▶️ Flow:` live execution scenarios** (`Entry -> Service -> SQL Table`), *Fix Order* tour, and **Diagnostics Mode** gauges |
+| `mindmap flow <file.py>` | 3-pane VS Code-style Flow Map (`Core→UI` File Queue with `HUB / SERVICE / LEAF` roles + `Flagged \| All` outline, Visustin CFG, plain-language consequence notes, `High Risk` / `✓ Explained` / `? Unexplained` tags, **`📊 CC×Depth×LOC` Refactor Matrix**, AI verdicts & synchronized code) + **Copy AI Bug-Hunt Prompt** |
+| `audit_report.md` / `.html` | Generated via `--report` or `mindmap report` (and always embedded as Tab 3 of `index.html`): **Audit Transparency Coverage Ledger**, **`--plan` Topological Fix Waves & Upstream Side-Effect Shadows**, Before/After code fixes, verified intentional (`ok`) patterns, and the Pragmatic Refactor Matrix |
+| `static_findings.md` / `.json` | Agent-readable ledger of **every** static bug-risk candidate, the deduplicated `CC × Depth × LOC` Refactor Matrix, import cycles, and architectural rule violations (`mindmap_findings` pages through `static_findings.json` with `offset`, `swallow_risk`, `min_loc`, `min_depth`, and `unreviewed_only`) |
+| `mindmap.html` / `mindmap.md` | Opt-in NotebookLM-style concept & symbol tree — generated on codebase builds when `--mindmap` is passed, or from any Markdown outline via `mindmap render` / `mindmap merge` |
 
-It also renders **any Markdown outline** (research notes, whitepapers, plans) as a mind map.
+It also renders **any Markdown outline** (research notes, whitepapers, plans) as a mind map via `mindmap render`.
 
 Supported code: **Python-first** (deep AST symbols/imports/routes, Visustin-style control-flow graphs, static bug-risk findings, and MCP flow analysis), JavaScript / TypeScript (regex-based symbols, imports, and routes), and Go, Java, Kotlin, C#, Rust, PHP, Ruby (lightweight directory & symbol mapping). SQL `CREATE TABLE` files are used to show which modules touch which tables.
 
-### Demo & Screenshots (1,000+ File Synthetic Python + TypeScript Project)
+### Demo & Screenshots (`mindmap-design` Mapping & Auditing Itself)
 
 <div align="center">
 
-![MindMap Design Walkthrough — 1,000+ File Project](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/demo.gif)
+![MindMap Design Self-Audit Walkthrough](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/demo.gif)
 
-*15-second walkthrough of the offline 3-tab studio (`1` Mind Map → `2` Architecture Map + Remediation Tour & Diagnostics Mode → `3` 3-Pane Flow Map → Theme Sync) on a 1,019-file, 3,751-symbol synthetic project.*
+*Walkthrough of the offline 3-tab studio (`1` Architecture Map + Live Execution Flow & Diagnostics → `3` Interactive Audit Report → `2` 3-Pane Flow Map at exact cited line → Light Theme Sync) running on `mindmap-design` itself (58 files, 769 symbols, 4 layers).*
 
 </div>
 
-| Mind Map (`Ctrl+K` Search & Grounded Panel) | Architecture Map (Remediation Tour, Diagnostics & Focus) | 3-Pane Control-Flow Map (`Core→UI` Explorer & CFG) |
+| 1 · Architecture Map (`▶️ Flow:` Tour & Layers) | 2 · 3-Pane Control-Flow Map (`Core→UI` Queue & CFG) | 3 · Interactive Audit Report (Fix Waves & Diffs) |
 | :---: | :---: | :---: |
-| ![Mind Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-mindmap.png) | ![Architecture Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-architecture.png) | ![Flow Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-flow.png) |
+| ![Architecture Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/architecture.png) | ![Flow Map](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/flow.png) | ![Audit Report](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/report.png) |
 
 ## Quick start
 
@@ -163,14 +164,14 @@ Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`,
 
 | Command | Purpose |
 | :-- | :-- |
-| `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--no-html] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--plan] [--hotspots N] [--lang tr]` | scan → `code_graph.json` (always written) + `index.html` (unified) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4-file docs). `--cache` reuses unchanged files via `scan_cache.json` + content hash; `--no-html` refreshes `code_graph.json` (+ `docs/`) without HTML/flow; `--scope` writes slices under `scopes/`; `--reviews` *(run after an AI agent generates `reviews.json`)* merges a file or `reviews/` folder read-only (`--plan` adds topological remediation plan to `--report`) |
+| `mindmap build [dir] -o out [--docs] [--refresh-readmes] [--cache] [--no-html] [--mindmap] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--report out.md\|.html] [--plan] [--hotspots N] [--lang tr]` | scan → `code_graph.json` (always written) + `index.html` (`Architecture · Flow · Audit Report`) + `architecture.html` + `static_findings.{md,json}` (+ 4-file docs; `--mindmap` adds `mindmap.{html,md}`). `--cache` reuses unchanged files via `scan_cache.json` + content hash; `--no-html` refreshes `code_graph.json` (+ `docs/`) without HTML/flow; `--scope` writes slices under `scopes/`; `--reviews` merges a file or `reviews/` folder read-only (`--plan` adds topological waves & side-effect shadows) |
 | `mindmap merge outline.md spec.json [--flow file.py] -o studio.html` | combine Mind Map + Architecture Map (+ optional Flow Map) into one unified HTML |
 | `mindmap flow file.py [fn] -o flow.html [--json]` | Visustin-style control-flow flowchart + static bug flags + AI bug-hunt prompt |
-| `mindmap report reviews.json -o report.md [-p dir] [--plan]` | structured Markdown audit report (summary table + optional topological Mermaid/impact-matrix remediation plan + findings + code fixes) |
+| `mindmap report reviews.json -o report.md\|.html [-p dir] [--plan]` | structured Markdown or standalone interactive HTML audit report (coverage ledger + topological waves & side-effect shadows + Before/After fixes + refactor matrix) |
 | `mindmap audit [dir] [--scope ...] [--preset quick_triage\|strict_audit] [--json]` | deterministic structural graph diagnostics (SPOF, bottlenecks, MST, blind spots) |
-| `mindmap diff [dir] [--base HEAD] [--declared <targets>] [-g code_graph.json]` | git-diff impact & scope-drift analysis: changed symbols, callers, affected tests, and `in_scope`/`out_of_scope` checks |
+| `mindmap diff [dir] [--base HEAD] [--declared <targets>] [-g code_graph.json]` | git-diff impact & safety analysis: changed symbols, callers, affected tests, `orphaned_symbols`, upstream exception-swallowing `side_effect_warnings`, and `--declared` drift checks |
 | `mindmap diff-arch <before> <after> [--json] [--fail-on-regression]` | compare two snapshots for Tarjan SCC import cycles, edge deltas, and complexity regressions |
-| `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses> [target] [-g code_graph.json] [--depth 1..5] [--lang en\|tr]` | instant lookup of callers, callees, deps, file info, `fan_in`-ranked search (`sym:`/`doc:`/`route:`/`table:`/`path:`), repo overview with `graph_digest`, multi-hop trace, tests (incl. barrel re-exports), or subclasses, with `did_you_mean` suggestions |
+| `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses\|dead_code> [target] [-g code_graph.json] [--depth 1..5] [--lang en\|tr]` | instant lookup of callers, callees, deps, file info, `fan_in`-ranked search (`sym:`/`doc:`/`route:`/`table:`/`path:`), repo overview with `graph_digest`, multi-hop trace, tests (incl. barrel re-exports), subclasses, or AST 3-tier `dead_code` (`unreferenced` / `test_only` / `dynamic_callbacks`), with `did_you_mean` suggestions |
 | `mindmap install-skill [dir] [--agent agents\|antigravity\|claude\|cursor] [--global]` | install the bundled AI agent skill (`SKILL.md` + contracts) into a project or global skills folder |
 | `mindmap init [dir]` | write a starter `mindmap.config.json` |
 | `mindmap scan [dir] -o graph.json` | scan only |
@@ -194,9 +195,10 @@ Files that no module claims land in *Shared & Unassigned*. Test files (`tests/`,
 
 | Path | Contents |
 | :-- | :-- |
-| `examples/sample-shop/` | small Python + TypeScript + SQL project used by the tests; generated output in `examples/sample-shop-out/` |
+| `examples/self-demo/` | `mindmap-design` mapping and auditing **itself** (`index.html`, `architecture.html`, `audit_report.{html,md}`, `static_findings.{md,json}`, and grounded `reviews.json`; powers the root GitHub Pages Live Demo) |
 | `examples/open-webui-demo/` | real-world 605-file live demo generated from `open-webui/open-webui` (`8f8ff29`) with non-security architectural & maintainability review cards |
-| `examples/ai_systems_architecture.*` | hand-written Markdown mind map |
+| `examples/ai_systems_architecture.*` | hand-written Markdown mind map (`mindmap render`) |
+| `examples/sample-shop/` | compact multi-stack (Python + TypeScript + SQL) fixture used by the automated test suite |
 
 ## Safety & privacy
 

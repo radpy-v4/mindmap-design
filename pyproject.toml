@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mindmap-design"
-version = "2.6.2"
-description = "Turn any code base or Markdown outline into offline, interactive mind maps and architecture maps"
+version = "2.7.0"
+description = "Turn any code base or Markdown outline into an offline HTML architecture, control-flow, and audit report studio"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"

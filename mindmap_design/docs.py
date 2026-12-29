@@ -8,9 +8,15 @@ from pathlib import Path
 from typing import Any
 
 from .config import Config, _legacy_slugify
+from .flow import build_refactor_summary, classify_refactor_tier
 from .modules import build_bridge_edges, detect_cycles, module_edges
-from .remediation import format_remediation_plan_markdown
-from .render import load_reviews
+from .remediation import (
+    build_finding_occ_map,
+    format_remediation_plan_markdown,
+    index_reviews_by_finding_file,
+    review_matches_finding,
+)
+from .render import build_report_html, load_reviews
 from .scanner import CodeGraph, glob_match
 
 TEXT = {
@@ -287,6 +293,22 @@ REPORT_TEXT = {
         "sev_lbl": "Severity", "loc_lbl": "Location", "exp_lbl": "Explanation", "fix_lbl": "Concrete Solution",
         "before_cmt": "Before / Problematic:", "after_cmt": "After / Recommended:",
         "ok_heading": "Verified Intentional / False Positives",
+        "ok_explain": (
+            "Static analysis flagged these lines as candidates, and source inspection confirmed the current "
+            "behavior is intentional/safe. Re-verify if a called downstream function changes its error contract."
+        ),
+        "cov_h": "Audit Transparency & Coverage Ledger",
+        "cov_complete": "✅ **Full Bug-Risk Coverage (100%):** All {total} static bug-risk candidate(s) were inspected and explained.",
+        "cov_partial": (
+            "🔍 **Partial Audit ({pct}% explained):** {explained} of {total} static bug-risk candidate(s) have been "
+            "explained; **{unexplained} candidate(s) have not been opened/explained by AI yet**."
+        ),
+        "cov_high_swallow": "⚠️ Includes **{n} high-risk broad `SWALLOWED_EXCEPTION`** block(s) still unexplained.",
+        "cov_col_flag": "Flag",
+        "cov_col_total": "Total",
+        "cov_col_act": "🔴/🟡 Bug & Risk",
+        "cov_col_ok": "✅ Intentional (ok)",
+        "cov_col_unexp": "❓ Unexplained",
         "none": "_No findings recorded._",
         "bug": "🔴 Critical", "risk": "🟡 Medium", "info": "🟢 Low", "ok": "✅ Intentional",
     },
@@ -298,6 +320,22 @@ REPORT_TEXT = {
         "sev_lbl": "Önem Derecesi", "loc_lbl": "Konum", "exp_lbl": "Hatanın Açıklaması", "fix_lbl": "Somut Çözüm / Düzeltme",
         "before_cmt": "Hatalı / Eski:", "after_cmt": "Düzeltilmiş / Önerilen:",
         "ok_heading": "Doğrulanan Bilinçli Tasarımlar / Yanlış Pozitifler",
+        "ok_explain": (
+            "Statik tarayıcı bu satırlarda potansiyel bir risk işareti gördü; ancak kaynak kod okunarak mevcut "
+            "davranışın kasıtlı/güvenli olduğu doğrulandı. Alt fonksiyonların hata sözleşmesi değişirse yeniden kontrol edilmelidir."
+        ),
+        "cov_h": "Denetim Şeffaflığı ve Karanlık Alan Muhasebesi",
+        "cov_complete": "✅ **Tam Kapsam (%100 açıklandı):** Projedeki tüm {total} hata riski adayı kaynak koddan incelenip açıklandı.",
+        "cov_partial": (
+            "🔍 **Kısmi Denetim (%{pct} açıklandı):** {total} hata riski adayının {explained} tanesi incelendi; "
+            "**{unexplained} aday henüz AI tarafından açılıp açıklanmadı**."
+        ),
+        "cov_high_swallow": "⚠️ Henüz açıklanmamış adayların **{n} tanesi yüksek riskli geniş `SWALLOWED_EXCEPTION`** bloğudur.",
+        "cov_col_flag": "Bayrak",
+        "cov_col_total": "Toplam",
+        "cov_col_act": "🔴/🟡 Hata & Risk",
+        "cov_col_ok": "✅ Bilinçli (ok)",
+        "cov_col_unexp": "❓ Açıklanmamış",
         "none": "_Kayıtlı bulgu bulunamadı._",
         "bug": "🔴 Kritik", "risk": "🟡 Orta", "info": "🟢 Düşük", "ok": "✅ Bilinçli Tasarım",
     },
@@ -319,10 +357,29 @@ def write_review_report(
     lang: str = "en",
     *,
     remediation_plan: dict[str, Any] | None = None,
+    findings: list[dict[str, Any]] | None = None,
+    refactor_candidates: list[dict[str, Any]] | None = None,
+    cycles: dict[str, list[list[str]]] | None = None,
+    arch_violations: list[dict[str, Any]] | None = None,
 ) -> Path:
-    """Write a structured Markdown audit report from normalized review entries."""
-    t = REPORT_TEXT.get(lang, REPORT_TEXT["en"])
+    """Write a structured Markdown (or standalone HTML if ``.html``/``.htm``) audit report."""
+    out = Path(output_path)
     hdr_title = str(title or "Code Audit")
+    if out.suffix.lower() in (".html", ".htm"):
+        payload = build_report_payload(
+            findings or [],
+            reviews,
+            title=hdr_title,
+            lang=lang,
+            remediation_plan=remediation_plan,
+            refactor_candidates=refactor_candidates,
+            cycles=cycles,
+            arch_violations=arch_violations,
+            include_flow_metrics=True,
+        )
+        return build_report_html(payload, out, title=hdr_title, lang=lang, reviews=reviews)
+
+    t = REPORT_TEXT.get(lang, REPORT_TEXT["en"])
     actionable = sorted([r for r in reviews if r.get("verdict") != "ok"],
                         key=lambda r: _SEV_ORDER.get(r.get("verdict", "info"), 2))
     intentional = [r for r in reviews if r.get("verdict") == "ok"]
@@ -335,10 +392,10 @@ def write_review_report(
         f"| {t['col_code']} | {t['col_sev']} | {t['col_target']} | {t['col_desc']} |",
         "| :--- | :--- | :--- | :--- |",
     ]
+    coded: list[tuple[str, dict[str, Any]]] = []
     if not actionable and not intentional:
-        lines.extend(["", t["none"], ""])
+        lines.extend(["", t["none"]])
     else:
-        coded: list[tuple[str, dict[str, Any]]] = []
         for idx, r in enumerate(actionable, 1):
             code = r.get("code") or f"F-{idx:02d}"
             coded.append((code, r))
@@ -347,54 +404,70 @@ def write_review_report(
             desc = _cell(r.get("title") or r.get("explanation") or "—")
             lines.append(f"| {code} | {sev} | `{target}` | {desc} |")
 
-        if coded:
-            if remediation_plan and remediation_plan.get("active"):
-                plan_md = format_remediation_plan_markdown(remediation_plan, lang=lang).rstrip()
-                if plan_md:
-                    lines.extend(["", "---", "", plan_md])
-            lines.extend(["", "---", "", f"## {t['details']}", ""])
-            for idx, (code, r) in enumerate(coded, 1):
-                sev = t.get(r.get("verdict", "info"), t["info"])
-                loc_file = r.get("file") or ""
-                loc = f"`{loc_file}:{r['line']}`" if (loc_file and r.get("line")) else (f"`{loc_file}`" if loc_file else "—")
-                if r.get("target"):
-                    loc += f" (`{r['target']}`)"
-                lines.extend([
-                    f"### {idx}. {code} — {r.get('title') or r.get('target') or code}",
-                    f"* **{t['sev_lbl']}:** {sev}",
-                    f"* **{t['loc_lbl']}:** {loc}",
-                ])
-                if r.get("explanation"):
-                    lines.append(f"* **{t['exp_lbl']}:** {r['explanation']}")
-                if r.get("suggestion"):
-                    lines.append(f"* **{t['fix_lbl']}:** {r['suggestion']}")
-                before = (r.get("before") or "").rstrip()
-                after = (r.get("after") or "").rstrip()
-                if before or after:
-                    fence = _FENCE_LANG.get(Path(loc_file).suffix.lower(), "") if loc_file else ""
-                    cmt = "//" if fence in ("typescript", "javascript", "go", "java", "kotlin", "csharp", "rust") else ("--" if fence == "sql" else "#")
-                    lines.append(f"  ```{fence}")
-                    if before:
-                        lines.append(f"  {cmt} {t['before_cmt']}")
-                        lines.extend(f"  {ln}" for ln in before.splitlines())
-                    if after:
-                        if before:
-                            lines.append("")
-                        lines.append(f"  {cmt} {t['after_cmt']}")
-                        lines.extend(f"  {ln}" for ln in after.splitlines())
-                    lines.append("  ```")
-                lines.append("")
+    if findings is not None:
+        cov_md = _format_coverage_markdown(compute_audit_coverage(findings, reviews), t)
+        if cov_md:
+            lines.extend(["", "---", "", cov_md])
 
-        if intentional:
-            lines.extend(["---", "", f"## {t['ok_heading']}", ""])
-            for r in intentional:
-                loc_file = r.get("file") or ""
-                loc = f"`{loc_file}:{r['line']}`" if (loc_file and r.get("line")) else (f"`{loc_file}`" if loc_file else "")
-                who = r.get("target") or loc or "—"
-                lines.append(f"- {t['ok']} **`{who}`** {loc} — {r.get('title') or ''} {r.get('explanation') or ''}".strip())
+    if coded:
+        if remediation_plan and remediation_plan.get("active"):
+            plan_md = format_remediation_plan_markdown(remediation_plan, lang=lang).rstrip()
+            if plan_md:
+                lines.extend(["", "---", "", plan_md])
+        lines.extend(["", "---", "", f"## {t['details']}", ""])
+        for idx, (code, r) in enumerate(coded, 1):
+            sev = t.get(r.get("verdict", "info"), t["info"])
+            loc_file = r.get("file") or ""
+            loc = f"`{loc_file}:{r['line']}`" if (loc_file and r.get("line")) else (f"`{loc_file}`" if loc_file else "—")
+            if r.get("target"):
+                loc += f" (`{r['target']}`)"
+            lines.extend([
+                f"### {idx}. {code} — {r.get('title') or r.get('target') or code}",
+                f"* **{t['sev_lbl']}:** {sev}",
+                f"* **{t['loc_lbl']}:** {loc}",
+            ])
+            if r.get("explanation"):
+                lines.append(f"* **{t['exp_lbl']}:** {r['explanation']}")
+            if r.get("suggestion"):
+                lines.append(f"* **{t['fix_lbl']}:** {r['suggestion']}")
+            before = (r.get("before") or "").rstrip()
+            after = (r.get("after") or "").rstrip()
+            if before or after:
+                fence = _FENCE_LANG.get(Path(loc_file).suffix.lower(), "") if loc_file else ""
+                cmt = "//" if fence in ("typescript", "javascript", "go", "java", "kotlin", "csharp", "rust") else ("--" if fence == "sql" else "#")
+                lines.append(f"  ```{fence}")
+                if before:
+                    lines.append(f"  {cmt} {t['before_cmt']}")
+                    lines.extend(f"  {ln}" for ln in before.splitlines())
+                if after:
+                    if before:
+                        lines.append("")
+                    lines.append(f"  {cmt} {t['after_cmt']}")
+                    lines.extend(f"  {ln}" for ln in after.splitlines())
+                lines.append("  ```")
             lines.append("")
 
-    out = Path(output_path)
+    if intentional:
+        if lines and lines[-1] != "":
+            lines.append("")
+        lines.extend(["---", "", f"## {t['ok_heading']}", "", f"> {t['ok_explain']}", ""])
+        for r in intentional:
+            loc_file = r.get("file") or ""
+            loc = f"`{loc_file}:{r['line']}`" if (loc_file and r.get("line")) else (f"`{loc_file}`" if loc_file else "")
+            who = r.get("target") or loc or "—"
+            lines.append(f"- {t['ok']} **`{who}`** {loc} — {r.get('title') or ''} {r.get('explanation') or ''}".strip())
+        lines.append("")
+
+    ref_cands = refactor_candidates if refactor_candidates is not None else (
+        _derive_refactor_candidates_from_findings(findings) if findings else []
+    )
+    if ref_cands:
+        ref_md = format_refactor_matrix_markdown(ref_cands, lang=lang).rstrip()
+        if ref_md:
+            if lines and lines[-1] != "":
+                lines.append("")
+            lines.extend(["---", "", ref_md, ""])
+
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
     return out
@@ -511,70 +584,323 @@ def _norm_rel(path: Any) -> str:
     return text
 
 
-def _build_finding_occ_map(findings: list[dict[str, Any]]) -> dict[tuple[str, str, str], list[int]]:
-    """Map ``(file, function, FLAG_CODE)`` to sorted line numbers for collision-free review matching."""
-    occ: dict[tuple[str, str, str], list[int]] = {}
-    for f in findings:
-        key = (str(f.get("file") or ""), str(f.get("function") or ""), str(f.get("code") or "").strip().upper())
-        occ.setdefault(key, []).append(int(f.get("line") or 0))
-    for lines in occ.values():
-        lines.sort()
-    return occ
+_build_finding_occ_map = build_finding_occ_map
+_review_matches = review_matches_finding
 
 
-def _review_matches(
-    finding: dict[str, Any],
-    review: dict[str, Any],
-    *,
-    occ_map: dict[tuple[str, str, str], list[int]] | None = None,
-) -> bool:
-    """Match a review to a finding by file + target/line, optionally narrowed by ``flag``, ``line``, and ``occurrence``."""
-    rf, ff = _norm_rel(review.get("file")), finding["file"]
-    if not rf or not (rf == ff or rf.endswith("/" + ff) or ff.endswith("/" + rf)):
-        return False
+def compute_audit_coverage(
+    findings: list[dict[str, Any]],
+    reviews: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Compute non-coercive transparency ledger of explained vs. unexplained bug-risk candidates."""
+    valid_reviews = [r for r in (reviews or []) if r.get("file")]
+    occ_map = build_finding_occ_map(findings) if valid_reviews else None
+    bug_risk = [f for f in findings if f.get("code") not in _MAINTAINABILITY]
+    maint = [f for f in findings if f.get("code") in _MAINTAINABILITY]
+    reviews_by_file = (
+        index_reviews_by_finding_file(valid_reviews, {str(f.get("file") or "") for f in bug_risk})
+        if valid_reviews and bug_risk
+        else {}
+    )
+    verdict_prio = {"bug": 0, "risk": 1, "ok": 2, "info": 3}
 
-    rflag = str(review.get("flag") or "").strip().upper()
-    fflag = str(finding.get("code") or "").strip().upper()
-    if rflag and rflag != fflag:
-        return False
+    per_flag: dict[str, dict[str, Any]] = {}
+    actionable = intentional = noted = unexplained = high_swallowed_unexplained = 0
 
-    target, fn = str(review.get("resolved_target") or review.get("target") or ""), finding["function"]
-    target_ok = bool(target) and (target == fn or target.endswith("." + fn) or fn.endswith("." + target))
-    rline = review.get("line")
-    rline_int = rline if isinstance(rline, int) and not isinstance(rline, bool) else None
-    line_in_fn = rline_int is not None and finding["fn_line"] <= rline_int <= finding["fn_end"]
-    if target:
-        class_match = fn.startswith(target + ".") and line_in_fn
-        if not (target_ok or class_match):
-            return False
-    elif not line_in_fn:
-        return False
-
-    lines_for_code = (occ_map or {}).get((finding["file"], fn, fflag)) or [int(finding["line"])]
-    fline = int(finding["line"])
-    fn_line = int(finding["fn_line"])
-
-    rocc = review.get("occurrence")
-    if isinstance(rocc, int) and not isinstance(rocc, bool) and rocc >= 1:
-        if fline in lines_for_code:
-            occ_idx = lines_for_code.index(fline) + 1
+    for f in bug_risk:
+        code = str(f.get("code") or "UNKNOWN")
+        bucket = per_flag.setdefault(code, {
+            "code": code,
+            "total": 0,
+            "actionable": 0,
+            "intentional": 0,
+            "info": 0,
+            "unexplained": 0,
+            "high_risk_unexplained": 0,
+        })
+        bucket["total"] += 1
+        cand_revs = reviews_by_file.get(str(f.get("file") or "")) or ()
+        matched = [
+            r for r in cand_revs if review_matches_finding(f, r, occ_map=occ_map, file_already_matched=True)
+        ] if cand_revs else []
+        if not matched:
+            unexplained += 1
+            bucket["unexplained"] += 1
+            if code == "SWALLOWED_EXCEPTION" and f.get("risk_tier") == "high":
+                high_swallowed_unexplained += 1
+                bucket["high_risk_unexplained"] += 1
+            continue
+        best_v = min(
+            (str(r.get("verdict") or "info").lower() for r in matched),
+            key=lambda v: verdict_prio.get(v, 3),
+        )
+        if best_v in ("bug", "risk"):
+            actionable += 1
+            bucket["actionable"] += 1
+        elif best_v == "ok":
+            intentional += 1
+            bucket["intentional"] += 1
         else:
-            occ_idx = sum(1 for ln in lines_for_code if ln <= fline) or 1
-        return occ_idx == rocc
+            noted += 1
+            bucket["info"] += 1
 
-    if rline_int is not None:
-        if rflag:
-            if rline_int == fline:
-                return True
-            if len(lines_for_code) > 1:
-                best = min(lines_for_code, key=lambda ln: abs(ln - rline_int))
-                return abs(best - rline_int) <= 2 and fline == best
-            return abs(fline - rline_int) <= 2 or rline_int == fn_line
-        if len(lines_for_code) > 1 and rline_int != fn_line:
-            best = min(lines_for_code, key=lambda ln: abs(ln - rline_int))
-            if abs(best - rline_int) <= 2:
-                return fline == best
-    return True
+    total = len(bug_risk)
+    explained = total - unexplained
+    pct = round(100.0 * explained / total, 1) if total else 100.0
+    ordered_flags = [
+        per_flag[c]
+        for c in sorted(per_flag, key=lambda c: (_CODE_ORDER.index(c) if c in _CODE_ORDER else 99, c))
+    ]
+    status = "complete" if unexplained == 0 else ("unreviewed" if explained == 0 else "partial")
+    return {
+        "status": status,
+        "bug_risk_total": total,
+        "explained": explained,
+        "actionable": actionable,
+        "intentional": intentional,
+        "info": noted,
+        "unexplained": unexplained,
+        "high_swallowed_unexplained": high_swallowed_unexplained,
+        "coverage_pct": pct,
+        "maintainability_total": len(maint),
+        "by_flag": ordered_flags,
+    }
+
+
+def collect_unexplained_bug_findings(
+    findings: list[dict[str, Any]],
+    reviews: list[dict[str, Any]] | None = None,
+    *,
+    limit: int = 100,
+) -> list[dict[str, Any]]:
+    """Return top unreviewed static bug-risk candidates in compact UI-ready form."""
+    bug_risk = [f for f in findings if f.get("code") not in _MAINTAINABILITY]
+    if not bug_risk:
+        return []
+    valid_reviews = [r for r in (reviews or []) if r.get("file")]
+    occ_map = build_finding_occ_map(findings) if valid_reviews else None
+    reviews_by_file = (
+        index_reviews_by_finding_file(valid_reviews, {str(f.get("file") or "") for f in bug_risk})
+        if valid_reviews
+        else {}
+    )
+    swallow_rank = {"high": 0, "medium": 1, "low": 2}
+
+    def code_rank(c: str) -> int:
+        return _CODE_ORDER.index(c) if c in _CODE_ORDER else len(_CODE_ORDER)
+
+    unexplained: list[dict[str, Any]] = []
+    for f in bug_risk:
+        cand_revs = reviews_by_file.get(str(f.get("file") or "")) or ()
+        if cand_revs and any(
+            review_matches_finding(f, r, occ_map=occ_map, file_already_matched=True) for r in cand_revs
+        ):
+            continue
+        unexplained.append(f)
+
+    unexplained.sort(key=lambda f: (
+        f.get("severity") != "error",
+        swallow_rank.get(str(f.get("risk_tier") or ""), 1) if f.get("code") == "SWALLOWED_EXCEPTION" else 1,
+        -int(f.get("complexity") or 0),
+        code_rank(str(f.get("code") or "")),
+        str(f.get("file") or ""),
+        int(f.get("line") or 0),
+    ))
+    return [
+        {
+            "code": str(f.get("code") or ""),
+            "severity": str(f.get("severity") or "warn"),
+            "file": str(f.get("file") or ""),
+            "line": int(f.get("line") or 0),
+            "function": str(f.get("function") or ""),
+            "symbol_id": str(f.get("symbol_id") or f"{f.get('file', '')}::{f.get('function', '')}"),
+            "complexity": int(f.get("complexity") or 1),
+            "risk_tier": str(f.get("risk_tier") or ""),
+            "wrapped_calls": list(f.get("wrapped_calls") or [])[:4],
+            "human_impact": str(f.get("human_impact") or ""),
+        }
+        for f in unexplained[: max(1, int(limit))]
+    ]
+
+
+def build_report_payload(
+    findings: list[dict[str, Any]],
+    reviews: list[dict[str, Any]] | None = None,
+    *,
+    title: str = "Code Audit",
+    lang: str = "en",
+    remediation_plan: dict[str, Any] | None = None,
+    coverage: dict[str, Any] | None = None,
+    refactor_candidates: list[dict[str, Any]] | None = None,
+    refactor_summary: dict[str, Any] | None = None,
+    cycles: dict[str, list[list[str]]] | None = None,
+    arch_violations: list[dict[str, Any]] | None = None,
+    include_flow_metrics: bool = True,
+) -> dict[str, Any]:
+    """Assemble compact JSON payload for ``report_template.html`` (standalone or Studio Tab 3)."""
+    payload: dict[str, Any] = {
+        "title": str(title or "Code Audit"),
+        "lang": "tr" if lang == "tr" else "en",
+        "remediation_plan": remediation_plan,
+        "unexplained_findings": collect_unexplained_bug_findings(findings, reviews),
+        "cycles": cycles or {"module_cycles": [], "file_cycles": []},
+        "arch_violations": list(arch_violations or []),
+    }
+    if include_flow_metrics:
+        eff_cands = (
+            refactor_candidates
+            if refactor_candidates is not None
+            else _derive_refactor_candidates_from_findings(findings)
+        )
+        payload["coverage"] = coverage or compute_audit_coverage(findings, reviews)
+        payload["refactor_candidates"] = eff_cands
+        payload["refactor_summary"] = refactor_summary or (
+            build_refactor_summary(eff_cands) if eff_cands else None
+        )
+    return payload
+
+
+def _format_coverage_markdown(cov: dict[str, Any], t: dict[str, str]) -> str:
+    total = int(cov.get("bug_risk_total") or 0)
+    if total <= 0:
+        return ""
+    lines = [f"## {t['cov_h']}", ""]
+    if cov["unexplained"] == 0:
+        lines.append(f"> {t['cov_complete'].format(total=total)}")
+    else:
+        lines.append(
+            f"> {t['cov_partial'].format(pct=cov['coverage_pct'], explained=cov['explained'], total=total, unexplained=cov['unexplained'])}"
+        )
+        if cov.get("high_swallowed_unexplained"):
+            lines.append(f"> {t['cov_high_swallow'].format(n=cov['high_swallowed_unexplained'])}")
+    lines.extend([
+        "",
+        f"| {t['cov_col_flag']} | {t['cov_col_total']} | {t['cov_col_act']} | {t['cov_col_ok']} | {t['cov_col_unexp']} |",
+        "| :-- | --: | --: | --: | --: |",
+    ])
+    for row in cov.get("by_flag") or []:
+        lines.append(
+            f"| `{row['code']}` | {row['total']} | {row['actionable']} | {row['intentional']} | **{row['unexplained']}** |"
+        )
+    return "\n".join(lines)
+
+
+def _derive_refactor_candidates_from_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Deduplicate per-function maintainability metrics from static finding records."""
+    by_fn: dict[tuple[str, str, int], dict[str, Any]] = {}
+    for f in findings:
+        if f.get("code") not in _MAINTAINABILITY and not f.get("refactor_tier"):
+            continue
+        fn_line = int(f.get("fn_line") or f.get("line") or 1)
+        fn_end = int(f.get("fn_end") or fn_line)
+        loc = int(f.get("fn_loc") or max(1, fn_end - fn_line + 1))
+        cc = int(f.get("complexity") or 1)
+        depth = int(f.get("max_depth") or 0)
+        tier = str(f.get("refactor_tier") or classify_refactor_tier(loc, cc, depth))
+        if not tier:
+            continue
+        key = (str(f.get("file") or ""), str(f.get("function") or ""), fn_line)
+        if key not in by_fn:
+            by_fn[key] = {
+                "file": key[0],
+                "name": key[1],
+                "line": fn_line,
+                "end_line": fn_end,
+                "loc": loc,
+                "complexity": cc,
+                "max_depth": depth,
+                "cc_x_depth": int(f.get("cc_x_depth") or (cc * max(1, depth))),
+                "tier": tier,
+                "role": str(f.get("role") or "service"),
+            }
+    tier_rank = {"monolith": 0, "dense": 1, "flat_long": 2}
+    return sorted(
+        by_fn.values(),
+        key=lambda c: (tier_rank.get(c["tier"], 9), -c["cc_x_depth"], -c["loc"], c["file"], c["line"]),
+    )
+
+
+def format_refactor_matrix_markdown(
+    candidates: list[dict[str, Any]],
+    *,
+    lang: str = "en",
+    summary: dict[str, Any] | None = None,
+) -> str:
+    """Render deduplicated ``CC x Depth x LOC`` matrix and pragmatic 3-cluster refactor view."""
+    if not candidates:
+        return ""
+    eff_sum = summary or build_refactor_summary(candidates)
+    counts = eff_sum["counts"]
+    mono_loc = eff_sum["monolith_loc_threshold"]
+    flat_min = eff_sum["flat_min_loc"]
+    matrix = eff_sum["cc_depth_matrix"]
+    is_tr = lang == "tr"
+
+    if is_tr:
+        lines = [
+            "## Pragmatik Refaktör Matrisi (`KK × Derinlik × Satır Sayısı`)",
+            "",
+            (
+                f"> Fonksiyon bazında tekilleştirilmiştir (**{counts['total']}** fonksiyon). "
+                f"**⚪ Uzun ama düz akışlı (`{flat_min}–{mono_loc - 1}` satır, derinlik `<= 3`) {counts['flat_long']} fonksiyon** "
+                "çalışan düz kod olduğu için aktif refaktör listesini şişirmemek adına ayrılmıştır."
+            ),
+            "",
+            f"- 🔴 **Yapısal Refaktör Hedefleri (Derin Monolit, `{mono_loc}+` satır):** `{counts['monolith']}` fonksiyon",
+            f"- 🟡 **Yoğun Mantık / Kısa Kod (`<{mono_loc}` satır, erken dönüş & test adayı):** `{counts['dense']}` fonksiyon",
+            f"- ⚪ **Uzun ama Düz Akış (`{flat_min}–{mono_loc - 1}` satır, refaktör dışı):** `{counts['flat_long']}` fonksiyon",
+            "",
+            "### `KK × Derinlik` Kesişim Tablosu",
+            "",
+            "| KK \\ Derinlik | `<= 3` (Düz) | `4–5` (İç İçe) | `6+` (Derin) |",
+            "| :-- | --: | --: | --: |",
+        ]
+    else:
+        lines = [
+            "## Pragmatic Refactor Matrix (`CC × Depth × LOC`)",
+            "",
+            (
+                f"> Deduplicated per function (**{counts['total']}** function(s)). "
+                f"**⚪ {counts['flat_long']} flat long flow function(s) (`{flat_min}–{mono_loc - 1}` LOC, depth `<= 3`)** "
+                "are kept out of the active refactor queue to avoid unnecessary churn on working flat code."
+            ),
+            "",
+            f"- 🔴 **Structural Refactor Targets (Deep Monoliths, `{mono_loc}+` LOC):** `{counts['monolith']}` function(s)",
+            f"- 🟡 **Compact Dense Logic (`<{mono_loc}` LOC, guard-clause & unit-test candidates):** `{counts['dense']}` function(s)",
+            f"- ⚪ **Flat Long Flows (`{flat_min}–{mono_loc - 1}` LOC, excluded from refactor queue):** `{counts['flat_long']}` function(s)",
+            "",
+            "### `CC × Depth` Cross-Tab",
+            "",
+            "| CC \\ Depth | `<= 3` (Flat) | `4–5` (Nested) | `6+` (Deep) |",
+            "| :-- | --: | --: | --: |",
+        ]
+
+    for ck in eff_sum["cc_buckets"]:
+        row = matrix[ck]
+        lines.append(f"| `{ck}` | {row['<=3']} | {row['4-5']} | {row['6+']} |")
+    lines.append("")
+
+    monoliths = [c for c in candidates if c.get("tier") == "monolith"]
+    focus_rows = monoliths[: min(30, MAINTAINABILITY_ROW_CAP)]
+    if focus_rows:
+        hdr = (
+            f"### 🔴 Öncelikli Yapısal Refaktör Adayları ({len(monoliths)})"
+            if is_tr
+            else f"### 🔴 Active Structural Refactor Targets ({len(monoliths)})"
+        )
+        col_hdr = (
+            "| # | Konum | Fonksiyon | Satır (LOC) | KK | Derinlik | KK×Derinlik |"
+            if is_tr else
+            "| # | Location | Function | LOC | CC | Depth | CC×Depth |"
+        )
+        lines.extend([hdr, "", col_hdr, "| --: | :-- | :-- | --: | --: | --: | --: |"])
+        for idx, c in enumerate(focus_rows, 1):
+            lines.append(
+                f"| {idx} | `{_cell(c['file'])}:{c['line']}` | `{_cell(c['name'])}` "
+                f"| {c['loc']} | {c['complexity']} | {c['max_depth']} | **{c['cc_x_depth']}** |"
+            )
+        lines.append("")
+    return "\n".join(lines)
 
 
 def write_static_findings(findings: list[dict[str, Any]], output_path: str | Path, title: str | None = None,
@@ -587,7 +913,12 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
     top-N is lost. Rows whose function was already reviewed by the AI carry that review's code."""
     t = STATIC_TEXT.get(lang, STATIC_TEXT["en"])
     reviews = [r for r in (reviews or []) if r.get("file")]
-    occ_map = _build_finding_occ_map(findings)
+    occ_map = build_finding_occ_map(findings) if reviews else None
+    reviews_by_file = (
+        index_reviews_by_finding_file(reviews, {str(f.get("file") or "") for f in findings})
+        if reviews and findings
+        else {}
+    )
     if flagged_functions is None:
         flagged_functions = len({(f["file"], f["function"]) for f in findings})
 
@@ -596,8 +927,8 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
 
     def related(f: dict[str, Any]) -> str:
         tags = []
-        for r in reviews:
-            if _review_matches(f, r, occ_map=occ_map):
+        for r in reviews_by_file.get(str(f.get("file") or "")) or ():
+            if review_matches_finding(f, r, occ_map=occ_map, file_already_matched=True):
                 code = r.get("code") or r.get("title") or r.get("verdict", "info")
                 icon = _VERDICT_ICON.get(r.get("verdict", "info"), "")
                 at = f" (L{r['line']})" if isinstance(r.get("line"), int) else ""  # lets the reader see which flag it is
@@ -612,6 +943,21 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
         lines.extend([f"> {t['no_reviews_flow']}", ""])
     lines.append(t["scope"].format(n=len(findings), f=flagged_functions, t=total_functions, k=shown))
     lines.append("")
+    if reviews and findings:
+        cov = compute_audit_coverage(findings, reviews)
+        if cov["bug_risk_total"] > 0:
+            if lang == "tr":
+                lines.extend([
+                    f"> **Denetim Kapsamı:** Hata riski adaylarının `{cov['explained']}/{cov['bug_risk_total']}` tanesi "
+                    f"(%{cov['coverage_pct']}) açıklandı · **`{cov['unexplained']}` aday henüz açıklanmadı**.",
+                    "",
+                ])
+            else:
+                lines.extend([
+                    f"> **Audit Coverage:** `{cov['explained']}/{cov['bug_risk_total']}` ({cov['coverage_pct']}%) "
+                    f"bug-risk candidate(s) explained · **`{cov['unexplained']}` candidate(s) still unexplained**.",
+                    "",
+                ])
     if not findings:
         lines.extend([t["none"], ""])
     else:
@@ -648,6 +994,10 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
             lines.append("")
             if extra:
                 lines.extend([extra, ""])
+
+        ref_cands = _derive_refactor_candidates_from_findings(findings)
+        if ref_cands:
+            lines.extend([format_refactor_matrix_markdown(ref_cands, lang=lang).rstrip(), ""])
 
     mod_cycles = (cycles or {}).get("module_cycles") or []
     file_cycles = (cycles or {}).get("file_cycles") or []
@@ -689,6 +1039,31 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
 
 FINDINGS_SCHEMA_VERSION = 1
 _FINDINGS_MEM_CACHE: dict[Path, tuple[int, int, dict[str, Any]]] = {}
+
+
+def is_fresh_finding_stamp(resolved_root: Path, rel: str, stamp: Any) -> bool:
+    """True when ``rel`` stays inside ``resolved_root`` without symlinks and matches ``[mtime_ns, size]``."""
+    if not isinstance(rel, str) or not rel or not (isinstance(stamp, list) and len(stamp) == 2):
+        return False
+    rel_path = Path(rel)
+    if rel_path.is_absolute() or ".." in rel_path.parts:
+        return False
+    raw_p = resolved_root / rel_path
+    try:
+        if raw_p.is_symlink():
+            return False
+        for parent in raw_p.parents:
+            if parent == resolved_root:
+                break
+            if parent.is_symlink():
+                return False
+        p = raw_p.resolve()
+        if p.is_symlink() or not p.is_relative_to(resolved_root) or not p.is_file():
+            return False
+        st = p.stat()
+    except (OSError, ValueError):
+        return False
+    return st.st_mtime_ns == stamp[0] and st.st_size == stamp[1]
 
 
 def _load_findings_json_cached(path: Path) -> dict[str, Any]:
@@ -761,8 +1136,12 @@ def query_findings(
     scope: str | None = None,
     flag: str | None = None,
     min_cc: int | None = None,
+    min_loc: int | None = None,
+    min_depth: int | None = None,
+    swallow_risk: str | None = None,
     unreviewed_only: bool = False,
     reviews_path: Path | None = None,
+    offset: int = 0,
     limit: int = 50,
     lang: str | None = None,
 ) -> dict[str, Any]:
@@ -771,7 +1150,7 @@ def query_findings(
     out_path = Path(output)
     out_dir = out_path if out_path.is_absolute() else (root / out_path)
     findings_path = out_dir / "static_findings.json"
-    if not findings_path.is_file():
+    if findings_path.is_symlink() or not findings_path.is_file():
         raise FileNotFoundError(
             f"static_findings.json not found at {findings_path}; "
             "run mindmap_build (or 'mindmap build') first to generate static findings."
@@ -781,31 +1160,27 @@ def query_findings(
         raise ValueError(f"Unsupported or corrupt static_findings.json at {findings_path}; re-run mindmap_build.")
 
     stamps = payload.get("file_stamps") or {}
-    stale_files: list[str] = []
-    for rel, stamp in stamps.items():
-        if not isinstance(stamp, list) or len(stamp) != 2:
-            stale_files.append(rel)
-            continue
-        try:
-            st = (root / rel).stat()
-        except OSError:
-            stale_files.append(rel)
-            continue
-        if st.st_mtime_ns != stamp[0] or st.st_size != stamp[1]:
-            stale_files.append(rel)
+    stale_files = [rel for rel, stamp in stamps.items() if not is_fresh_finding_stamp(root, rel, stamp)]
 
     reviews = [r for r in load_reviews(reviews_path) if r.get("file")] if reviews_path else []
     scope_norm = _norm_rel(scope).strip() if scope else ""
     scope_lower = scope_norm.lower()
     flag_upper = flag.strip().upper() if flag else ""
+    srisk = swallow_risk.strip().lower() if swallow_risk else ""
 
     def code_rank(f: dict[str, Any]) -> int:
         c = f.get("code", "")
         return _CODE_ORDER.index(c) if c in _CODE_ORDER else len(_CODE_ORDER)
 
     filtered: list[dict[str, Any]] = []
+    scoped_for_cov: list[dict[str, Any]] = []
     all_findings = payload.get("findings") or []
-    occ_map = _build_finding_occ_map(all_findings) if reviews else None
+    occ_map = build_finding_occ_map(all_findings) if reviews else None
+    reviews_by_file = (
+        index_reviews_by_finding_file(reviews, {str(f.get("file") or "") for f in all_findings})
+        if reviews and all_findings
+        else {}
+    )
     for raw_f in all_findings:
         if scope_norm:
             mod_slug = str(raw_f.get("module") or "").lower()
@@ -817,54 +1192,89 @@ def query_findings(
                 or glob_match(fpath, [scope_norm])
             ):
                 continue
+        scoped_for_cov.append(raw_f)
         if flag_upper and str(raw_f.get("code") or "").upper() != flag_upper:
+            continue
+        if srisk and str(raw_f.get("risk_tier") or "").lower() != srisk:
             continue
         if min_cc is not None and int(raw_f.get("complexity") or 0) < min_cc:
             continue
+        fn_loc = int(raw_f.get("fn_loc") or max(1, int(raw_f.get("fn_end") or 1) - int(raw_f.get("fn_line") or 1) + 1))
+        if min_loc is not None and fn_loc < min_loc:
+            continue
+        if min_depth is not None and int(raw_f.get("max_depth") or 0) < min_depth:
+            continue
         related = []
         if reviews:
-            for r in reviews:
-                if _review_matches(raw_f, r, occ_map=occ_map):
+            for r in reviews_by_file.get(str(raw_f.get("file") or "")) or ():
+                if review_matches_finding(raw_f, r, occ_map=occ_map, file_already_matched=True):
                     code = r.get("code") or r.get("title") or r.get("verdict", "info")
                     related.append(str(code))
         if unreviewed_only and related:
             continue
-        filtered.append({**raw_f, "related_reviews": list(dict.fromkeys(related))})
+        filtered.append({**raw_f, "fn_loc": fn_loc, "related_reviews": list(dict.fromkeys(related))})
 
+    swallow_rank = {"high": 0, "medium": 1, "low": 2}
     filtered.sort(key=lambda f: (
         f.get("code") in _MAINTAINABILITY,
         f.get("severity") != "error",
+        swallow_rank.get(str(f.get("risk_tier") or ""), 1) if f.get("code") == "SWALLOWED_EXCEPTION" else 1,
         -int(f.get("complexity") or 0),
         code_rank(f),
         str(f.get("file") or ""),
         int(f.get("line") or 0),
     ))
-    capped = filtered[: max(1, limit)]
-    return {
+    eff_offset = max(0, int(offset))
+    eff_limit = max(1, int(limit))
+    capped = filtered[eff_offset : eff_offset + eff_limit]
+    has_more = (eff_offset + len(capped)) < len(filtered)
+    coverage = compute_audit_coverage(scoped_for_cov, reviews)
+    result_dict: dict[str, Any] = {
         "file": str(findings_path),
         "lang": lang or str(payload.get("lang") or "en"),
         "total_functions": int(payload.get("total_functions") or 0),
         "flagged_functions": int(payload.get("flagged_functions") or 0),
         "total_findings": len(all_findings),
         "matched": len(filtered),
+        "offset": eff_offset,
         "shown": len(capped),
-        "truncated": len(filtered) > len(capped),
+        "truncated": has_more,
         "stale_count": len(stale_files),
         "stale_files": stale_files[:10],
         "unreviewed_note": bool(unreviewed_only and not reviews_path),
-        "filters": {"scope": scope_norm or None, "flag": flag_upper or None, "min_cc": min_cc, "unreviewed_only": unreviewed_only},
+        "coverage": coverage,
+        "filters": {
+            "scope": scope_norm or None,
+            "flag": flag_upper or None,
+            "min_cc": min_cc,
+            "min_loc": min_loc,
+            "min_depth": min_depth,
+            "swallow_risk": srisk or None,
+            "unreviewed_only": unreviewed_only,
+            "offset": eff_offset,
+        },
         "findings": capped,
     }
+    if has_more:
+        result_dict["next_offset"] = eff_offset + len(capped)
+    return result_dict
 
 
 def format_findings(result: dict[str, Any]) -> str:
     """Render structured ``query_findings`` dict into compact EN/TR plain text."""
     lang = result.get("lang") if result.get("lang") in ("en", "tr") else "en"
+    cov = result.get("coverage") or {}
+    start_no = int(result.get("offset") or 0) + 1
     if lang == "tr":
         lines = [
             f"Statik Bulgular (doğrulanmamış adaylar): {result['matched']}/{result['total_findings']} eşleşme "
             f"({result['flagged_functions']}/{result['total_functions']} fonksiyon bayraklı)"
         ]
+        if cov.get("bug_risk_total"):
+            lines.append(
+                f"Kapsam: {cov['explained']}/{cov['bug_risk_total']} (%{cov['coverage_pct']}) hata adayı açıklandı, "
+                f"{cov['unexplained']} açıklanmamış."
+            )
         if result["stale_count"]:
             sample = ", ".join(result["stale_files"][:5])
             lines.append(
@@ -876,21 +1286,29 @@ def format_findings(result: dict[str, Any]) -> str:
         if not result["findings"]:
             lines.append("Eşleşen statik bulgu yok.")
             return "\n".join(lines)
-        for i, f in enumerate(result["findings"], 1):
+        for i, f in enumerate(result["findings"], start_no):
             mod = f" mod={f['module']}" if f.get("module") else ""
+            loc_txt = f" LOC={f['fn_loc']}" if f.get("fn_loc") else ""
+            risk_txt = f" [risk={f['risk_tier']}]" if f.get("risk_tier") else ""
             rev = f" [incelendi: {', '.join(f['related_reviews'])}]" if f.get("related_reviews") else ""
             lines.append(
-                f"{i}. [{f['severity']}] {f['code']} @ {f['file']}:{f['line']} "
-                f"({f['function']},{mod} KK={f['complexity']}){rev}"
+                f"{i}. [{f['severity']}] {f['code']}{risk_txt} @ {f['file']}:{f['line']} "
+                f"({f['function']},{mod} KK={f['complexity']} D={f.get('max_depth', 0)}{loc_txt}){rev}"
             )
         if result["truncated"]:
-            lines.append(f"... [kırpıldı: {result['matched']} bulgunun {result['shown']} tanesi gösteriliyor]")
+            nxt = f", next_offset={result['next_offset']}" if result.get("next_offset") is not None else ""
+            lines.append(f"... [kırpıldı: {result['matched']} bulgunun {result['shown']} tanesi gösteriliyor{nxt}]")
         return "\n".join(lines)
 
     lines = [
         f"Static Findings (unverified candidates): {result['matched']}/{result['total_findings']} matched "
         f"({result['flagged_functions']}/{result['total_functions']} functions flagged)"
     ]
+    if cov.get("bug_risk_total"):
+        lines.append(
+            f"Coverage: {cov['explained']}/{cov['bug_risk_total']} ({cov['coverage_pct']}%) bug-risk explained, "
+            f"{cov['unexplained']} unexplained."
+        )
     if result["stale_count"]:
         sample = ", ".join(result["stale_files"][:5])
         lines.append(
@@ -902,13 +1320,16 @@ def format_findings(result: dict[str, Any]) -> str:
     if not result["findings"]:
         lines.append("No matching static findings.")
         return "\n".join(lines)
-    for i, f in enumerate(result["findings"], 1):
+    for i, f in enumerate(result["findings"], start_no):
         mod = f" mod={f['module']}" if f.get("module") else ""
+        loc_txt = f" LOC={f['fn_loc']}" if f.get("fn_loc") else ""
+        risk_txt = f" [risk={f['risk_tier']}]" if f.get("risk_tier") else ""
         rev = f" [reviewed: {', '.join(f['related_reviews'])}]" if f.get("related_reviews") else ""
         lines.append(
-            f"{i}. [{f['severity']}] {f['code']} @ {f['file']}:{f['line']} "
-            f"({f['function']},{mod} CC={f['complexity']}){rev}"
+            f"{i}. [{f['severity']}] {f['code']}{risk_txt} @ {f['file']}:{f['line']} "
+            f"({f['function']},{mod} CC={f['complexity']} D={f.get('max_depth', 0)}{loc_txt}){rev}"
         )
     if result["truncated"]:
-        lines.append(f"... [truncated: showing {result['shown']} of {result['matched']} findings]")
+        nxt = f", next_offset={result['next_offset']}" if result.get("next_offset") is not None else ""
+        lines.append(f"... [truncated: showing {result['shown']} of {result['matched']} findings{nxt}]")
     return "\n".join(lines)

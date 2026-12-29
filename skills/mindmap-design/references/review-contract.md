@@ -62,7 +62,7 @@ Schema (JSON array of objects):
 
 Rules for `reviews.json`:
 - `code` (optional): finding ID such as `"F-01"` or `"LOCK-01"`; auto-numbered when omitted.
-- `target`: exact function/class/node name so Mind Map, Architecture Map, and Flow Map can match and display the card.
+- `target`: exact function/class/node name so Architecture Map, Flow Map, and Audit Report (plus opt-in Mind Map) can match and display the card.
 - `file`: project-relative `/` path.
 - `line`: 1-based integer line number (or `null` for module-level notes).
 - `flag` / `occurrence` (optional): static flag code (e.g. `"SWALLOWED_EXCEPTION"`) and 1-based occurrence index inside the function. Use `flag` + `line` (or `occurrence`) when a single function contains multiple flags of the same type on different lines (e.g. L54 vs L60) so verdicts never collide.
@@ -81,9 +81,10 @@ mindmap build <project> -o mindmap-out --docs --cache --reviews reviews/ --stric
 
 ### Verified vs. candidate findings
 
-`mindmap build` also writes `static_findings.md` and machine-readable `static_findings.json`: **every** static flag in the project (the Flow Map shows only the top 20 functions; `--hotspots N` / `max_hotspots` changes that). It is deterministic and costs no tokens to generate; use MCP `mindmap_findings` (`scope`, `flag`, `min_cc`, `unreviewed_only`, `reviews`) to filter `static_findings.json` without re-parsing AST.
+`mindmap build` also writes `static_findings.md` and machine-readable `static_findings.json`: **every** static flag in the project (the Flow Map shows only the top 20 functions; `--hotspots N` / `max_hotspots` changes that). It is deterministic and costs no tokens to generate; use MCP `mindmap_findings` (`scope`, `flag`, `swallow_risk`, `min_cc`, `min_loc`, `min_depth`, `unreviewed_only`, `reviews`, `offset`, `limit`) to filter and page through `static_findings.json` without re-parsing AST.
 
-- `audit_report.md` = AI-verified findings with evidence and fixes. `static_findings.md` = **unverified candidates**. Never present a static flag as a confirmed bug.
-- The "Related AI review" column links a row to your `reviews.json` entry when it is in the same function (by `target`, or a `line` inside the function). That means the function was examined, not that this exact flag was confirmed.
-- Triage loop: fix the verified findings → `mindmap build` again (fixed functions drop out) → verify the next candidates in priority order (`UNREACHABLE_CODE`, `INFINITE_LOOP_RISK` first, then `SWALLOWED_EXCEPTION`/`INCONSISTENT_RETURN`; `DEEP_NESTING`/`HIGH_COMPLEXITY` are maintainability signals, not bugs).
-- Token budget: do not read the whole file by default. Read the summary table and the first rows, or only the rows for the file you are working on.
+- `audit_report.md` = AI-verified findings with evidence, coverage ledger, and fixes. `static_findings.md` = **unverified candidates** plus the deduplicated **`CC × Depth × LOC` Pragmatic Refactor Matrix**. Never present a static flag as a confirmed bug.
+- **Translate current code reality (never guess stale user intent):** Describe what the code *currently does* in plain process/field language (e.g., *"if DB save fails at L142, execution hides the error and still sends the notification"*), and explain `"ok"` verdicts clearly (*inspected and confirmed intentional/safe today, subject to re-check if downstream contracts change*).
+- **Zero-sampling transparency on bug-risk flags:** Do not inspect only the top 15–20 `SWALLOWED_EXCEPTION` flags and claim full repo stability. For thorough audits, page through `mindmap_findings(unreviewed_only=True, reviews="reviews.json", offset=0, limit=50)` (starting with `swallow_risk="high"`) until `unexplained == 0`; for partial/scoped passes, always report the exact `coverage.unexplained` count honestly.
+- **Living `reviews.json` & post-fix side-effect shadows:** After fixing a `bug` or `risk`, update `reviews.json`, check `mindmap_diff` `side_effect_warnings` (1–2 hop upstream callers wrapping the modified symbol in a `SWALLOWED_EXCEPTION` or `FINALLY_OVERRIDES_EXIT` — even if previously marked `"ok"`!), and rebuild so reports and HTML stay in sync.
+- **Pragmatic refactor filtering (`CC × Depth × LOC`):** `DEEP_NESTING` and `HIGH_COMPLEXITY` are maintainability signals, not bugs. Focus active structural refactor roadmaps on **Tier 1 deep monoliths** (`LOC >= 350` with deep nesting / high `CC × Depth`, `min_loc=350`); keep working flat `170–349` LOC functions (`max_depth <= 3`) out of refactor bloat.

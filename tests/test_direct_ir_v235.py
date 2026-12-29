@@ -87,6 +87,12 @@ class DirectIrV235Tests(unittest.TestCase):
             out_dir = Path(tmp) / "out"
             rc, out = run_cli("build", str(proj), "-o", str(out_dir))
             self.assertEqual(rc, 0, out)
+            self.assertFalse((out_dir / "mindmap.md").exists())
+            self.assertFalse((out_dir / "mindmap.html").exists())
+            self.assertIn('id="frameReport"', (out_dir / "index.html").read_text(encoding="utf-8"))
+
+            rc_mm, out_mm = run_cli("build", str(proj), "-o", str(out_dir), "--mindmap")
+            self.assertEqual(rc_mm, 0, out_mm)
             self.assertTrue((out_dir / "mindmap.md").is_file())
             html = (out_dir / "mindmap.html").read_text(encoding="utf-8")
             self.assertIn("svc.py::process", html)

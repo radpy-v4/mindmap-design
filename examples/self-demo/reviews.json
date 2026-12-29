@@ -1,0 +1,72 @@
+[
+  {
+    "code": "SCAN-01",
+    "target": "CodeGraph._resolve_edges",
+    "file": "mindmap_design/scanner.py",
+    "line": 1082,
+    "verdict": "risk",
+    "phase": "Phase 1: Core Scanner Simplification",
+    "title": "JS barrel re-export BFS uses list.pop(0) at nesting depth 8",
+    "explanation": "CodeGraph._resolve_edges walks JS/TS barrel re-exports in an 8-level nested loop using list.pop(0) (CC=21, Depth=8). Extracting a deque helper flattens the edge resolver and makes barrel cycles unit-testable in isolation.",
+    "suggestion": "Extract barrel traversal into _follow_js_barrels() backed by collections.deque, dropping nesting depth from 8 to 4.",
+    "before": "                        while queue:\n                            cur_barrel, depth = queue.pop(0)",
+    "after": "                        self._follow_js_barrels(rel, t, imp, imp_lines, targets, record_line)"
+  },
+  {
+    "code": "DEAD-01",
+    "target": "_collect_ast_evidence",
+    "file": "mindmap_design/query/dead_code.py",
+    "line": 189,
+    "verdict": "risk",
+    "phase": "Phase 2: Large-Repo AST Evidence Decomposition",
+    "title": "Single combined alternation regex & high branching in AST evidence pass (CC=71, D=8)",
+    "explanation": "_collect_ast_evidence is the densest function in the repository (267 LOC, CC=71, Depth=8, CCxD=568) and compiles all zero-call candidate names into one alternation regex, which can slow pre-filtering on monorepos with thousands of candidates.",
+    "suggestion": "Pre-filter files via identifier token-set intersection and extract the Python AST visitor into _collect_python_file_evidence().",
+    "before": "    token_re = re.compile(r\"\\b(?:\" + \"|\".join(re.escape(n) for n in sorted(cand_names)) + r\"|getattr|__all__)\\b\")",
+    "after": "    watch_tokens = cand_names | {'getattr', '__all__'}"
+  },
+  {
+    "code": "CLI-01",
+    "target": "cmd_report",
+    "file": "mindmap_design/cli.py",
+    "line": 755,
+    "verdict": "risk",
+    "depends_on": [
+      "SCAN-01",
+      "DEAD-01"
+    ],
+    "phase": "Phase 3: Standalone Report Auto-Discovery",
+    "title": "Auto-discover sibling static_findings.json next to custom reviews.json paths",
+    "explanation": "When mindmap report is invoked with a custom folder's reviews.json (e.g. custom-out/reviews.json) without -g, cmd_report only probes mindmap-out/ under the project root.",
+    "suggestion": "Prepend Path(args.reviews).resolve().parent to cand_dirs so coverage ledgers load automatically for custom output directories.",
+    "before": "    if eff_root is not None and eff_root.is_dir():\n        default_out = eff_root / \"mindmap-out\"",
+    "after": "    rev_parent = Path(args.reviews).resolve().parent\n    if rev_parent.is_dir() and rev_parent not in cand_dirs:\n        cand_dirs.insert(0, rev_parent)"
+  },
+  {
+    "code": "SCAN-OK-01",
+    "target": "iter_source_file_stats",
+    "file": "mindmap_design/scanner.py",
+    "line": 178,
+    "verdict": "ok",
+    "title": "Intentional OSError skip on unreadable directories",
+    "explanation": "Catching OSError around os.scandir prevents transient or permission-restricted OS folders from aborting full-repository discovery."
+  },
+  {
+    "code": "DEAD-OK-01",
+    "target": "_collect_ast_evidence",
+    "file": "mindmap_design/query/dead_code.py",
+    "line": 210,
+    "verdict": "ok",
+    "title": "Intentional syntax-error isolation during workspace AST scan",
+    "explanation": "Catching SyntaxError/ValueError/RecursionError per file ensures a single malformed Python file in a workspace never crashes dead-code classification."
+  },
+  {
+    "code": "MCP-INFO-01",
+    "target": "handle",
+    "file": "mindmap_design/mcp_server.py",
+    "line": 1103,
+    "verdict": "info",
+    "title": "In-band MCP isError wrapping preserves stdio server liveness",
+    "explanation": "JSON-RPC tools/call converts tool exceptions into structured isError: True responses per MCP specification instead of terminating the stdio process."
+  }
+]

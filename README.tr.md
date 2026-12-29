@@ -1,7 +1,7 @@
 <div align="center">
 
 # 🧠 MindMap Design
-### **Kendi projenizin** interaktif zihin haritası ve mimari haritası
+### **Kendi projenizin** interaktif mimari haritası, kod akış diyagramı ve denetim raporu stüdyosu
 **Tek komut. Tek dosyalık HTML. Sunucu yok, bulut yok, bağımlılık yok.**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Canlı Demo](https://radpy-v4.github.io/mindmap-design/) · [Open WebUI Demo (605 Dosya)](https://radpy-v4.github.io/mindmap-design/open-webui/) · [1.000+ Dosya Canlı Demo](https://radpy-v4.github.io/mindmap-design/synthetic/)
@@ -20,18 +20,18 @@
 
 ```bash
 git clone https://github.com/radpy-v4/mindmap-design.git && cd mindmap-design
-python mindmap.py build examples/sample-shop -o mindmap-out --lang tr
+python mindmap.py build . -o mindmap-out --lang tr --reviews examples/self-demo/reviews.json --plan
 ```
 
-Tarayıcıda `mindmap-out/index.html` dosyasını açın (`1` Zihin Haritası · `2` Mimari Harita · `3` Kod Akışı). Yalnızca **Python 3.9+** gerekir.
+Tarayıcıda `mindmap-out/index.html` dosyasını açın (`1` Mimari Harita · `2` Kod Akışı · `3` Denetim Raporu — doğrudan `mindmap-design`'ın kendi mimarisi üzerinde!). Yalnızca **Python 3.9+** gerekir.
 
 ## 3 Temel Kullanım Senaryosu
 
 > İlk kez mi kullanıyorsunuz? Neyi hangi sırayla çalıştıracağınızı görmek için [Adım Adım Kullanım Rehberi (`docs/workflow.tr.md`)](docs/workflow.tr.md) dosyasına bakın (`build` → AI `reviews.json` → `--reviews --plan` → günlük `query`/`diff` döngüsü).
 
-1. **Kod tabanını çevrimdışı anlama:** `mindmap build . -o mindmap-out --docs --cache` tek dosyada 3 sekmeli Stüdyo (`index.html`), modül bazlı Markdown dokümanları ve `code_graph.json` üretir (`code_graph.json` her derlemede yazılır; `--cache` `scan_cache.json` + git-blob içerik hash'i ile artımlı taramayı açar, `--no-html` ise HTML üretmeden grafı/dokümanları saniyenin altında yeniler).
-2. **Düzenlemeden önce etki alanını kontrol etme:** `mindmap query callers <Sembol>` / `tests_for` / `trace` (veya MCP üzerinden `mindmap_query`) değişiklik öncesi etki yarıçapını çıkarır.
-3. **Mimari denetim ve AI ile hata avı (3 adımlı akış):** `mindmap audit` SPOF, darboğaz ve kör noktaları bulur; **(1)** `mindmap build . -o mindmap-out --lang tr --docs --cache` sıfır token ile **bakım sinyallerini** (`HIGH_COMPLEXITY`, `DEEP_NESTING`) ve **doğrulanmamış hata-riski adaylarını** (`SWALLOWED_EXCEPTION`, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`) `static_findings.md` dosyasına çıkarır; **(2)** AI inceleme katmanı (`mindmap_review_context`) gerçek kod satırlarını doğrulayıp `reviews.json` dosyasını yazar; **(3)** *AI `reviews.json` ürettikten sonra* `mindmap build --reviews reviews.json --report audit_report.md --plan --strict-reviews` çalıştırılarak kararlar HTML'e ve düzeltme planına gömülür (`mindmap diff-arch` döngü/karmaşıklık regresyonlarını yakalar).
+1. **Kod tabanını ve canlı iş akışlarını çevrimdışı anlama:** `mindmap build . -o mindmap-out --lang tr --docs --cache` tek dosyada 3 sekmeli Stüdyo (`index.html`: `1` **`▶️ Mevcut Akış`** turlarıyla Mimari Harita · `2` 3 Panelli Kod Akışı · `3` Etkileşimli Denetim Raporu), modül bazlı Markdown dokümanları ve `code_graph.json` üretir (`--cache` `scan_cache.json` + git-blob içerik hash'i ile artımlı taramayı açar, `--no-html` ise HTML üretmeden grafı/dokümanları saniyenin altında yeniler).
+2. **Düzenleme öncesi/sonrası etki alanı ve 3 katmanlı ölü kod kontrolü:** `mindmap query callers <Sembol>` / `tests_for` / `trace` / `dead_code` (veya MCP üzerinden `mindmap_query`) çağıran etki yarıçapını çıkarır ve doğrudan çağrısı görünmeyen sembolleri AST `dosya:satır` kanıtıyla **Gerçekten Hiç Çağrılmayanlar**, **Yalnızca Testte Çağrılanlar** ve **Dinamik Referans / Callback (Canlı)** olarak 3 sınıfa ayırır; `mindmap diff` ise kapsam sapmasını (`--declared`), değişen dosyalardaki `orphaned_symbols` yetim sembollerini ve üst katman hata yutma gölgelerini (`side_effect_warnings`) yakalar.
+3. **Tam şeffaflıkla mimari denetim ve AI hata avı (3 adımlı akış):** `mindmap audit` SPOF, darboğaz ve kör noktaları bulur; **(1)** `mindmap build . -o mindmap-out --lang tr --docs --cache` sıfır token ile **doğrulanmamış hata-riski adaylarını** (`high/medium/low` risk seviyeli `SWALLOWED_EXCEPTION`, `UNREACHABLE_CODE`, `INFINITE_LOOP_RISK`, `FINALLY_OVERRIDES_EXIT`, `INCONSISTENT_RETURN`, `MUTABLE_DEFAULT_ARG`) ve tekilleştirilmiş **`KK × Derinlik × Satır` Pragmatik Refaktör Matrisini** çıkarır; **(2)** AI ajanı `mindmap_findings` (`unreviewed_only=True`, sıfır örnekleme) + `mindmap_review_context` ile gerçek satırları okuyup `bug`, `risk` veya `ok` kararlarını `reviews.json` dosyasına yazar; **(3)** *AI `reviews.json` ürettikten sonra* `mindmap build --reviews reviews.json --report audit_report.md --plan --strict-reviews` çalıştırılarak eski/yeni kod çözümleri, topolojik düzeltme dalgaları, üst katman yan etki gölgeleri (`⚠️ Bayat ok`) ve **Karanlık Alan Muhasebesi (`açıklanan / toplam`)** hem `index.html` hem de `audit_report.md` (veya `.html`) içine gömülür.
 
 ## Ne yapar?
 
@@ -39,29 +39,30 @@ Herhangi bir kod tabanını gösterin; tek bir **3 sekmeli çevrimdışı HTML s
 
 | Çıktı | İçerik |
 | :-- | :-- |
-| `index.html` | Birleşik 3 sekmeli stüdyo (`1` Zihin Haritası · `2` Mimari Harita · `3` Kod Akışı) — `?` hızlı rehber/lejand, tıklanabilir `1–3` kısayolları, görünümler arası derinleşme ve ortak Koyu/Açık tema |
-| `mindmap.html` | `proje → modüller → dosyalar → sınıf / fonksiyonlar`; katlanabilir (büyük repolarda kademeli açılım), aranabilir (`Ctrl+K`), `★` hub ve `🔴`/`🟡` AI karar rozetleri, kaynak alıntısı + **AI Bağlamı Kopyala** |
-| `architecture.html` | katmanlı modüller (büyük repolarda üst klasör ayrımı ve `80+` modülde katlanabilir klasör kümelemesiyle), bağımlılık ve SQL/API köprü okları, Renk Lejandı, `Katmanlar ▾` & **Tanı Modu** kadranları, detay çekmecesi ve adım adım *Bağımlılık* & *Düzeltme Sırası* turları |
-| `mindmap flow <dosya.py>` | 3 panelli VS Code tarzı Kod Akışı (`Çekirdek→UI` Dosya Kuyruğu + `ÇEKİRDEK / SERVİS / YAPRAK` rolleri, `Uyarılı \| Tümü` fonksiyon filtresi, tıklanan uyarıya odaklanan CFG kamerası, açık çekirdek bağımlılığı bandı, AI kararları & senkron kod) + **AI Hata Analizi Kopyala** |
-| `static_findings.md` | Projedeki **tüm** statik sinyaller **Hata riski adayları** ve **Bakım sinyalleri** olarak ayrılmış tabloda (Kod Akışı haritası uyarılı/hata-riskli adaylara öncelik vererek ilk 20 benzersiz Python dosyasını gömer). *Doğrulanmamış adaylar*: gerçek hata doğrulaması AI inceleme katmanına (`reviews.json` / `audit_report.md`) aittir |
+| `index.html` | Birleşik 3 sekmeli stüdyo (`1` 🏗️ Mimari Harita · `2` 🔀 Kod Akışı · `3` 📋 Denetim Raporu) — canlı `açıklanan / toplam` şeffaflık rozeti, `?` hızlı rehber, tıklanabilir `1–3` kısayolları, görünümler arası derinleşme ve ortak Koyu/Açık tema |
+| `architecture.html` | Katmanlı modüller (`80+` modülde katlanabilir klasör kümelemesi, `Ctrl+K` modül ve ikincil dosya araması), bağımlılık ve SQL/API köprü okları, **`▶️ Mevcut Akış` canlı iş akışı senaryoları** (`Giriş -> Servis -> SQL Tablosu`), *Düzeltme Sırası* turu ve **Tanı Modu** kadranları |
+| `mindmap flow <dosya.py>` | 3 panelli VS Code tarzı Kod Akışı (`Çekirdek→UI` Dosya Kuyruğu + `ÇEKİRDEK / SERVİS / YAPRAK` rolleri, Visustin CFG, sade Türkçe iş sonucu açıklamaları, `Yüksek Risk` / `✓ Açıklandı` / `? Açıklanmadı` etiketleri, **`📊 KK×Derinlik×Satır` Refaktör Matrisi**, AI kararları & senkron kod) + **AI Hata Analizi Kopyala** |
+| `audit_report.md` / `.html` | `--report` veya `mindmap report` ile üretilir (ayrıca her zaman `index.html` 3. sekmesinde gömülüdür): **Denetim Şeffaflığı ve Karanlık Alan Muhasebesi**, **`--plan` Topolojik Düzeltme Dalgaları & Yan Etki Gölgeleri**, Eski/Yeni kod çözümleri, bilinçli tasarımlar (`ok`) ve Pragmatik Refaktör Matrisi |
+| `static_findings.md` / `.json` | AI ajanları için projedeki **tüm** statik hata riski adayları, tekilleştirilmiş `KK × Derinlik × Satır` Refaktör Matrisi, döngüler ve mimari kural ihlalleri (`mindmap_findings` MCP aracı `offset`, `swallow_risk`, `min_loc`, `min_depth` ve `unreviewed_only` ile sayfalama yapar) |
+| `mindmap.html` / `mindmap.md` | İsteğe bağlı NotebookLM tarzı kavram ve sembol ağacı — kod derlemelerinde yalnızca `--mindmap` bayrağı verildiğinde veya `mindmap render` / `mindmap merge` ile üretilir |
 
-Ayrıca **herhangi bir Markdown taslağını** (araştırma notu, makale, plan) zihin haritasına çevirir.
+Ayrıca **herhangi bir Markdown taslağını** (araştırma notu, makale, plan) `mindmap render` ile zihin haritasına çevirir.
 
 Desteklenen diller: **Python-öncelikli** (derin AST sembol/import/rota çıkarımı, Visustin tarzı kontrol akışı diyagramları, statik risk bulguları ve MCP akış analizi), JavaScript / TypeScript (regex tabanlı semboller, importlar ve rotalar) ve Go, Java, Kotlin, C#, Rust, PHP, Ruby (hafif dizin ve sembol haritalama). `CREATE TABLE` içeren SQL dosyaları, hangi modülün hangi tabloları kullandığını göstermek için kullanılır.
 
-### Demo ve Ekran Görüntüleri (1.000+ Dosyalık Sentetik Python + TypeScript Projesi)
+### Demo ve Ekran Görüntüleri (`mindmap-design`'ın Kendi Kendini Haritalaması ve Denetlemesi)
 
 <div align="center">
 
-![MindMap Design Tanıtım — 1.000+ Dosyalık Proje](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/demo.gif)
+![MindMap Design Tanıtım — Kendi Üzerinde Denetim](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/demo.gif)
 
-*1.019 dosya ve 3.751 sembol içeren sentetik proje üzerinde çevrimdışı 3 sekmeli stüdyo turu (`1` Zihin Haritası → `2` Mimari Harita + Düzeltme Turu ve Tanılama Modu → `3` 3 Panelli Kod Akışı → Tema Senkronizasyonu).*
+*`mindmap-design`'ın kendi kod tabanı (58 dosya, 769 sembol, 4 katman) üzerinde çevrimdışı 3 sekmeli stüdyo turu (`1` Mimari Harita + Canlı Akış & Tanı Modu → `3` Etkileşimli Denetim Raporu → `2` Doğrudan İlgili Satıra Odaklanan 3 Panelli Kod Akışı → Açık Tema Senkronizasyonu).*
 
 </div>
 
-| Zihin Haritası (`Ctrl+K` Arama ve Kaynak Paneli) | Mimari Harita (Düzeltme Turu, Tanılama Modu ve Odak) | 3 Panelli Kod Akış Diyagramı (`Çekirdek→UI` Gezgini ve CFG) |
+| 1 · Mimari Harita (`▶️ Mevcut Akış` Turu & Katmanlar) | 2 · 3 Panelli Kod Akış Diyagramı (`Çekirdek→UI` & CFG) | 3 · Etkileşimli Denetim Raporu (Düzeltme Sırası & Diff) |
 | :---: | :---: | :---: |
-| ![Zihin Haritası](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-mindmap.png) | ![Mimari Harita](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-architecture.png) | ![Kod Akışı](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/synthetic-flow.png) |
+| ![Mimari Harita](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/architecture.png) | ![Kod Akışı](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/flow.png) | ![Denetim Raporu](https://raw.githubusercontent.com/radpy-v4/mindmap-design/master/docs/images/report.png) |
 
 ## Hızlı başlangıç
 
@@ -98,14 +99,14 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 
 | Komut | Amaç |
 | :-- | :-- |
-| `mindmap build [dizin] -o çıktı [--docs] [--refresh-readmes] [--cache] [--no-html] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--plan] [--hotspots N] [--lang tr]` | tara → `code_graph.json` (her zaman yazılır) + `index.html` (birleşik) + `mindmap.html` + `architecture.html` + `static_findings.md` (+ 4 dosyalı doküman). `--cache` değişmeyen dosyaları `scan_cache.json` + içerik hash'i ile yeniden kullanır; `--no-html` HTML/akış olmadan grafı (+ dokümanları) hızlı yeniler; `--scope` dilimi `scopes/` altına yazar; `--reviews` *(AI `reviews.json` ürettikten sonra çalıştırılır)* tek dosya veya `reviews/` klasörünü salt-okunur birleştirir (`--plan` ile `--report` çıktısına topolojik düzeltme planı ekler) |
+| `mindmap build [dizin] -o çıktı [--docs] [--refresh-readmes] [--cache] [--no-html] [--mindmap] [--scope mod\|glob] [--reviews reviews.json\|reviews/] [--report rapor.md\|.html] [--plan] [--hotspots N] [--lang tr]` | tara → `code_graph.json` (her zaman yazılır) + `index.html` (`Mimari · Kod Akışı · Denetim Raporu`) + `architecture.html` + `static_findings.{md,json}` (+ 4 dosyalı doküman; `--mindmap` ile ek olarak `mindmap.{html,md}`). `--cache` değişmeyen dosyaları `scan_cache.json` + içerik hash'i ile yeniden kullanır; `--no-html` HTML/akış olmadan grafı (+ dokümanları) hızlı yeniler; `--scope` dilimi `scopes/` altına yazar; `--reviews` tek dosya veya `reviews/` klasörünü salt-okunur birleştirir (`--plan` topolojik düzeltme dalgaları ve yan etki gölgelerini ekler) |
 | `mindmap merge taslak.md spec.json [--flow dosya.py] -o studio.html` | Zihin Haritası + Mimari Harita (+ isteğe bağlı Kod Akışı) tek birleşik HTML'de |
 | `mindmap flow dosya.py [fn] -o flow.html [--json]` | Visustin tarzı akış diyagramı + statik hata bayrakları + AI hata analizi promptu |
-| `mindmap report reviews.json -o rapor.md [-p dizin] [--plan]` | yapılandırılmış Markdown denetim raporu (özet tablo + isteğe bağlı topolojik Mermaid/etki-matrisi düzeltme planı + bulgular + çözüm kodları) |
+| `mindmap report reviews.json -o rapor.md\|.html [-p dizin] [--plan]` | yapılandırılmış Markdown veya bağımsız etkileşimli HTML denetim raporu (kapsam muhasebesi + topolojik düzeltme sırası & yan etki gölgeleri + eski/yeni kod çözümleri + refaktör matrisi) |
 | `mindmap audit [dizin] [--scope ...] [--preset quick_triage\|strict_audit] [--json]` | deterministik yapısal graf tanılaması (SPOF, darboğazlar, MST, kör noktalar) |
-| `mindmap diff [dizin] [--base HEAD] [--declared <hedefler>] [-g code_graph.json]` | git-diff etki ve kapsam sapması analizi: değişen semboller, çağıranlar, testler ve `in_scope`/`out_of_scope` kontrolü |
+| `mindmap diff [dizin] [--base HEAD] [--declared <hedefler>] [-g code_graph.json]` | git-diff etki ve güvenlik analizi: değişen semboller, çağıranlar, testler, değişen dosyalardaki `orphaned_symbols` yetim semboller, üst katman hata yutma `side_effect_warnings` gölgeleri ve `--declared` kapsam kontrolü |
 | `mindmap diff-arch <önce> <sonra> [--json] [--fail-on-regression]` | iki anlık görüntü arasında Tarjan SCC döngülerini, kenar ve karmaşıklık farklarını kıyaslar |
-| `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses> [hedef] [-g code_graph.json] [--depth 1..5] [--lang en\|tr]` | çağıranlar, çağrılanlar, bağımlılıklar, dosya özeti, `fan_in` sıralı arama (`sym:`/`doc:`/`route:`/`table:`/`path:`), `graph_digest` içeren proje özeti, çok adımlı izleme, testler (barrel re-export dahil) veya alt sınıflar ve `did_you_mean` önerileri |
+| `mindmap query <callers\|callees\|deps\|file\|search\|overview\|trace\|tests_for\|subclasses\|dead_code> [hedef] [-g code_graph.json] [--depth 1..5] [--lang en\|tr]` | çağıranlar, çağrılanlar, bağımlılıklar, dosya özeti, `fan_in` sıralı arama (`sym:`/`doc:`/`route:`/`table:`/`path:`), `graph_digest` içeren proje özeti, çok adımlı izleme, testler (barrel re-export dahil), alt sınıflar veya AST kanıtlı 3 katmanlı `dead_code` (`unreferenced` / `test_only` / `dynamic_callbacks`) ve `did_you_mean` önerileri |
 | `mindmap install-skill [dizin] [--agent agents\|antigravity\|claude\|cursor] [--global]` | paketlenmiş AI ajan skill'ini (`SKILL.md` + sözleşmeler) proje veya global skill klasörüne kurar |
 | `mindmap init [dizin]` | başlangıç `mindmap.config.json` yazar |
 | `mindmap scan [dizin] -o graph.json` | yalnızca tara |
@@ -114,7 +115,7 @@ Hiçbir modülün almadığı dosyalar *Shared & Unassigned* modülüne düşer.
 
 ## Örnekler
 
-`examples/sample-shop/` küçük bir demo projedir (`examples/sample-shop-out/`); `examples/open-webui-demo/` ise `open-webui/open-webui` (`8f8ff29`) üzerinden üretilmiş 605 dosyalık gerçek dünya canlı demosudur.
+`examples/self-demo/` doğrudan `mindmap-design`'ın kendi kendini haritalayıp denetlediği canlı vitrin çıktısıdır (GitHub Pages kök Canlı Demosunu besler); `examples/open-webui-demo/` ise `open-webui/open-webui` (`8f8ff29`) üzerinden üretilmiş 605 dosyalık gerçek dünya demosudur (`examples/sample-shop/` çoklu yığın birim testi fikstürü olarak korunur).
 
 **AI ajan skill'i:** Ajanın 2 aşamalı inceleme/haritalama iş akışını kendisinin çalıştırması için paketle gelen skill'i tek komutla kurabilirsiniz:
 

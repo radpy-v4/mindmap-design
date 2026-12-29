@@ -17,7 +17,47 @@ _TRY_STAR_TYPE = getattr(ast, "TryStar", None)
 MAINTAINABILITY_CODES = frozenset({"DEEP_NESTING", "HIGH_COMPLEXITY"})
 _MUTABLE_CALL_NAMES = frozenset({"list", "dict", "set", "bytearray"})
 MAX_FUNCTIONS_PER_QUEUED_FILE = 8
+MAX_EMBEDDED_REFACTOR_CANDIDATES = 80
+MONOLITH_LOC_THRESHOLD = 350
+FLAT_LONG_MIN_LOC = 170
 _ROLE_ORDER = {"hub": 0, "service": 1, "leaf": 2}
+_TIER_ORDER = {"monolith": 0, "dense": 1, "flat_long": 2}
+
+_CLEANUP_CALLS = frozenset({
+    "close", "unlink", "remove", "rmdir", "discard", "clear",
+    "cancel", "terminate", "kill", "flush", "shutdown", "release",
+})
+_SAFE_CONV_CALLS = frozenset({
+    "int", "float", "str", "bool", "len", "getattr", "hasattr", "Decimal",
+})
+_HIGH_IMPACT_CALLS = frozenset({
+    "save", "commit", "execute", "executemany", "insert", "update", "delete",
+    "write", "write_text", "write_bytes", "send", "publish", "post", "put", "patch",
+    "create", "bulk_create", "bulk_update", "rollback",
+})
+
+HUMAN_IMPACT = {
+    "en": {
+        "UNREACHABLE_CODE": "This step sits after an exit and never executes in actual runs.",
+        "INFINITE_LOOP_RISK": "Loop has no visible exit condition and may freeze the process.",
+        "FINALLY_OVERRIDES_EXIT": "Cleanup block overrides the outcome and silently discards active errors.",
+        "SWALLOWED_EXCEPTION": "If an error occurs here, execution does not stop — it hides the failure and continues.",
+        "INCONSISTENT_RETURN": "Some conditions return data while others silently fall through empty (None).",
+        "MUTABLE_DEFAULT_ARG": "Default collection is shared across calls and may leak state between operations.",
+        "DEEP_NESTING": "Many conditions are nested inside each other; edge cases are harder to verify.",
+        "HIGH_COMPLEXITY": "High number of decision branches packed into a single step.",
+    },
+    "tr": {
+        "UNREACHABLE_CODE": "Bu adım bir çıkışın arkasında kaldığı için gerçek çalışmada hiç devreye girmez.",
+        "INFINITE_LOOP_RISK": "Döngünün görünür bir çıkış koşulu yok; işlemi kilitleyebilir.",
+        "FINALLY_OVERRIDES_EXIT": "Temizlik (finally) bloğu önceki sonucu ezer ve oluşmuş hataları sessizce yok sayar.",
+        "SWALLOWED_EXCEPTION": "Bu adımda hata çıkarsa sistem durmaz; hatayı gizleyip sonraki adıma devam eder.",
+        "INCONSISTENT_RETURN": "Bazı durumlar veri dönerken bazı durumlar sessizce boş (None) döner.",
+        "MUTABLE_DEFAULT_ARG": "Varsayılan koleksiyon çağrılar arasında ortak kullanılır; önceki işlemin verisi sızabilir.",
+        "DEEP_NESTING": "Çok sayıda koşul birbiri içine geçmiş; kenar durumların doğrulanması zorlaşır.",
+        "HIGH_COMPLEXITY": "Tek adımda çok fazla karar dalı toplanmış.",
+    },
+}
 
 TEXT = {
     "en": {
@@ -94,6 +134,172 @@ def _is_swallowed_handler(handler: ast.ExceptHandler) -> bool:
             continue
         return False
     return has_continue and _is_broad_handler(handler)
+
+
+def _extract_call_names(call_node: ast.Call) -> tuple[str, str]:
+    fn = call_node.func
+    if isinstance(fn, ast.Name):
+        return fn.id, ""
+    if isinstance(fn, ast.Attribute):
+        qual = f"{fn.value.id}.{fn.attr}" if isinstance(fn.value, ast.Name) and fn.value.id not in ("self", "cls") else ""
+        return fn.attr, qual
+    return "", ""
+
+
+def _node_mutates_state(node: ast.AST) -> bool:
+    if isinstance(node, (ast.Delete, ast.Await)):
+        return True
+    if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        return any(isinstance(t, (ast.Attribute, ast.Subscript)) for t in targets)
+    return False
+
+
+def _handler_may_reraise(handler: ast.ExceptHandler) -> bool:
+    stack: list[ast.AST] = list(handler.body)
+    while stack:
+        n = stack.pop()
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        if isinstance(n, ast.Raise):
+            return True
+        stack.extend(ast.iter_child_nodes(n))
+    return False
+
+
+def _inspect_try_body(stmts: list[ast.stmt]) -> tuple[list[str], bool]:
+    """Extract distinct called names and whether ``stmts`` mutate state/await/I/O (ignoring nested defs)."""
+    calls: list[str] = []
+    seen_calls: set[str] = set()
+    has_mutation = False
+    stack: list[ast.AST] = list(reversed(stmts))
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        if isinstance(node, ast.Try) or (_TRY_STAR_TYPE is not None and isinstance(node, _TRY_STAR_TYPE)):
+            absorbs_all = any(_is_broad_handler(h) and not _handler_may_reraise(h) for h in node.handlers)
+            children: list[ast.AST] = []
+            if not absorbs_all:
+                children.extend(node.body)
+            children.extend(node.handlers)
+            children.extend(node.orelse)
+            children.extend(node.finalbody)
+            stack.extend(reversed(children))
+            continue
+        if isinstance(node, ast.Call):
+            cname, qual = _extract_call_names(node)
+            for candidate in (cname, qual):
+                if candidate and candidate not in seen_calls and len(calls) < 12:
+                    seen_calls.add(candidate)
+                    calls.append(candidate)
+            if cname in _HIGH_IMPACT_CALLS:
+                has_mutation = True
+        elif not has_mutation and _node_mutates_state(node):
+            has_mutation = True
+        stack.extend(reversed(list(ast.iter_child_nodes(node))))
+    return calls, has_mutation
+
+
+def _classify_swallowed_risk(
+    handler: ast.ExceptHandler,
+    wrapped_calls: list[str],
+    has_mutation: bool,
+    stmt_count: int,
+) -> tuple[str, str]:
+    """Return ``(risk_tier, handler_type)`` where ``risk_tier`` is ``'high'``, ``'medium'``, or ``'low'``."""
+    htype = "bare" if handler.type is None else _short_expr(handler.type, 40)
+    is_broad = _is_broad_handler(handler)
+    bare_calls = {c.rsplit(".", 1)[-1] for c in wrapped_calls}
+    if (is_broad and (has_mutation or bool(bare_calls) or stmt_count > 1)) or (
+        has_mutation and not (bare_calls and bare_calls <= _CLEANUP_CALLS)
+    ):
+        return "high", htype
+    if (not is_broad) and (not has_mutation) and stmt_count <= 2 and (
+        not bare_calls or bare_calls <= (_CLEANUP_CALLS | _SAFE_CONV_CALLS)
+    ):
+        return "low", htype
+    return "medium", htype
+
+
+def classify_refactor_tier(
+    loc: int,
+    complexity: int,
+    max_depth: int,
+    *,
+    monolith_loc: int = MONOLITH_LOC_THRESHOLD,
+    flat_min_loc: int = FLAT_LONG_MIN_LOC,
+) -> str:
+    """Classify maintainability-flagged functions into pragmatic refactor tiers based on ``LOC`` + ``CC x Depth``.
+
+    * ``'monolith'``: ``loc >= monolith_loc`` AND deep/branch-heavy -> active structural refactor target.
+    * ``'flat_long'``: ``loc >= flat_min_loc`` with shallow nesting (``max_depth <= 3``) -> working flat flow, excluded from active refactor list.
+    * ``'dense'``: ``loc < monolith_loc`` with ``CC >= 10`` or ``max_depth >= 4`` -> guard-clause / unit-test candidate.
+    * ``''``: normal function without maintainability signals (``CC < 10`` and ``max_depth < 4``).
+    """
+    if complexity < 10 and max_depth < 4:
+        return ""
+    score = complexity * max(1, max_depth)
+    if loc >= monolith_loc and (max_depth >= 4 or complexity >= 15 or score >= 60):
+        return "monolith"
+    if loc >= flat_min_loc and max_depth <= 3:
+        return "flat_long"
+    return "dense"
+
+
+def _cc_bucket(cc: int) -> str:
+    if cc < 10:
+        return "<10"
+    if cc < 20:
+        return "10-19"
+    if cc < 40:
+        return "20-39"
+    return "40+"
+
+
+def _depth_bucket(depth: int) -> str:
+    if depth <= 3:
+        return "<=3"
+    if depth <= 5:
+        return "4-5"
+    return "6+"
+
+
+def build_refactor_summary(
+    candidates: list[dict[str, Any]],
+    *,
+    monolith_loc: int = MONOLITH_LOC_THRESHOLD,
+    flat_min_loc: int = FLAT_LONG_MIN_LOC,
+) -> dict[str, Any]:
+    """Aggregate deduplicated function-level ``CC x Depth x LOC`` matrix and 3-cluster counts."""
+    cc_keys = ("<10", "10-19", "20-39", "40+")
+    d_keys = ("<=3", "4-5", "6+")
+    matrix: dict[str, dict[str, int]] = {ck: {dk: 0 for dk in d_keys} for ck in cc_keys}
+    counts = {"monolith": 0, "dense": 0, "flat_long": 0, "total": len(candidates)}
+    loc_buckets = {f"<{flat_min_loc}": 0, f"{flat_min_loc}-{monolith_loc - 1}": 0, f"{monolith_loc}+": 0}
+    for c in candidates:
+        tier = str(c.get("tier") or "")
+        if tier in counts:
+            counts[tier] += 1
+        cc = int(c.get("complexity") or 1)
+        depth = int(c.get("max_depth") or 0)
+        loc = int(c.get("loc") or 1)
+        matrix[_cc_bucket(cc)][_depth_bucket(depth)] += 1
+        if loc < flat_min_loc:
+            loc_buckets[f"<{flat_min_loc}"] += 1
+        elif loc < monolith_loc:
+            loc_buckets[f"{flat_min_loc}-{monolith_loc - 1}"] += 1
+        else:
+            loc_buckets[f"{monolith_loc}+"] += 1
+    return {
+        "monolith_loc_threshold": monolith_loc,
+        "flat_min_loc": flat_min_loc,
+        "counts": counts,
+        "loc_buckets": loc_buckets,
+        "cc_buckets": list(cc_keys),
+        "depth_buckets": list(d_keys),
+        "cc_depth_matrix": matrix,
+    }
 
 
 def _is_always_true(test: ast.AST) -> bool:
@@ -250,7 +456,9 @@ def _bug_risk_count(findings: list[dict[str, Any]]) -> int:
 
 class _CFGBuilder:
     def __init__(self, lang: str = "en") -> None:
+        self.lang = lang if lang in TEXT else "en"
         self.t = TEXT.get(lang, TEXT["en"])
+        self.impact_t = HUMAN_IMPACT.get(lang, HUMAN_IMPACT["en"])
         self.nodes: list[dict[str, Any]] = []
         self.edges: list[dict[str, Any]] = []
         self.findings: list[dict[str, Any]] = []
@@ -280,16 +488,29 @@ class _CFGBuilder:
         for nid, ekind in tails:
             self._add_edge(nid, dst, kind=ekind, label="True" if ekind == "true" else ("False" if ekind == "false" else ""))
 
-    def _emit_finding(self, severity: str, code: str, line: int, message: str, node_id: str) -> None:
+    def _emit_finding(
+        self,
+        severity: str,
+        code: str,
+        line: int,
+        message: str,
+        node_id: str,
+        *,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
         category = "maintainability" if code in MAINTAINABILITY_CODES else "bug_risk"
-        self.findings.append({
+        entry: dict[str, Any] = {
             "severity": severity,
             "code": code,
             "category": category,
             "line": line,
             "message": message,
+            "human_impact": self.impact_t.get(code, ""),
             "node_id": node_id,
-        })
+        }
+        if extra:
+            entry.update(extra)
+        self.findings.append(entry)
 
     def build_function(self, fn: ast.FunctionDef | ast.AsyncFunctionDef | ast.Module,
                        name: str, start_line: int, end_line: int) -> dict[str, Any]:
@@ -324,12 +545,18 @@ class _CFGBuilder:
         if self.complexity >= 10:
             self._emit_finding("warn", "HIGH_COMPLEXITY", start_line, self.t["high_complexity"].format(cc=self.complexity), start_id)
 
+        loc = max(1, end_line - start_line + 1)
+        cc_x_depth = self.complexity * max(1, self.max_depth)
+        refactor_tier = "" if isinstance(fn, ast.Module) else classify_refactor_tier(loc, self.complexity, self.max_depth)
         return {
             "name": name,
             "line": start_line,
             "end_line": end_line,
+            "loc": loc,
             "complexity": self.complexity,
             "max_depth": self.max_depth,
+            "cc_x_depth": cc_x_depth,
+            "refactor_tier": refactor_tier,
             "nodes": self.nodes,
             "edges": self.edges,
             "findings": self.findings,
@@ -431,6 +658,7 @@ class _CFGBuilder:
         if isinstance(stmt, ast.Try) or (_TRY_STAR_TYPE is not None and isinstance(stmt, _TRY_STAR_TYPE)):
             try_id = self._add_node("try", "try:", sline, sline)
             self._connect_all(incoming, try_id)
+            try_info: tuple[int, list[str], bool] | None = None
             ok_tails = self._process_block(stmt.body, [(try_id, "normal")], depth + 1)
             if stmt.orelse and ok_tails:
                 ok_tails = self._process_block(stmt.orelse, ok_tails, depth + 1)
@@ -443,10 +671,33 @@ class _CFGBuilder:
                 hid = self._add_node("except", f"except {htype}{hname}:", hline, hline)
                 self._add_edge(try_id, hid, kind="except", label="except")
                 if _is_swallowed_handler(handler):
-                    self._emit_finding("warn", "SWALLOWED_EXCEPTION", hline, self.t["swallowed"], hid)
+                    if try_info is None:
+                        t_end = max((getattr(s, "end_lineno", sline) or sline for s in stmt.body), default=sline)
+                        w_calls, h_mut = _inspect_try_body(stmt.body)
+                        try_info = (t_end, w_calls, h_mut)
+                    try_body_end, wrapped_calls, has_mutation = try_info
+                    risk_tier, handler_label = _classify_swallowed_risk(
+                        handler, wrapped_calls, has_mutation, len(stmt.body)
+                    )
+                    self._emit_finding(
+                        "warn",
+                        "SWALLOWED_EXCEPTION",
+                        hline,
+                        self.t["swallowed"],
+                        hid,
+                        extra={
+                            "risk_tier": risk_tier,
+                            "handler_type": handler_label,
+                            "wrapped_calls": wrapped_calls,
+                            "has_state_write": has_mutation,
+                            "try_line": sline,
+                            "try_end_line": try_body_end,
+                        },
+                    )
                 exc_tails.extend(self._process_block(handler.body, [(hid, "normal")], depth + 1))
             all_tails = ok_tails + exc_tails
             if stmt.finalbody:
+                final_start = getattr(stmt.finalbody[0], "lineno", eline)
                 for exit_kind, exit_line in _finally_escaping_exits(stmt.finalbody):
                     self._emit_finding(
                         "error",
@@ -454,6 +705,7 @@ class _CFGBuilder:
                         exit_line,
                         self.t["finally_override"].format(kind=exit_kind),
                         try_id,
+                        extra={"try_line": sline, "try_end_line": max(sline, final_start - 1)},
                     )
                 if all_tails:
                     all_tails = self._process_block(stmt.finalbody, all_tails, depth + 1)
@@ -769,10 +1021,14 @@ def _build_file_queue_and_functions(
     max_items: int,
     sort_key: Any,
     graph_data: dict[str, Any] | None,
+    *,
+    precomputed_metrics: tuple[dict[str, set[str]], dict[str, set[str]], dict[str, int]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     if max_items <= 0 or not by_file:
         return [], []
-    direct_dependents, trans_imports, max_sym_fan = _compute_file_graph_metrics(graph_data)
+    direct_dependents, trans_imports, max_sym_fan = (
+        precomputed_metrics if precomputed_metrics is not None else _compute_file_graph_metrics(graph_data)
+    )
     hub_t, sym_hub_t = _compute_role_thresholds(direct_dependents, max_sym_fan)
 
     # Single-file projects preserve exact max_functions slicing for backward compatibility
@@ -919,7 +1175,15 @@ def analyze_project(
     by_file: dict[str, list[dict[str, Any]]] = defaultdict(list)
     fn_total_by_file: dict[str, int] = defaultdict(int)
     findings: list[dict[str, Any]] = []
+    all_refactor_candidates: list[dict[str, Any]] = []
     total_functions = flagged_functions = 0
+    graph_metrics = _compute_file_graph_metrics(graph_data)
+    direct_deps, _, max_sym_fan_map = graph_metrics
+    hub_t, sym_hub_t = _compute_role_thresholds(direct_deps, max_sym_fan_map)
+    has_id_index = bool(graph_data and ("callers_by_id" in graph_data))
+    callers_by_id = (graph_data or {}).get("callers_by_id") or {}
+    callers_by_name = (graph_data or {}).get("callers") or {}
+
     for rel in rel_files:
         if not rel.lower().endswith((".py", ".pyw")):
             continue
@@ -930,36 +1194,93 @@ def analyze_project(
         except (OSError, SyntaxError, RecursionError, ValueError):
             continue
         src_lines = data["source_lines"]
+        f_fan = len(direct_deps.get(rel, set()))
+        f_role = _classify_role(rel, f_fan, max_sym_fan_map.get(rel, 0), hub_t, sym_hub_t)
         for fn in data["functions"]:
             if fn["name"] == "<module>" and not fn["findings"] and fn["complexity"] <= 1:
                 continue
             total_functions += 1
             fn_total_by_file[rel] += 1
+            sid = f"{rel}::{fn['name']}"
+            if "." in fn["name"]:
+                raw_callers = callers_by_id.get(sid) or ([] if has_id_index else (callers_by_name.get(fn["name"]) or []))
+            else:
+                raw_callers = callers_by_id.get(sid) or callers_by_name.get(fn["name"]) or []
+            sym_fan = len(raw_callers)
             if fn["findings"]:
                 flagged_functions += 1
-                findings.extend({
-                    "severity": f["severity"],
-                    "code": f["code"],
-                    "category": f.get("category") or ("maintainability" if f["code"] in MAINTAINABILITY_CODES else "bug_risk"),
+                for f in fn["findings"]:
+                    rec: dict[str, Any] = {
+                        "severity": f["severity"],
+                        "code": f["code"],
+                        "category": f.get("category") or ("maintainability" if f["code"] in MAINTAINABILITY_CODES else "bug_risk"),
+                        "file": rel,
+                        "line": f["line"],
+                        "function": fn["name"],
+                        "symbol_id": sid,
+                        "fn_line": fn["line"],
+                        "fn_end": fn["end_line"],
+                        "fn_loc": fn["loc"],
+                        "complexity": fn["complexity"],
+                        "max_depth": fn["max_depth"],
+                        "cc_x_depth": fn["cc_x_depth"],
+                        "refactor_tier": fn["refactor_tier"],
+                        "human_impact": f.get("human_impact", ""),
+                    }
+                    if "try_line" in f:
+                        rec["try_line"] = int(f.get("try_line") or fn["line"])
+                        rec["try_end_line"] = int(f.get("try_end_line") or f["line"])
+                    if f["code"] == "SWALLOWED_EXCEPTION":
+                        rec["risk_tier"] = f.get("risk_tier", "medium")
+                        rec["handler_type"] = f.get("handler_type", "Exception")
+                        rec["wrapped_calls"] = list(f.get("wrapped_calls") or [])
+                        rec["has_state_write"] = bool(f.get("has_state_write"))
+                    findings.append(rec)
+            if fn["refactor_tier"] and fn["name"] != "<module>":
+                all_refactor_candidates.append({
                     "file": rel,
-                    "line": f["line"],
-                    "function": fn["name"],
-                    "symbol_id": f"{rel}::{fn['name']}",
-                    "fn_line": fn["line"],
-                    "fn_end": fn["end_line"],
+                    "name": fn["name"],
+                    "line": fn["line"],
+                    "loc": fn["loc"],
                     "complexity": fn["complexity"],
                     "max_depth": fn["max_depth"],
-                } for f in fn["findings"])
+                    "cc_x_depth": fn["cc_x_depth"],
+                    "tier": fn["refactor_tier"],
+                    "role": f_role,
+                    "_fan": max(f_fan, sym_fan),
+                })
             open_revs, verified_ok = _fn_review_status(rel, fn, rev_list)
             fn["file"] = rel
             fn["open_reviews"] = open_revs
             fn["verified_ok"] = verified_ok
+            fn["callers_sample"] = [
+                f"{c.get('file', '')}:{c.get('line', '')} ({c.get('caller', '<module>')})"
+                for c in raw_callers[:5]
+                if isinstance(c, dict) and c.get("file")
+            ]
+            fn["symbol_fan_in"] = sym_fan
             fn["code_slice"] = src_lines[max(0, fn["line"] - 1): fn["end_line"]]
             by_file[rel].append(fn)
 
+    all_refactor_candidates.sort(key=lambda c: (
+        _TIER_ORDER.get(c["tier"], 9),
+        _ROLE_ORDER.get(c["role"], 1),
+        -c["cc_x_depth"],
+        -c["loc"],
+        -c["_fan"],
+        c["file"],
+        c["line"],
+    ))
+    for c in all_refactor_candidates:
+        c.pop("_fan", None)
+    refactor_summary = build_refactor_summary(all_refactor_candidates)
     shown, file_queue = _build_file_queue_and_functions(
-        by_file, fn_total_by_file, max_functions, sort_key, graph_data
+        by_file, fn_total_by_file, max_functions, sort_key, graph_data, precomputed_metrics=graph_metrics
     )
+    # Strip repeated per-finding prose from multi-file embedded HTML payload (flow_template I18N maps by code)
+    for sfn in shown:
+        for sf in sfn.get("findings") or []:
+            sf.pop("human_impact", None)
     bug_risk_total = sum(1 for f in findings if f["code"] not in MAINTAINABILITY_CODES)
     hotspots = {
         "file": title,
@@ -975,10 +1296,7 @@ def analyze_project(
         "flagged_functions": flagged_functions,
         "bug_risk_findings": bug_risk_total,
         "maintainability_findings": len(findings) - bug_risk_total,
+        "refactor_summary": refactor_summary,
+        "refactor_candidates": all_refactor_candidates[:MAX_EMBEDDED_REFACTOR_CANDIDATES],
     }
     return hotspots, findings
-
-
-def analyze_project_hotspots(root: Path, rel_files: list[str], max_functions: int = 20, lang: str = "en") -> dict[str, Any]:
-    """Scan Python files in a project and return the top ``max_functions`` risk/complexity hotspots."""
-    return analyze_project(root, rel_files, max_functions=max_functions, lang=lang)[0]

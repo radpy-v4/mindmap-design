@@ -146,10 +146,6 @@ def format_callers_result(res: dict[str, Any], lang: str = "en") -> str:
     return "\n".join(lines) + stale
 
 
-def format_callers(data: dict[str, Any], symbol: str, limit: int = 40) -> str:
-    return format_callers_result(query_callers(data, symbol, limit=limit))
-
-
 def query_deps(data: dict[str, Any], target: str) -> dict[str, Any]:
     files = data.get("files", {})
     matches = _resolve_file_matches(files, target)
@@ -187,10 +183,6 @@ def format_deps_result(res: dict[str, Any], lang: str = "en") -> str:
     lines.append(f"Used by ({len(incoming)}):")
     lines.extend(f"  <- {item['file']} (weight {item['weight']})" for item in incoming) if incoming else lines.append("  (none)")
     return "\n".join(lines) + stale
-
-
-def format_deps(data: dict[str, Any], target: str) -> str:
-    return format_deps_result(query_deps(data, target))
 
 
 def query_file(data: dict[str, Any], target: str) -> dict[str, Any]:
@@ -240,7 +232,3 @@ def format_file_result(res: dict[str, Any], lang: str = "en") -> str:
         lines.append(f"  L{sym['line']}: {sym['kind']} {sym['name']}{doc}")
     lines.append(format_deps_result(res["deps"]))
     return "\n".join(lines)
-
-
-def format_file(data: dict[str, Any], target: str) -> str:
-    return format_file_result(query_file(data, target))

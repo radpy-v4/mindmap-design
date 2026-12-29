@@ -175,7 +175,8 @@ def query_review_context(
     top_hub_files = {f for f, deg in file_in_deg.most_common(5) if deg >= 3}
     max_src = max(40, min(500, int(max_source_lines)))
 
-    has_findings_json = (out_dir / "static_findings.json").is_file()
+    sf_cand = out_dir / "static_findings.json"
+    has_findings_json = not sf_cand.is_symlink() and sf_cand.is_file()
     findings_cache: dict[str, list[dict[str, Any]]] = {}
 
     items: list[dict[str, Any]] = []
@@ -290,13 +291,20 @@ def query_review_context(
                 flow_res = analyze_python_file(src_path, func_name=qual, lang=lang)
                 for fn in flow_res.get("functions") or []:
                     for fl in fn.get("findings") or []:
-                        sym_findings.append({
+                        entry_f: dict[str, Any] = {
                             "code": fl.get("code"),
                             "severity": fl.get("severity"),
                             "line": fl.get("line"),
                             "function": fn.get("name"),
                             "complexity": fn.get("complexity"),
-                        })
+                            "max_depth": fn.get("max_depth", 0),
+                            "fn_loc": fn.get("loc", max(1, eline - sline + 1)),
+                        }
+                        if fl.get("risk_tier"):
+                            entry_f["risk_tier"] = fl["risk_tier"]
+                        if fl.get("wrapped_calls"):
+                            entry_f["wrapped_calls"] = list(fl["wrapped_calls"])
+                        sym_findings.append(entry_f)
 
         items.append({
             "query": sym_query,
@@ -391,8 +399,19 @@ def format_review_context(result: dict[str, Any]) -> str:
         if not findings:
             lines.append("  (yok)" if is_tr else "  (none)")
         for f in findings:
+            extras: list[str] = []
+            if f.get("risk_tier"):
+                extras.append(f"risk={f['risk_tier']}")
+            if f.get("fn_loc"):
+                extras.append(f"D={f.get('max_depth', 0)}")
+                extras.append(f"LOC={f['fn_loc']}")
+            wcalls = [str(w) for w in list(f.get("wrapped_calls") or [])[:3]]
+            if wcalls:
+                extras.append(f"try -> {', '.join(wcalls)}")
+            extra_txt = f" [{', '.join(extras)}]" if extras else ""
             lines.append(
-                f"  [{f.get('severity', 'warn')}] {f.get('code')} @ L{f.get('line')} (CC={f.get('complexity', '?')})"
+                f"  [{f.get('severity', 'warn')}] {f.get('code')} @ L{f.get('line')} "
+                f"(CC={f.get('complexity', '?')}){extra_txt}"
             )
     stale_msg = _stale_note(result, lang=lang, leading_newline=False)
     if stale_msg:

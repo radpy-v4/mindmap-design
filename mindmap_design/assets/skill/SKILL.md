@@ -1,20 +1,21 @@
 ---
 name: mindmap-design
-description: Turn any code base or Markdown notes into an offline 3-tab HTML studio (NotebookLM-style mind map, Archify-style layered architecture map, Visustin-style control-flow flowchart), module-first Markdown docs, instant code-graph queries (callers/deps/file), and AI code-review verdicts embedded into HTML. Use when the user asks to map a codebase, visualize architecture or execution flows, find bugs or inspect complex functions, analyze impact before editing, or turn notes/documents into a mind map.
+description: Turn any code base or Markdown notes into an offline 3-tab HTML studio (Archify-style layered architecture map with live execution flows, Visustin-style control-flow flowchart, and interactive Audit & Transparency Report, plus opt-in NotebookLM mind map), module-first Markdown docs, instant code-graph & 3-tier dead-code queries, and grounded AI code-review verdicts. Use when the user asks to map a codebase, visualize architecture or execution flows, find bugs or dead code, inspect complex functions, analyze impact before/after editing, or turn notes into a mind map.
 license: MIT
 metadata:
-  version: "2.6.1"
+  version: "2.7.0"
 ---
 
 # MindMap Design
 
-Zero-dependency offline programmer & AI-assistant companion across **3 zoom levels**:
+Zero-dependency offline programmer & AI-assistant companion across **3 default Studio views** (plus opt-in NotebookLM Mind Map):
 
-1. **🧠 Mind Map (Macro — NotebookLM):** Concepts, modules, business rules, and grounded `file:line` citations.
-2. **🏗️ Architecture Map (Mezo — Archify):** Layered modules, dependency arrows, and step-by-step walkthrough scenarios.
-3. **🔀 Flow Map (Micro — Visustin + AI Bug-Hunt):** Python AST control-flow graph, synchronized source code, static risk flags, and AI review verdicts.
+1. **🏗️ Architecture Map (Meso — Archify):** Layered modules, dependency arrows, actual current execution-flow tours (entry point -> logic -> tables), and step-by-step remediation walkthroughs.
+2. **🔀 Flow Map (Micro — Visustin + AI Bug-Hunt):** Python AST control-flow graph, synchronized source code, plain-language static risk consequences, and AI review verdicts.
+3. **📋 Audit Report (Transparency & Remediation Dashboard):** Interactive coverage ledger (`explained / total`), Before/After verified fixes, topological fix waves, upstream side-effect shadows, and `CC × Depth × LOC` refactor matrix (with click-to-drill into Flow & Architecture).
+*(Opt-in `--mindmap` / `mindmap render` / `mindmap merge`: **🧠 Mind Map** — NotebookLM-style concept & symbol tree.)*
 
-All three views share one offline HTML studio (`index.html`), support 3-way drill-down navigation, one-click SVG export, and AI context copy.
+All three default views share one offline HTML studio (`index.html`), support cross-tab drill-down navigation, one-click SVG export, and AI context copy.
 
 ---
 
@@ -47,8 +48,8 @@ All three views share one offline HTML studio (`index.html`), support 3-way dril
 ## 3. Quick CLI & MCP Reference
 
 ```bash
-# 1. Full or scoped project scan (3-tab index.html + standalone HTMLs + 4-file module docs + code_graph.json + static_findings.md)
-mindmap build <project> -o mindmap-out --docs --cache [--scope <module|glob>] [--lang tr]
+# 1. Full or scoped project scan (3-tab index.html [Architecture · Flow · Report] + architecture.html + 4-file module docs + code_graph.json + static_findings.md; add --mindmap for mindmap.html/md)
+mindmap build <project> -o mindmap-out --docs --cache [--scope <module|glob>] [--lang tr] [--mindmap]
 # 1b. Embed AI verdicts & remediation plan (run ONLY after AI generates reviews.json)
 mindmap build <project> -o mindmap-out --docs --cache --reviews reviews.json --strict-reviews --report mindmap-out/audit_report.md --plan
 
@@ -60,6 +61,7 @@ mindmap query callees <Symbol|File> -g mindmap-out/code_graph.json [--depth 1..5
 mindmap query trace <Symbol> -g mindmap-out/code_graph.json [--depth 1..5]
 mindmap query tests_for <Symbol|File> -g mindmap-out/code_graph.json
 mindmap query subclasses <Class> -g mindmap-out/code_graph.json
+mindmap query dead_code [scope] [-p <project>] [--lang en|tr]
 mindmap query deps <file>      -g mindmap-out/code_graph.json
 mindmap query file <file>      -g mindmap-out/code_graph.json
 

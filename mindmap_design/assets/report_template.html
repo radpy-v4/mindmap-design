@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>__TITLE__ — MindMap Design</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #090d16;
+      --surface: #0f172a;
+      --surface-2: #162033;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --red: #f43f5e;
+      --amber: #fbbf24;
+      --green: #34d399;
+      --code-bg: #060a12;
+    }
+    html.light {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --red: #e11d48;
+      --amber: #d97706;
+      --green: #059669;
+      --code-bg: #f1f5f9;
+    }
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .rep-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    body.in-studio .rep-header {
+      display: none;
+    }
+    .rep-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .rep-wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 20px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--accent);
+    }
+    .cov-hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cov-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .cov-headline {
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .cov-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .cov-bar {
+      height: 8px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .cov-fill {
+      height: 100%;
+      background: var(--green);
+      transition: width 0.25s ease;
+    }
+    .cov-fill.is-partial { background: var(--amber); }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .kpi-card:hover { border-color: var(--accent); }
+    .kpi-val {
+      font-size: 20px;
+      font-weight: 800;
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .kpi-lbl {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .val-red { color: var(--red); }
+    .val-amber { color: var(--amber); }
+    .val-green { color: var(--green); }
+    .val-accent { color: var(--accent); }
+
+    .toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .filter-pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 99px;
+      padding: 4px 11px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-pill:hover { color: var(--text); border-color: var(--accent); }
+    .filter-pill.is-active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #090d16;
+    }
+    .search-input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 12px;
+      min-width: 230px;
+    }
+    .search-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .rep-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sec-hdr {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .sec-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .sec-note {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .cards-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .finding-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .finding-card.sev-bug, .finding-card.sev-error { border-left-color: var(--red); }
+    .finding-card.sev-risk, .finding-card.sev-warn { border-left-color: var(--amber); }
+    .finding-card.sev-ok { border-left-color: var(--green); }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .card-heading {
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 5px;
+      padding: 1px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, Consolas, monospace;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .badge-red { color: var(--red); border-color: rgba(244, 63, 94, 0.4); }
+    .badge-amber { color: var(--amber); border-color: rgba(251, 191, 36, 0.4); }
+    .badge-green { color: var(--green); border-color: rgba(52, 211, 153, 0.4); }
+    .loc-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .loc-link {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 11.5px;
+      font-family: ui-monospace, Consolas, monospace;
+      cursor: pointer;
+    }
+    .loc-link:hover { border-color: var(--accent); }
+    .scope-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+    }
+    .scope-banner.show { display: flex; }
+    .card-text {
+      font-size: 12.5px;
+      color: var(--text);
+    }
+    .card-fix {
+      font-size: 12px;
+      color: var(--green);
+    }
+    .diff-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 8px;
+    }
+    .code-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      overflow-x: auto;
+    }
+    .code-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .code-box pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .rep-table-wrap {
+      overflow-x: auto;
+    }
+    .rep-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .rep-table th, .rep-table td {
+      text-align: left;
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+    }
+    .rep-table th {
+      color: var(--muted);
+      font-weight: 700;
+      background: var(--surface-2);
+    }
+    .rep-table tr.is-clickable { cursor: pointer; }
+    .rep-table tr.is-clickable:hover td { background: rgba(56, 189, 248, 0.08); }
+    .ref-layout {
+      display: grid;
+      grid-template-columns: minmax(290px, 350px) 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .ref-layout { grid-template-columns: 1fr; }
+    }
+    .scatter-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    .empty-note {
+      color: var(--muted);
+      font-size: 12.5px;
+      padding: 8px 2px;
+    }
+  </style>
+</head>
+<body>
+  <header class="rep-header">
+    <div class="rep-title" id="repStandaloneTitle">__TITLE__</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button type="button" class="btn btn-primary" id="btnHeaderCopyPrompt"></button>
+      <button type="button" class="btn" id="btnRepTheme" title="Theme">🌓</button>
+    </div>
+  </header>
+
+  <main class="rep-wrap">
+    <section class="cov-hero" id="secCoverageHero">
+      <div class="cov-top">
+        <div>
+          <div class="cov-headline" id="covHeadline"></div>
+          <div class="cov-sub" id="covSubline"></div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnHeroCopyPrompt"></button>
+      </div>
+      <div class="cov-bar"><div class="cov-fill" id="covBarFill" style="width:0%"></div></div>
+    </section>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <section class="toolbar">
+      <div class="filter-pills" id="filterPills"></div>
+      <input type="search" class="search-input" id="reportSearch" aria-label="Search">
+    </section>
+
+    <div class="scope-banner" id="scopeBanner">
+      <span id="scopeBannerText"></span>
+      <button type="button" class="btn" id="btnClearScope"></button>
+    </div>
+
+    <section class="rep-section" id="secShadows" style="display:none;">
+      <div class="sec-hdr">
+        <div class="sec-title" id="hdrShadows"></div>
+        <div class="sec-note" id="noteShadows"></div>
+      </div>
+      <div class="rep-table-wrap" id="wrapShadows"></div>
+    </section>
+
+    <section class="rep-section" id="secPlan" style="display:none;">
+      <div class="sec-hdr">
+        <div class="sec-title" id="hdrPlan"></div>
+        <div class="sec-note" id="notePlan"></div>
+      </div>
+      <div class="rep-table-wrap" id="wrapPlan"></div>
+    </section>
+
+    <section class="rep-section" id="secActionable">
+      <div class="sec-hdr">
+        <div class="sec-title" id="hdrActionable"></div>
+        <div class="sec-note" id="noteActionable"></div>
+      </div>
+      <div class="cards-list" id="listActionable"></div>
+    </section>
+
+    <section class="rep-section" id="secOk" style="display:none;">
+      <div class="sec-hdr">
+        <div class="sec-title" id="hdrOk"></div>
+        <div class="sec-note" id="noteOk"></div>
+      </div>
+      <div class="cards-list" id="listOk"></div>
+    </section>
+
+    <section class="rep-section" id="secUnexplained">
+      <div class="sec-hdr">
+        <div class="sec-title" id="hdrUnexplained"></div>
+        <div class="sec-note" id="noteUnexplained"></div>
+      </div>
+      <div class="rep-table-wrap" id="wrapCovByFlag"></div>
+      <div class="cards-list" id="listUnexplained"></div>
+    </section>
+
+    <section class="rep-section" id="secRefactor" style="display:none;">
+      <div class="sec-hdr">
+        <div class="sec-title" id="hdrRefactor"></div>
+        <div class="sec-note" id="noteRefactor"></div>
+      </div>
+      <div class="filter-pills" id="refactorTierPills"></div>
+      <div class="ref-layout">
+        <div class="scatter-box">
+          <svg id="repScatterSvg" viewBox="0 0 320 210" width="100%" height="210"></svg>
+        </div>
+        <div class="rep-table-wrap" id="wrapRefactorTable"></div>
+      </div>
+    </section>
+
+    <section class="rep-section" id="secArchHealth" style="display:none;">
+      <div class="sec-hdr">
+        <div class="sec-title" id="hdrArchHealth"></div>
+        <div class="sec-note" id="noteArchHealth"></div>
+      </div>
+      <div class="cards-list" id="listArchHealth"></div>
+    </section>
+  </main>
+
+  <script>
+    let REPORT_DATA = __REPORT_DATA_JSON__;
+    let REVIEWS_DATA = __REVIEWS_JSON__;
+
+    const I18N = {
+      en: {
+        copy_prompt: "📋 Copy AI Review Prompt",
+        copied: "✓ Copied",
+        search_ph: "Filter findings, files, or functions...",
+        cov_full: "✅ Full Audit Transparency (100%): All {total} static bug-risk candidate(s) were inspected and explained.",
+        cov_partial: "🔍 Audit Transparency ({pct}% explained): {explained} of {total} bug-risk candidate(s) inspected — {unexplained} still unreviewed by AI.",
+        cov_zero_flags: "✅ Zero static bug-risk candidates detected in scanned Python functions.",
+        cov_sub_high: "⚠️ Includes {n} high-risk broad SWALLOWED_EXCEPTION block(s) still waiting for AI inspection.",
+        cov_sub_clean: "Click any row or location pill to jump straight to its Flow Map or Architecture module.",
+        kpi_bugs: "🔴 Critical Bugs",
+        kpi_risks: "🟡 Medium Risks",
+        kpi_ok: "✅ Verified Safe (ok)",
+        kpi_unexp: "❓ Unexplained Candidates",
+        kpi_mono: "🧱 Deep Monoliths (350+ LOC)",
+        f_all: "All Sections",
+        f_actionable: "🔴/🟡 Bugs & Risks",
+        f_ok: "✅ Intentional (ok)",
+        f_unexp: "❓ Unexplained",
+        f_plan: "⚠️ Fix Order & Shadows",
+        f_ref: "🧱 Refactor & Health",
+        shadows_h: "⚠️ Post-Fix Side-Effect Shadows (Upstream Exception Swallowing)",
+        shadows_note: "Upstream callers wrapping planned fixes in silent exception/exit blocks — re-verify even if previously marked ok.",
+        shadows_cols: ["Fix Target", "Upstream Caller", "Caller Signal", "Note"],
+        shadow_direct: "Direct try wrap",
+        shadow_fn: "In calling function",
+        shadow_stale: "⚠️ Stale ok ({code})",
+        plan_h: "🛠️ Topological Fix Order (Core Hubs → Services → Leaf/UI)",
+        plan_note: "Stabilize core contracts first so downstream callers do not break.",
+        plan_cols: ["#", "Code", "Severity", "Role", "Module", "Location / Target", "Prerequisites"],
+        act_h: "🐞 Verified Findings & Concrete Solutions",
+        act_note_has: "AI-verified issues grounded against real source lines.",
+        act_note_empty_unrev: "No AI reviews embedded yet — inspect the unexplained static candidates below to generate reviews.json.",
+        act_note_empty_clean: "No actionable bugs or medium risks recorded in reviews.",
+        fix_prefix: "Solution: ",
+        before_lbl: "Before / Problematic",
+        after_lbl: "After / Recommended",
+        ok_h: "✅ Verified Intentional / Safe Patterns (ok)",
+        ok_note: "Static scanner flagged these lines, and source inspection confirmed current behavior is intentional.",
+        unexp_h: "❓ Audit Coverage Ledger & Unexplained Static Candidates",
+        unexp_note: "Candidates below have not been explained in reviews.json yet (static signals, not confirmed bugs).",
+        unexp_all_done: "All static bug-risk candidates have been inspected and explained.",
+        cov_cols: ["Signal", "Total", "🔴/🟡 Bug & Risk", "✅ Intentional (ok)", "❓ Unexplained"],
+        high_risk: "High Risk",
+        ref_h: "📊 Pragmatic Refactor Matrix (CC × Depth × LOC)",
+        ref_note: "Working flat long flows (170–349 LOC, depth <= 3) are separated from deep monoliths (350+ LOC).",
+        tier_mono: "🔴 Deep Monoliths",
+        tier_dense: "🟡 Dense Logic",
+        tier_flat: "⚪ Flat Long (Excluded)",
+        tier_all: "All",
+        ref_cols: ["Function", "LOC", "CC", "Depth", "CC×Depth"],
+        ref_empty: "No functions in this tier.",
+        axis_loc: "LOC ({n}+ monolith)",
+        health_h: "🏗️ Architectural Cycles & Rule Violations",
+        health_note: "Detected import cycles (Tarjan SCC) and forbid_deps / allowed_deps violations.",
+        sev_bug: "🔴 Critical",
+        sev_risk: "🟡 Medium",
+        sev_info: "🟢 Info",
+        sev_ok: "✅ Intentional",
+        open_flow: "🔀 Flow",
+        open_arch: "🏗️ Arch",
+        scope_active: "🎯 Scoped to: {label}",
+        scope_clear: "✕ Show Entire Project",
+      },
+      tr: {
+        copy_prompt: "📋 AI İnceleme İstemini Kopyala",
+        copied: "✓ Kopyalandı",
+        search_ph: "Bulgu, dosya veya fonksiyon filtrele...",
+        cov_full: "✅ Tam Denetim Şeffaflığı (%100): Projedeki tüm {total} hata riski adayı incelenip açıklandı.",
+        cov_partial: "🔍 Denetim Şeffaflığı (%{pct} açıklandı): {total} hata adayının {explained} tanesi incelendi — {unexplained} aday henüz AI tarafından açılmadı.",
+        cov_zero_flags: "✅ Taranan Python fonksiyonlarında statik hata riski adayı bulunmadı.",
+        cov_sub_high: "⚠️ Henüz açıklanmamış adayların {n} tanesi yüksek riskli geniş SWALLOWED_EXCEPTION bloğudur.",
+        cov_sub_clean: "Herhangi bir satıra veya konum düğmesine tıklayarak doğrudan Kod Akışı veya Mimari Harita üzerindeki yerine gidebilirsiniz.",
+        kpi_bugs: "🔴 Kritik Hatalar",
+        kpi_risks: "🟡 Orta Riskler",
+        kpi_ok: "✅ Bilinçli Tasarım (ok)",
+        kpi_unexp: "❓ Açıklanmamış Adaylar",
+        kpi_mono: "🧱 Derin Monolit (350+ Satır)",
+        f_all: "Tüm Bölümler",
+        f_actionable: "🔴/🟡 Hata & Risk",
+        f_ok: "✅ Bilinçli (ok)",
+        f_unexp: "❓ Açıklanmamış",
+        f_plan: "⚠️ Düzeltme Sırası & Yan Etki",
+        f_ref: "🧱 Refaktör & Mimari",
+        shadows_h: "⚠️ Güncelleme Sonrası Yan Etki Gölgeleri (Üst Katman Hata Yutma)",
+        shadows_note: "Düzeltilecek hedefleri sessiz istisna/çıkış bloğu içinde çağıran üst fonksiyonlar — daha önce ok verilmiş olsa bile yeniden doğrulayın.",
+        shadows_cols: ["Düzeltilen Hedef", "Üst Çağıran", "Yakalayıcı Uyarı", "Yan Etki Notu"],
+        shadow_direct: "Doğrudan try bloğu içinde",
+        shadow_fn: "Çağıran fonksiyon içinde",
+        shadow_stale: "⚠️ Bayat ok ({code})",
+        plan_h: "🛠️ Topolojik Düzeltme Sırası (Çekirdek Hub → Servis → Yaprak/Arayüz)",
+        plan_note: "Üst çağıranları kırmamak için önce çekirdek sözleşmeler sabitlenir.",
+        plan_cols: ["#", "Kod", "Önem", "Rol", "Modül", "Konum / Hedef", "Ön Koşullar"],
+        act_h: "🐞 Doğrulanmış Bulgular ve Somut Çözümler",
+        act_note_has: "Gerçek kaynak kod satırlarıyla kanıtlanmış AI inceleme bulguları.",
+        act_note_empty_unrev: "Henüz AI incelemesi (reviews.json) gömülmedi — aşağıdaki açıklanmamış statik adayları inceleterek başlayabilirsiniz.",
+        act_note_empty_clean: "İnceleme kayıtlarında açık kritik hata veya orta risk bulunmuyor.",
+        fix_prefix: "Çözüm: ",
+        before_lbl: "Hatalı / Eski Kod",
+        after_lbl: "Düzeltilmiş / Önerilen Kod",
+        ok_h: "✅ Doğrulanan Bilinçli Tasarımlar / Güvenli Desenler (ok)",
+        ok_note: "Statik tarayıcı uyardı; ancak kaynak kod okunarak mevcut davranışın kasıtlı ve güvenli olduğu doğrulandı.",
+        unexp_h: "❓ Denetim Şeffaflığı Tablosu ve Henüz Açıklanmamış Adaylar",
+        unexp_note: "Aşağıdaki adaylar henüz reviews.json içinde açıklanmamıştır (kesin hata değil, incelenecek statik adaylardır).",
+        unexp_all_done: "Projedeki tüm statik hata riski adayları incelenip açıklandı.",
+        cov_cols: ["Uyarı", "Toplam", "🔴/🟡 Hata & Risk", "✅ Bilinçli (ok)", "❓ Açıklanmamış"],
+        high_risk: "Yüksek Risk",
+        ref_h: "📊 Pragmatik Refaktör Matrisi (KK × Derinlik × Satır Sayısı)",
+        ref_note: "Çalışan düz uzun akışlar (170–349 satır, derinlik <= 3) aktif refaktör listesini şişirmemek için derin monolitlerden (350+ satır) ayrılmıştır.",
+        tier_mono: "🔴 Derin Monolit",
+        tier_dense: "🟡 Yoğun Mantık",
+        tier_flat: "⚪ Düz Uzun (Refaktör Dışı)",
+        tier_all: "Tümü",
+        ref_cols: ["Fonksiyon", "Satır", "KK", "Derinlik", "KK×Derinlik"],
+        ref_empty: "Bu grupta fonksiyon yok.",
+        axis_loc: "Satır ({n}+ monolit)",
+        health_h: "🏗️ Döngüsel Bağımlılıklar ve Mimari Kural İhlalleri",
+        health_note: "Tespit edilen Tarjan SCC döngüleri ve forbid_deps / allowed_deps sınır ihlalleri.",
+        sev_bug: "🔴 Kritik",
+        sev_risk: "🟡 Orta",
+        sev_info: "🟢 Düşük",
+        sev_ok: "✅ Bilinçli",
+        open_flow: "🔀 Akış",
+        open_arch: "🏗️ Mimari",
+        scope_active: "🎯 Seçili Kapsam: {label}",
+        scope_clear: "✕ Tüm Projeyi Göster",
+      }
+    };
+
+    const LANG = "__LANG__" === "tr" ? "tr" : "en";
+    const L = I18N[LANG];
+    const inStudio = window.parent !== window;
+    if (inStudio) document.body.classList.add("in-studio");
+
+    let activeSectionFilter = "all";
+    let activeRefTier = "monolith";
+    let searchQuery = "";
+    let scopedFiles = [];
+    let scopedLabel = "";
+
+    function normRepPath(p) {
+      return String(p || "").replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+    }
+
+    function fileInScope(file) {
+      if (!scopedFiles.length) return true;
+      const f = normRepPath(file);
+      if (!f) return false;
+      return scopedFiles.some(sf => f === sf || f.endsWith("/" + sf) || sf.endsWith("/" + f));
+    }
+
+    function copyText(text, btnEl) {
+      const orig = btnEl.textContent;
+      const done = () => {
+        btnEl.textContent = L.copied;
+        setTimeout(() => { btnEl.textContent = orig; }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => { fallbackCopy(text); done(); });
+      } else {
+        fallbackCopy(text);
+        done();
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    function drillFlow(file, symbolId, targetName, line = 0) {
+      if (!inStudio || !file) return;
+      const sid = symbolId || (targetName ? `${file}::${targetName}` : "");
+      window.parent.postMessage({
+        type: "studio:drill",
+        target: "flow",
+        file: file,
+        query: file,
+        symbol_id: sid,
+        line: Number(line) || 0,
+      }, "*");
+    }
+
+    function drillArch(moduleId, file, query, openReviews = false) {
+      if (!inStudio) return;
+      window.parent.postMessage({
+        type: "studio:drill",
+        target: "archmap",
+        module_id: moduleId || "",
+        file: file || "",
+        query: query || file || moduleId || "",
+        open_reviews: Boolean(openReviews),
+      }, "*");
+    }
+
+    function matchesSearch(parts, file = "") {
+      if (scopedFiles.length && !fileInScope(file)) return false;
+      if (!searchQuery) return true;
+      return parts.some(p => String(p || "").toLowerCase().includes(searchQuery));
+    }
+
+    function buildReviewPrompt() {
+      const cov = (REPORT_DATA && REPORT_DATA.coverage) || {};
+      const unexp = Number(cov.unexplained) || 0;
+      const byFlag = (cov.by_flag || [])
+        .filter(r => r.unexplained > 0)
+        .map(r => `- ${r.code}: ${r.unexplained} unexplained (total ${r.total})`)
+        .join("\n");
+      return [
+        `Inspect every remaining unexplained static bug-risk candidate (${unexp} remaining — zero sampling):`,
+        byFlag || "- Query mindmap_findings(unreviewed_only=True, offset=0, limit=50)",
+        "Workflow: Page through mindmap_findings(unreviewed_only=True, reviews='reviews.json', offset=0, limit=50) starting with swallow_risk='high', read real source lines via mindmap_review_context, write grounded verdicts (bug / risk / ok with verbatim 'before' on bug/risk) to reviews.json, and rebuild with --reviews reviews.json --strict-reviews --plan.",
+      ].join("\n");
+    }
+
+    function makeLocButton(file, line, symbolId, targetName, opts = {}) {
+      const locTxt = file ? (line ? `${file}:${line}` : file) : (targetName || "—");
+      if (!inStudio || (!file && !opts.moduleId)) {
+        const plain = document.createElement("span");
+        plain.className = "loc-link";
+        plain.textContent = locTxt;
+        return plain;
+      }
+      const wrap = document.createElement("span");
+      wrap.className = "loc-actions";
+      const isPy = Boolean(file && /\.(py|pyw)$/i.test(file));
+      if (isPy) {
+        const flowBtn = document.createElement("button");
+        flowBtn.type = "button";
+        flowBtn.className = "loc-link";
+        flowBtn.textContent = `${L.open_flow} · ${locTxt}`;
+        flowBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          drillFlow(file, symbolId, targetName, line);
+        });
+        wrap.appendChild(flowBtn);
+      }
+      if (!opts.hideArch) {
+        const archBtn = document.createElement("button");
+        archBtn.type = "button";
+        archBtn.className = "loc-link";
+        archBtn.textContent = isPy ? L.open_arch : `${L.open_arch} · ${locTxt}`;
+        archBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          drillArch(opts.moduleId || "", file, file || targetName, Boolean(opts.openReviews));
+        });
+        wrap.appendChild(archBtn);
+      }
+      return wrap;
+    }
+
+    function renderScatterAndRefactorTable() {
+      const cands = Array.isArray(REPORT_DATA.refactor_candidates) ? REPORT_DATA.refactor_candidates : [];
+      const summary = REPORT_DATA.refactor_summary || {};
+      const counts = summary.counts || { monolith: 0, dense: 0, flat_long: 0, total: cands.length };
+      const pillsEl = document.getElementById("refactorTierPills");
+      const svg = document.getElementById("repScatterSvg");
+      const wrap = document.getElementById("wrapRefactorTable");
+      if (!pillsEl || !svg || !wrap) return;
+
+      pillsEl.textContent = "";
+      [
+        ["monolith", `${L.tier_mono} (${counts.monolith || 0})`],
+        ["dense", `${L.tier_dense} (${counts.dense || 0})`],
+        ["flat_long", `${L.tier_flat} (${counts.flat_long || 0})`],
+        ["all", `${L.tier_all} (${cands.length})`],
+      ].forEach(([key, lbl]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "filter-pill" + (activeRefTier === key ? " is-active" : "");
+        b.textContent = lbl;
+        b.addEventListener("click", () => {
+          activeRefTier = key;
+          renderScatterAndRefactorTable();
+        });
+        pillsEl.appendChild(b);
+      });
+
+      const filtered = cands.filter(c =>
+        (activeRefTier === "all" || c.tier === activeRefTier) &&
+        matchesSearch([c.file, c.name, c.tier], c.file)
+      );
+
+      svg.textContent = "";
+      const NS = "http://www.w3.org/2000/svg";
+      const padL = 36, padR = 14, padT = 14, padB = 26;
+      const plotW = 320 - padL - padR, plotH = 210 - padT - padB;
+      const maxLoc = Math.max(420, ...cands.map(c => Number(c.loc) || 1));
+      const maxScore = Math.max(80, ...cands.map(c => Number(c.cc_x_depth) || 1));
+      const monoLoc = Number(summary.monolith_loc_threshold) || 350;
+      const xOf = v => padL + Math.min(1, Math.max(0, v / maxLoc)) * plotW;
+      const yOf = v => padT + plotH - Math.min(1, Math.max(0, v / maxScore)) * plotH;
+
+      const ax = document.createElementNS(NS, "path");
+      ax.setAttribute("d", `M ${padL} ${padT} V ${padT + plotH} H ${padL + plotW}`);
+      ax.setAttribute("stroke", "#475569");
+      ax.setAttribute("fill", "none");
+      svg.appendChild(ax);
+
+      const thX = xOf(monoLoc);
+      const thLine = document.createElementNS(NS, "line");
+      thLine.setAttribute("x1", String(thX)); thLine.setAttribute("x2", String(thX));
+      thLine.setAttribute("y1", String(padT)); thLine.setAttribute("y2", String(padT + plotH));
+      thLine.setAttribute("stroke", "#f43f5e");
+      thLine.setAttribute("stroke-dasharray", "4 3");
+      svg.appendChild(thLine);
+
+      const xLbl = document.createElementNS(NS, "text");
+      xLbl.setAttribute("x", String(padL + plotW / 2)); xLbl.setAttribute("y", "204");
+      xLbl.setAttribute("text-anchor", "middle"); xLbl.setAttribute("fill", "#94a3b8");
+      xLbl.setAttribute("font-size", "9.5");
+      xLbl.textContent = L.axis_loc.replace("{n}", String(monoLoc));
+      svg.appendChild(xLbl);
+
+      const yLbl = document.createElementNS(NS, "text");
+      yLbl.setAttribute("x", "6"); yLbl.setAttribute("y", String(padT + 8));
+      yLbl.setAttribute("fill", "#94a3b8"); yLbl.setAttribute("font-size", "9.5");
+      yLbl.textContent = "CC×D";
+      svg.appendChild(yLbl);
+
+      filtered.forEach(c => {
+        const dot = document.createElementNS(NS, "circle");
+        dot.setAttribute("cx", String(Math.round(xOf(Number(c.loc) || 1))));
+        dot.setAttribute("cy", String(Math.round(yOf(Number(c.cc_x_depth) || 1))));
+        dot.setAttribute("r", c.role === "hub" ? "5.2" : "4");
+        dot.setAttribute("fill", c.tier === "monolith" ? "#f43f5e" : (c.tier === "dense" ? "#fbbf24" : "#94a3b8"));
+        if (inStudio) dot.style.cursor = "pointer";
+        const tt = document.createElementNS(NS, "title");
+        tt.textContent = `${c.name} (${c.file}:${c.line}) — ${c.loc} LOC, CC=${c.complexity}, D=${c.max_depth}`;
+        dot.appendChild(tt);
+        if (inStudio) dot.addEventListener("click", () => drillFlow(c.file, `${c.file}::${c.name}`, c.name, c.line));
+        svg.appendChild(dot);
+      });
+
+      wrap.textContent = "";
+      if (!filtered.length) {
+        const emp = document.createElement("div");
+        emp.className = "empty-note";
+        emp.textContent = L.ref_empty;
+        wrap.appendChild(emp);
+        return;
+      }
+      const tbl = document.createElement("table");
+      tbl.className = "rep-table";
+      const thead = document.createElement("thead");
+      const htr = document.createElement("tr");
+      L.ref_cols.forEach(h => {
+        const th = document.createElement("th");
+        th.textContent = h;
+        htr.appendChild(th);
+      });
+      thead.appendChild(htr);
+      tbl.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      filtered.slice(0, 80).forEach(c => {
+        const tr = document.createElement("tr");
+        if (inStudio) {
+          tr.className = "is-clickable";
+          tr.addEventListener("click", () => drillFlow(c.file, `${c.file}::${c.name}`, c.name, c.line));
+        }
+        const fnTd = document.createElement("td");
+        if (inStudio) {
+          const rowBox = document.createElement("div");
+          rowBox.style.display = "flex";
+          rowBox.style.alignItems = "center";
+          rowBox.style.justifyContent = "space-between";
+          rowBox.style.gap = "8px";
+          const fnTxt = document.createElement("span");
+          fnTxt.textContent = `${c.file}:${c.line} · ${c.name}`;
+          const archBtn = document.createElement("button");
+          archBtn.type = "button";
+          archBtn.className = "loc-link";
+          archBtn.textContent = L.open_arch;
+          archBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            drillArch("", c.file, c.file, false);
+          });
+          rowBox.appendChild(fnTxt);
+          rowBox.appendChild(archBtn);
+          fnTd.appendChild(rowBox);
+        } else {
+          fnTd.textContent = `${c.file}:${c.line} · ${c.name}`;
+        }
+        tr.appendChild(fnTd);
+        [String(c.loc), String(c.complexity), String(c.max_depth), String(c.cc_x_depth)].forEach(v => {
+          const td = document.createElement("td");
+          td.textContent = v;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      wrap.appendChild(tbl);
+    }
+
+    function renderAll() {
+      if (!REPORT_DATA) return;
+      const reviews = Array.isArray(REVIEWS_DATA) ? REVIEWS_DATA : [];
+      const cov = REPORT_DATA.coverage || { bug_risk_total: 0, explained: 0, unexplained: 0, coverage_pct: 100, by_flag: [] };
+      const plan = REPORT_DATA.remediation_plan || null;
+      const shadows = (plan && Array.isArray(plan.side_effect_shadows)) ? plan.side_effect_shadows : [];
+      const cands = Array.isArray(REPORT_DATA.refactor_candidates) ? REPORT_DATA.refactor_candidates : [];
+      const refSummary = REPORT_DATA.refactor_summary || {};
+      const refCounts = refSummary.counts || { monolith: cands.filter(c => c.tier === "monolith").length };
+      const unexpItems = Array.isArray(REPORT_DATA.unexplained_findings) ? REPORT_DATA.unexplained_findings : [];
+      const cycles = REPORT_DATA.cycles || { module_cycles: [], file_cycles: [] };
+      const archViolations = Array.isArray(REPORT_DATA.arch_violations) ? REPORT_DATA.arch_violations : [];
+
+      const sevOrder = { bug: 0, risk: 1, info: 2 };
+      const actionable = reviews
+        .filter(r => r.verdict !== "ok")
+        .slice()
+        .sort((a, b) => (sevOrder[a.verdict] ?? 2) - (sevOrder[b.verdict] ?? 2));
+      const intentional = reviews.filter(r => r.verdict === "ok");
+      const bugCount = actionable.filter(r => r.verdict === "bug").length;
+      const riskCount = actionable.filter(r => r.verdict === "risk").length;
+
+      // Coverage hero
+      const covHead = document.getElementById("covHeadline");
+      const covSub = document.getElementById("covSubline");
+      const covFill = document.getElementById("covBarFill");
+      const totalFlags = Number(cov.bug_risk_total) || 0;
+      const unexpCount = Number(cov.unexplained) || 0;
+      if (totalFlags <= 0) {
+        covHead.textContent = L.cov_zero_flags;
+        covSub.textContent = L.cov_sub_clean;
+        covFill.style.width = "100%";
+        covFill.classList.remove("is-partial");
+      } else if (unexpCount === 0) {
+        covHead.textContent = L.cov_full.replace("{total}", String(totalFlags));
+        covSub.textContent = L.cov_sub_clean;
+        covFill.style.width = "100%";
+        covFill.classList.remove("is-partial");
+      } else {
+        covHead.textContent = L.cov_partial
+          .replace("{pct}", String(cov.coverage_pct))
+          .replace("{explained}", String(cov.explained))
+          .replace("{total}", String(totalFlags))
+          .replace("{unexplained}", String(unexpCount));
+        covSub.textContent = Number(cov.high_swallowed_unexplained) > 0
+          ? L.cov_sub_high.replace("{n}", String(cov.high_swallowed_unexplained))
+          : L.cov_sub_clean;
+        covFill.style.width = `${Math.min(100, Math.max(2, Number(cov.coverage_pct) || 0))}%`;
+        covFill.classList.add("is-partial");
+      }
+
+      // KPI cards
+      const kpiGrid = document.getElementById("kpiGrid");
+      kpiGrid.textContent = "";
+      [
+        [bugCount, L.kpi_bugs, "val-red", "actionable"],
+        [riskCount, L.kpi_risks, "val-amber", "actionable"],
+        [intentional.length, L.kpi_ok, "val-green", "ok"],
+        [unexpCount, L.kpi_unexp, unexpCount > 0 ? "val-amber" : "val-green", "unexp"],
+        [Number(refCounts.monolith) || 0, L.kpi_mono, "val-accent", "ref"],
+      ].forEach(([val, lbl, cls, targetFilter]) => {
+        const card = document.createElement("div");
+        card.className = "kpi-card";
+        const vEl = document.createElement("div");
+        vEl.className = `kpi-val ${cls}`;
+        vEl.textContent = String(val);
+        const lEl = document.createElement("div");
+        lEl.className = "kpi-lbl";
+        lEl.textContent = lbl;
+        card.appendChild(vEl);
+        card.appendChild(lEl);
+        card.addEventListener("click", () => {
+          activeSectionFilter = activeSectionFilter === targetFilter ? "all" : targetFilter;
+          renderAll();
+        });
+        kpiGrid.appendChild(card);
+      });
+
+      // Filter pills
+      const pillsWrap = document.getElementById("filterPills");
+      pillsWrap.textContent = "";
+      [
+        ["all", L.f_all],
+        ["actionable", `${L.f_actionable} (${actionable.length})`],
+        ["ok", `${L.f_ok} (${intentional.length})`],
+        ["unexp", `${L.f_unexp} (${unexpCount})`],
+        ["plan", L.f_plan],
+        ["ref", L.f_ref],
+      ].forEach(([key, lbl]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "filter-pill" + (activeSectionFilter === key ? " is-active" : "");
+        b.textContent = lbl;
+        b.addEventListener("click", () => {
+          activeSectionFilter = key;
+          renderAll();
+        });
+        pillsWrap.appendChild(b);
+      });
+
+      const scopeBanner = document.getElementById("scopeBanner");
+      const scopeBannerText = document.getElementById("scopeBannerText");
+      const btnClearScope = document.getElementById("btnClearScope");
+      if (scopeBanner && scopeBannerText && btnClearScope) {
+        if (scopedFiles.length > 0) {
+          const lbl = scopedLabel || (scopedFiles.length === 1 ? scopedFiles[0] : `${scopedFiles.length} files`);
+          scopeBannerText.textContent = L.scope_active.replace("{label}", lbl);
+          btnClearScope.textContent = L.scope_clear;
+          scopeBanner.classList.add("show");
+        } else {
+          scopeBanner.classList.remove("show");
+        }
+      }
+
+      const showSec = (key) => activeSectionFilter === "all" || activeSectionFilter === key;
+
+      // 1. Side-Effect Shadows
+      const secShadows = document.getElementById("secShadows");
+      const filteredShadows = shadows.filter(s => matchesSearch([s.finding_code, s.target, s.caller_file, s.caller_function, s.flag], s.caller_file));
+      if (showSec("plan") && filteredShadows.length > 0) {
+        secShadows.style.display = "";
+        document.getElementById("hdrShadows").textContent = `${L.shadows_h} (${filteredShadows.length})`;
+        document.getElementById("noteShadows").textContent = L.shadows_note;
+        const wrap = document.getElementById("wrapShadows");
+        wrap.textContent = "";
+        const tbl = document.createElement("table");
+        tbl.className = "rep-table";
+        const thead = document.createElement("thead");
+        const htr = document.createElement("tr");
+        L.shadows_cols.forEach(h => {
+          const th = document.createElement("th");
+          th.textContent = h;
+          htr.appendChild(th);
+        });
+        thead.appendChild(htr);
+        tbl.appendChild(thead);
+        const tbody = document.createElement("tbody");
+        filteredShadows.forEach(s => {
+          const tr = document.createElement("tr");
+          if (inStudio && s.caller_file) {
+            tr.className = "is-clickable";
+            tr.addEventListener("click", () => drillFlow(s.caller_file, `${s.caller_file}::${s.caller_function}`, s.caller_function, s.call_line));
+          }
+          const noteParts = [s.direct_try_wrap ? L.shadow_direct : L.shadow_fn];
+          if (s.stale_ok_code) noteParts.push(L.shadow_stale.replace("{code}", s.stale_ok_code));
+          [
+            `${s.finding_code} · ${s.target}`,
+            `${s.caller_file}:${s.call_line} (${s.caller_function})`,
+            `${s.flag} @ L${s.flag_line}`,
+            noteParts.join(" · "),
+          ].forEach(v => {
+            const td = document.createElement("td");
+            td.textContent = v;
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        tbl.appendChild(tbody);
+        wrap.appendChild(tbl);
+      } else {
+        secShadows.style.display = "none";
+      }
+
+      // 2. Topological Remediation Plan
+      const secPlan = document.getElementById("secPlan");
+      const planSteps = (plan && plan.active && Array.isArray(plan.steps))
+        ? plan.steps.filter(s => matchesSearch([s.code, s.module_title, s.file, s.target, s.title, s.wave], s.file))
+        : [];
+      if (showSec("plan") && planSteps.length > 0) {
+        secPlan.style.display = "";
+        document.getElementById("hdrPlan").textContent = `${L.plan_h} (${planSteps.length})`;
+        document.getElementById("notePlan").textContent = L.plan_note;
+        const wrap = document.getElementById("wrapPlan");
+        wrap.textContent = "";
+        const tbl = document.createElement("table");
+        tbl.className = "rep-table";
+        const thead = document.createElement("thead");
+        const htr = document.createElement("tr");
+        L.plan_cols.forEach(h => {
+          const th = document.createElement("th");
+          th.textContent = h;
+          htr.appendChild(th);
+        });
+        thead.appendChild(htr);
+        tbl.appendChild(thead);
+        const tbody = document.createElement("tbody");
+        planSteps.forEach(s => {
+          const tr = document.createElement("tr");
+          [
+            String(s.step),
+            s.code,
+            s.verdict === "bug" ? L.sev_bug : L.sev_risk,
+            String(s.role || "service"),
+          ].forEach(v => {
+            const td = document.createElement("td");
+            td.textContent = v;
+            tr.appendChild(td);
+          });
+          const modTd = document.createElement("td");
+          if (inStudio && s.module_id) {
+            const mb = document.createElement("button");
+            mb.type = "button";
+            mb.className = "loc-link";
+            mb.textContent = `${L.open_arch} · ${s.module_title}`;
+            mb.addEventListener("click", () => drillArch(s.module_id, s.file, s.module_title));
+            modTd.appendChild(mb);
+          } else {
+            modTd.textContent = s.module_title || "—";
+          }
+          tr.appendChild(modTd);
+
+          const locTd = document.createElement("td");
+          locTd.appendChild(makeLocButton(s.file, s.line, "", s.target, { hideArch: true }));
+          tr.appendChild(locTd);
+
+          const preTd = document.createElement("td");
+          preTd.textContent = (Array.isArray(s.depends_on) && s.depends_on.length) ? s.depends_on.join(", ") : "—";
+          tr.appendChild(preTd);
+          tbody.appendChild(tr);
+        });
+        tbl.appendChild(tbody);
+        wrap.appendChild(tbl);
+      } else {
+        secPlan.style.display = "none";
+      }
+
+      // 3. Actionable Verified Findings
+      const secAct = document.getElementById("secActionable");
+      const filteredAct = actionable.filter((r, i) =>
+        matchesSearch([r.code || `F-${i + 1}`, r.file, r.target, r.title, r.explanation, r.suggestion], r.file)
+      );
+      if (showSec("actionable")) {
+        secAct.style.display = "";
+        document.getElementById("hdrActionable").textContent = `${L.act_h} (${filteredAct.length})`;
+        document.getElementById("noteActionable").textContent = actionable.length
+          ? L.act_note_has
+          : (reviews.length === 0 ? L.act_note_empty_unrev : L.act_note_empty_clean);
+        const listEl = document.getElementById("listActionable");
+        listEl.textContent = "";
+        filteredAct.forEach((r, idx) => {
+          const code = r.code || `F-${String(idx + 1).padStart(2, "0")}`;
+          const v = ["bug", "risk", "info"].includes(r.verdict) ? r.verdict : "info";
+          const card = document.createElement("div");
+          card.className = `finding-card sev-${v}`;
+
+          const top = document.createElement("div");
+          top.className = "card-top";
+          const heading = document.createElement("div");
+          heading.className = "card-heading";
+          const sevBadge = document.createElement("span");
+          sevBadge.className = "badge " + (v === "bug" ? "badge-red" : (v === "risk" ? "badge-amber" : ""));
+          sevBadge.textContent = L[`sev_${v}`] || L.sev_info;
+          const titleSpan = document.createElement("span");
+          titleSpan.textContent = `${code} — ${r.title || r.target || code}`;
+          heading.appendChild(sevBadge);
+          heading.appendChild(titleSpan);
+          top.appendChild(heading);
+          top.appendChild(makeLocButton(r.file || "", r.line || 0, "", r.resolved_target || r.target || "", { openReviews: true }));
+          card.appendChild(top);
+
+          if (r.explanation) {
+            const p = document.createElement("div");
+            p.className = "card-text";
+            p.textContent = r.explanation;
+            card.appendChild(p);
+          }
+          if (r.suggestion) {
+            const fx = document.createElement("div");
+            fx.className = "card-fix";
+            fx.textContent = L.fix_prefix + r.suggestion;
+            card.appendChild(fx);
+          }
+          const beforeTxt = String(r.before || "").trim();
+          const afterTxt = String(r.after || "").trim();
+          if (beforeTxt || afterTxt) {
+            const grid = document.createElement("div");
+            grid.className = "diff-grid";
+            if (beforeTxt) {
+              const bBox = document.createElement("div");
+              bBox.className = "code-box";
+              const bLbl = document.createElement("div");
+              bLbl.className = "code-lbl";
+              bLbl.textContent = L.before_lbl;
+              const bPre = document.createElement("pre");
+              bPre.textContent = beforeTxt;
+              bBox.appendChild(bLbl);
+              bBox.appendChild(bPre);
+              grid.appendChild(bBox);
+            }
+            if (afterTxt) {
+              const aBox = document.createElement("div");
+              aBox.className = "code-box";
+              const aLbl = document.createElement("div");
+              aLbl.className = "code-lbl";
+              aLbl.textContent = L.after_lbl;
+              const aPre = document.createElement("pre");
+              aPre.textContent = afterTxt;
+              aBox.appendChild(aLbl);
+              aBox.appendChild(aPre);
+              grid.appendChild(aBox);
+            }
+            card.appendChild(grid);
+          }
+          listEl.appendChild(card);
+        });
+      } else {
+        secAct.style.display = "none";
+      }
+
+      // 4. Verified Intentional (ok)
+      const secOk = document.getElementById("secOk");
+      const filteredOk = intentional.filter(r =>
+        matchesSearch([r.code, r.file, r.target, r.title, r.explanation], r.file)
+      );
+      if (showSec("ok") && filteredOk.length > 0) {
+        secOk.style.display = "";
+        document.getElementById("hdrOk").textContent = `${L.ok_h} (${filteredOk.length})`;
+        document.getElementById("noteOk").textContent = L.ok_note;
+        const listOk = document.getElementById("listOk");
+        listOk.textContent = "";
+        filteredOk.forEach(r => {
+          const card = document.createElement("div");
+          card.className = "finding-card sev-ok";
+          const top = document.createElement("div");
+          top.className = "card-top";
+          const heading = document.createElement("div");
+          heading.className = "card-heading";
+          const b = document.createElement("span");
+          b.className = "badge badge-green";
+          b.textContent = L.sev_ok;
+          const t = document.createElement("span");
+          t.textContent = [r.code, r.target || r.file, r.title].filter(Boolean).join(" · ");
+          heading.appendChild(b);
+          heading.appendChild(t);
+          top.appendChild(heading);
+          top.appendChild(makeLocButton(r.file || "", r.line || 0, "", r.resolved_target || r.target || "", { openReviews: true }));
+          card.appendChild(top);
+          if (r.explanation) {
+            const p = document.createElement("div");
+            p.className = "card-text";
+            p.textContent = r.explanation;
+            card.appendChild(p);
+          }
+          listOk.appendChild(card);
+        });
+      } else {
+        secOk.style.display = "none";
+      }
+
+      // 5. Coverage Ledger & Unexplained Candidates
+      const secUnexp = document.getElementById("secUnexplained");
+      if (showSec("unexp") && totalFlags > 0) {
+        secUnexp.style.display = "";
+        document.getElementById("hdrUnexplained").textContent = `${L.unexp_h} (${unexpCount})`;
+        document.getElementById("noteUnexplained").textContent = unexpCount > 0 ? L.unexp_note : L.unexp_all_done;
+
+        const flagWrap = document.getElementById("wrapCovByFlag");
+        flagWrap.textContent = "";
+        if (Array.isArray(cov.by_flag) && cov.by_flag.length > 0) {
+          const tbl = document.createElement("table");
+          tbl.className = "rep-table";
+          const thead = document.createElement("thead");
+          const htr = document.createElement("tr");
+          L.cov_cols.forEach(h => {
+            const th = document.createElement("th");
+            th.textContent = h;
+            htr.appendChild(th);
+          });
+          thead.appendChild(htr);
+          tbl.appendChild(thead);
+          const tbody = document.createElement("tbody");
+          cov.by_flag.forEach(row => {
+            const tr = document.createElement("tr");
+            [row.code, String(row.total), String(row.actionable), String(row.intentional), String(row.unexplained)].forEach(v => {
+              const td = document.createElement("td");
+              td.textContent = v;
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+          });
+          tbl.appendChild(tbody);
+          flagWrap.appendChild(tbl);
+        }
+
+        const listUnexp = document.getElementById("listUnexplained");
+        listUnexp.textContent = "";
+        const filteredUnexp = unexpItems.filter(f =>
+          matchesSearch([f.code, f.file, f.function, f.human_impact, ...(f.wrapped_calls || [])], f.file)
+        );
+        filteredUnexp.slice(0, 80).forEach(f => {
+          const card = document.createElement("div");
+          card.className = `finding-card sev-${f.severity === "error" ? "error" : "warn"}`;
+          const top = document.createElement("div");
+          top.className = "card-top";
+          const heading = document.createElement("div");
+          heading.className = "card-heading";
+          const codeB = document.createElement("span");
+          codeB.className = "badge " + (f.severity === "error" ? "badge-red" : "badge-amber");
+          codeB.textContent = f.code;
+          heading.appendChild(codeB);
+          if (f.risk_tier === "high") {
+            const hb = document.createElement("span");
+            hb.className = "badge badge-red";
+            hb.textContent = L.high_risk;
+            heading.appendChild(hb);
+          }
+          const fnSpan = document.createElement("span");
+          const wrapTxt = (Array.isArray(f.wrapped_calls) && f.wrapped_calls.length)
+            ? ` (try -> ${f.wrapped_calls.slice(0, 3).join(", ")})`
+            : "";
+          fnSpan.textContent = `${f.function}()${wrapTxt}`;
+          heading.appendChild(fnSpan);
+          top.appendChild(heading);
+          top.appendChild(makeLocButton(f.file, f.line, f.symbol_id || `${f.file}::${f.function}`, f.function));
+          card.appendChild(top);
+          if (f.human_impact) {
+            const p = document.createElement("div");
+            p.className = "card-text";
+            p.textContent = f.human_impact;
+            card.appendChild(p);
+          }
+          listUnexp.appendChild(card);
+        });
+      } else {
+        secUnexp.style.display = "none";
+      }
+
+      // 6. Pragmatic Refactor Matrix
+      const secRef = document.getElementById("secRefactor");
+      if (showSec("ref") && cands.length > 0) {
+        secRef.style.display = "";
+        document.getElementById("hdrRefactor").textContent = `${L.ref_h} (${cands.length})`;
+        document.getElementById("noteRefactor").textContent = L.ref_note;
+        if (!cands.some(c => c.tier === "monolith") && activeRefTier === "monolith") {
+          activeRefTier = cands.some(c => c.tier === "dense") ? "dense" : "all";
+        }
+        renderScatterAndRefactorTable();
+      } else {
+        secRef.style.display = "none";
+      }
+
+      // 7. Cycles & Architectural Violations
+      const secHealth = document.getElementById("secArchHealth");
+      const modCycles = Array.isArray(cycles.module_cycles) ? cycles.module_cycles : [];
+      const fileCycles = Array.isArray(cycles.file_cycles) ? cycles.file_cycles : [];
+      const hasHealth = modCycles.length > 0 || fileCycles.length > 0 || archViolations.length > 0;
+      if (showSec("ref") && hasHealth) {
+        secHealth.style.display = "";
+        document.getElementById("hdrArchHealth").textContent = L.health_h;
+        document.getElementById("noteArchHealth").textContent = L.health_note;
+        const listH = document.getElementById("listArchHealth");
+        listH.textContent = "";
+        archViolations.slice(0, 30).forEach(v => {
+          const c = document.createElement("div");
+          c.className = "finding-card sev-bug";
+          c.textContent = `[${v.rule}] ${v.from_id} -> ${v.to_id} (${v.src_file}:${v.line} -> ${v.dst_file})`;
+          listH.appendChild(c);
+        });
+        modCycles.slice(0, 15).forEach(cyc => {
+          const c = document.createElement("div");
+          c.className = "finding-card sev-risk";
+          c.textContent = `Module cycle: ${[...cyc, cyc[0]].join(" -> ")}`;
+          listH.appendChild(c);
+        });
+        fileCycles.slice(0, 15).forEach(cyc => {
+          const c = document.createElement("div");
+          c.className = "finding-card sev-risk";
+          c.textContent = `File cycle: ${[...cyc, cyc[0]].join(" -> ")}`;
+          listH.appendChild(c);
+        });
+      } else {
+        secHealth.style.display = "none";
+      }
+    }
+
+    function bootReport() {
+      const searchEl = document.getElementById("reportSearch");
+      searchEl.placeholder = L.search_ph;
+      const btnHero = document.getElementById("btnHeroCopyPrompt");
+      const btnHdr = document.getElementById("btnHeaderCopyPrompt");
+      btnHero.textContent = L.copy_prompt;
+      btnHdr.textContent = L.copy_prompt;
+      btnHero.onclick = () => copyText(buildReviewPrompt(), btnHero);
+      btnHdr.onclick = () => copyText(buildReviewPrompt(), btnHdr);
+
+      const btnClearScope = document.getElementById("btnClearScope");
+      if (btnClearScope) {
+        btnClearScope.onclick = () => {
+          scopedFiles = [];
+          scopedLabel = "";
+          renderAll();
+        };
+      }
+      searchEl.oninput = (ev) => {
+        searchQuery = String(ev.target.value || "").trim().toLowerCase();
+        renderAll();
+      };
+      renderAll();
+    }
+
+    document.getElementById("btnRepTheme").addEventListener("click", () => {
+      document.documentElement.classList.toggle("light");
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && (scopedFiles.length > 0 || searchQuery)) {
+        scopedFiles = [];
+        scopedLabel = "";
+        searchQuery = "";
+        const sEl = document.getElementById("reportSearch");
+        if (sEl) sEl.value = "";
+        renderAll();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        document.getElementById("reportSearch").focus();
+        return;
+      }
+      if (inStudio && e.altKey && e.key === "ArrowLeft" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        window.parent.postMessage({ type: "studio:switch-view", key: "back" }, "*");
+        return;
+      }
+      if (inStudio && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+        if (e.key === "1" || e.key === "2" || e.key === "3") {
+          window.parent.postMessage({ type: "studio:switch-view", key: e.key }, "*");
+        }
+      }
+    });
+
+    window.addEventListener("message", (e) => {
+      const msg = e.data;
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "studio:init" && msg.data) {
+        REPORT_DATA = msg.data;
+        REVIEWS_DATA = Array.isArray(msg.reviews) ? msg.reviews : [];
+        if (msg.flow) {
+          if (!REPORT_DATA.coverage && msg.flow.coverage) REPORT_DATA.coverage = msg.flow.coverage;
+          if (!REPORT_DATA.refactor_candidates && msg.flow.refactor_candidates) {
+            REPORT_DATA.refactor_candidates = msg.flow.refactor_candidates;
+          }
+          if (!REPORT_DATA.refactor_summary && msg.flow.refactor_summary) {
+            REPORT_DATA.refactor_summary = msg.flow.refactor_summary;
+          }
+        }
+        bootReport();
+      } else if (msg.type === "studio:theme") {
+        document.documentElement.classList.toggle("light", msg.theme === "light");
+      } else if (msg.type === "studio:open-report") {
+        activeSectionFilter = msg.filter || "all";
+        scopedFiles = Array.isArray(msg.files) ? msg.files.map(normRepPath).filter(Boolean) : [];
+        scopedLabel = String(msg.label || "");
+        const q = String(msg.query || "").trim();
+        searchQuery = q.toLowerCase();
+        const sEl = document.getElementById("reportSearch");
+        if (sEl) sEl.value = q;
+        renderAll();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+
+    if (REPORT_DATA) {
+      bootReport();
+    }
+  </script>
+</body>
+</html>

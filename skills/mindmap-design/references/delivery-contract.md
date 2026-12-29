@@ -19,5 +19,5 @@ Before handing off generated artifacts:
 ## 3. Handoff Format to the User
 Keep your final response concise and actionable:
 1. **Clickable link(s)** to the generated HTML file(s) (prefer `index.html` 3-tab studio when available).
-2. **If Code Review / Bug-Hunt mode:** Present a short structured summary separating **🔴 Confirmed Bugs**, **🟡 Risks**, and **🟢 Intentional / False Positives** (with `file:line`), noting that the full interactive verdicts are embedded inside the HTML.
+2. **If Code Review / Bug-Hunt mode:** Present a short structured summary separating **🔴 Confirmed Bugs**, **🟡 Risks**, and **🟢 Intentional / Verified Safe (`ok`)** (explaining in plain language what `ok` means), **plus the exact Audit Coverage count (`explained / total` bug-risk candidates and how many remain `unexplained`)** — never claim full system stability while uninspected bug-risk candidates or `mindmap_diff` `side_effect_warnings` remain.
 3. **If Codebase Exploration / Architecture mode:** State scanned counts (files, symbols, modules) and highlight the top 1–2 complexity/dependency hotspots.

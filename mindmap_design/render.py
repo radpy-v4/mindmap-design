@@ -9,7 +9,6 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from .flow import analyze_python_file
 from .parser import MarkdownMindMapParser, MindMapNode
 
 _LANG_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
@@ -19,9 +18,10 @@ def _asset(name: str) -> str:
     return resources.files("mindmap_design").joinpath("assets", name).read_text(encoding="utf-8")
 
 
-def safe_json(data: Any) -> str:
+def safe_json(data: Any, *, compact: bool = False) -> str:
     """JSON that is safe to embed inside a ``<script>`` element."""
-    text = json.dumps(data, default=lambda o: o.__dict__, ensure_ascii=False)
+    seps = (",", ":") if compact else None
+    text = json.dumps(data, default=lambda o: o.__dict__, ensure_ascii=False, separators=seps)
     return (text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
             .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
 
@@ -689,48 +689,84 @@ def render_flow_html(flow_data: dict[str, Any], title: str | None = None,
     return html, resolved_title
 
 
-def build_flowmap(file_path: str | Path, output_path: str | Path | None = None,
-                  func_name: str | None = None, title: str | None = None, lang: str = "en",
-                  reviews: list[dict[str, Any]] | None = None) -> Path:
-    """Python source file -> standalone interactive control-flow flowchart HTML."""
-    src = Path(file_path)
-    flow_data = analyze_python_file(src, func_name=func_name, lang=lang)
-    html, _ = render_flow_html(flow_data, title=title, reviews=reviews)
-    out = Path(output_path) if output_path else src.with_name(f"{src.stem}_flow.html")
+def render_report_html(
+    report_data: dict[str, Any],
+    title: str | None = None,
+    lang: str = "en",
+    reviews: list[dict[str, Any]] | None = None,
+    *,
+    embed_data: bool = True,
+) -> tuple[str, str]:
+    """Return ``(html, resolved_title)`` for the interactive Audit & Transparency Report view."""
+    resolved_title = str(title or report_data.get("title") or "Code Audit")
+    eff_lang = _lang(lang or str(report_data.get("lang", "en")))
+    html = _fill(_asset("report_template.html"), r"__(TITLE|LANG|REPORT_DATA_JSON|REVIEWS_JSON)__", {
+        "TITLE": escape(resolved_title, quote=True),
+        "LANG": eff_lang,
+        "REPORT_DATA_JSON": safe_json(report_data, compact=True) if embed_data else "null",
+        "REVIEWS_JSON": safe_json(reviews or [], compact=True) if embed_data else "[]",
+    })
+    return html, resolved_title
+
+
+def build_report_html(
+    report_data: dict[str, Any],
+    output_path: str | Path,
+    title: str | None = None,
+    lang: str = "en",
+    reviews: list[dict[str, Any]] | None = None,
+) -> Path:
+    """Write standalone interactive HTML Audit & Transparency Report."""
+    html, _ = render_report_html(report_data, title=title, lang=lang, reviews=reviews, embed_data=True)
+    out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
     return out
 
 
-def build_unified(input_path: str | Path | MindMapNode, spec: dict[str, Any], output_path: str | Path,
+def build_unified(input_path: str | Path | MindMapNode | None, spec: dict[str, Any], output_path: str | Path,
                   title: str | None = None, lang: str = "en",
                   flow_data: dict[str, Any] | None = None,
-                  reviews: list[dict[str, Any]] | None = None) -> Path:
-    """Combine mind map + architecture map (+ optional flow map) into a single-file offline HTML studio."""
-    tree, mm_title = _resolve_mindmap_tree(input_path, title)
+                  reviews: list[dict[str, Any]] | None = None,
+                  *,
+                  report_data: dict[str, Any] | None = None) -> Path:
+    """Combine architecture map + optional flow map + audit report (or mind map in merge mode) into one HTML studio."""
     validated_spec = validate_spec(spec)
+    eff_lang = _lang(lang or str(validated_spec.get("lang", "en")))
+    tree: MindMapNode | None = None
+    mm_title = ""
+    mindmap_html = ""
+    if input_path is not None:
+        tree, mm_title = _resolve_mindmap_tree(input_path, title)
+        mindmap_html, _ = render_mindmap_html(tree, title=mm_title, lang=eff_lang, embed_data=False)
     has_flow = bool(flow_data and flow_data.get("functions"))
-    mindmap_html, _ = render_mindmap_html(tree, title=mm_title, lang=lang, embed_data=False)
     archmap_html, _ = render_archmap_html(validated_spec, title=title, embed_data=False)
     flow_html = render_flow_html(flow_data, title=title, embed_data=False)[0] if (has_flow and flow_data) else ""
+    resolved_title = str(title or validated_spec.get("system_name") or mm_title or "MindMap Design")
+    report_html = (
+        render_report_html(report_data, title=resolved_title, lang=eff_lang, embed_data=False)[0]
+        if report_data is not None
+        else ""
+    )
     studio_data = {
         "reviews": reviews or [],
         "mindmap": tree,
         "archmap": validated_spec,
         "flow": flow_data if has_flow else None,
+        "report": report_data,
     }
-    resolved_title = str(title or validated_spec.get("system_name") or mm_title or "MindMap Design")
     html = _fill(
         _asset("unified_template.html"),
-        r"__(TITLE|LANG|HAS_REVIEWS|STUDIO_DATA_JSON|MINDMAP_HTML_JSON|ARCHMAP_HTML_JSON|FLOW_HTML_JSON)__",
+        r"__(TITLE|LANG|HAS_REVIEWS|STUDIO_DATA_JSON|MINDMAP_HTML_JSON|ARCHMAP_HTML_JSON|FLOW_HTML_JSON|REPORT_HTML_JSON)__",
         {
             "TITLE": escape(resolved_title, quote=True),
-            "LANG": _lang(lang or str(validated_spec.get("lang", "en"))),
+            "LANG": eff_lang,
             "HAS_REVIEWS": "true" if reviews else "false",
-            "STUDIO_DATA_JSON": safe_json(studio_data),
+            "STUDIO_DATA_JSON": safe_json(studio_data, compact=True),
             "MINDMAP_HTML_JSON": safe_json(mindmap_html),
             "ARCHMAP_HTML_JSON": safe_json(archmap_html),
             "FLOW_HTML_JSON": safe_json(flow_html),
+            "REPORT_HTML_JSON": safe_json(report_html),
         },
     )
     out = Path(output_path)

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sample Shop — Architecture</title>
+  <title>MindMap Design — Architecture</title>
   
   
   <style>
@@ -1049,6 +1049,29 @@
       font-size: 10px; font-weight: 700;
       letter-spacing: 0.04em; margin-bottom: 4px;
     }
+    .arch-inline-jumps {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    .arch-jump-pill {
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: var(--accent-blue);
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .arch-jump-pill:hover {
+      background: var(--accent-blue);
+      color: #090D16;
+    }
 
     .code-method-list {
       list-style: none;
@@ -1066,6 +1089,14 @@
       font-size: 11px;
       color: var(--text-muted);
       border-left: 3px solid var(--accent-purple);
+    }
+    .code-method-item.is-clickable {
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .code-method-item.is-clickable:hover {
+      border-color: var(--accent-blue);
+      color: var(--text);
     }
 
     .rule-bullet-list {
@@ -1298,7 +1329,7 @@
         <span data-i18n="brand">ARCH-MAP</span>
       </div>
       <div class="app-title">
-        Sample Shop
+        MindMap Design
         <span class="app-version"></span>
       </div>
     </div>
@@ -1381,6 +1412,7 @@
   <aside class="diag-panel diag-right-panel" id="diagRightPanel">
     <div class="diag-panel-title" id="diagRightTitle">Audit Report & Metrics</div>
     <div id="diagGaugesBox" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <button type="button" class="drawer-ai-btn" id="btnDiagOpenReport" data-i18n="open_full_report" style="display:none;flex:0 0 auto;"></button>
     <div class="diag-panel-title" id="diagFindingsTitle" style="margin-top:4px;">Structural Findings</div>
     <div class="diag-findings-list" id="diagFindingsList"></div>
   </aside>
@@ -1418,6 +1450,7 @@
         <button class="drawer-ai-btn" id="btnCopyArchContext" data-i18n="copy_ai">📋 Copy AI Context</button>
         <button class="drawer-ai-btn" id="btnArchOpenMindmap" data-i18n="open_mindmap" style="display:none;">🧠 Show in Mind Map</button>
         <button class="drawer-ai-btn" id="btnArchOpenFlow" data-i18n="open_flow" style="display:none;">🔀 Inspect in Flow Map</button>
+        <button class="drawer-ai-btn" id="btnArchOpenReport" data-i18n="open_report" style="display:none;">📋 Open in Report</button>
       </div>
 
       <div class="drawer-accordion" id="drawerAccordion">
@@ -1508,13 +1541,16 @@
 
   <!-- EMBEDDED ARCHITECTURE DATA -->
   <script>
-    const ARCH_DATA = {"system_name": "Sample Shop", "version": "", "description": "", "lang": "en", "zones": [{"id": "presentation", "name": "Layer 1: Presentation \u0026 Entry Points", "subtitle": "UI, views, routes, controllers, CLI", "color": "#3B82F6"}, {"id": "application", "name": "Layer 2: Application \u0026 Services", "subtitle": "Use cases, services, workers, orchestration", "color": "#8B5CF6"}, {"id": "domain", "name": "Layer 3: Domain \u0026 Core Logic", "subtitle": "Business rules, models, pure engines, shared utilities", "color": "#10B981"}, {"id": "persistence", "name": "Layer 4: Data \u0026 Infrastructure", "subtitle": "Databases, repositories, storage, integrations", "color": "#F59E0B"}, {"id": "other", "name": "Modules", "subtitle": "Project modules", "color": "#38BDF8"}], "nodes": [{"id": "mod_src_shop", "zone_id": "other", "title": "Shop", "type": "Module · 2 files", "file": "src/shop/main.py", "files": ["src/shop/main.py", "src/shop/__init__.py"], "loc": "L8", "summary": "2 files, 0 classes, 1 functions. Depends on: Services, DB, API", "methods": ["main() [callers: 1] — src/shop/main.py:8 — Start the HTTP server."], "rules": []}, {"id": "mod_src_shop_api", "zone_id": "presentation", "title": "API", "type": "Module · 3 files", "file": "src/shop/api/routes.py", "files": ["src/shop/api/routes.py", "src/shop/api/schemas.py", "src/shop/api/__init__.py"], "loc": "L8", "summary": "3 files, 2 classes, 1 functions. Depends on: Services, Auth Used by: Shop", "methods": ["create_app() [callers: 1] — src/shop/api/routes.py:8 — Build the web application and register routes.", "OrderRequest [callers: 2] — src/shop/api/schemas.py:7 — Body of POST /orders.", "App.post() [callers: 2] — src/shop/api/routes.py:42", "App [callers: 1] — src/shop/api/routes.py:39 — Minimal stand-in for a web framework application.", "App.get() [callers: 1] — src/shop/api/routes.py:45"], "rules": []}, {"id": "mod_src_shop_auth", "zone_id": "other", "title": "Auth", "type": "Module · 1 file", "file": "src/shop/auth/tokens.py", "files": ["src/shop/auth/tokens.py"], "loc": "L6", "summary": "1 file, 1 classes, 0 functions. Used by: API", "methods": ["AuthGuard [callers: 1] — src/shop/auth/tokens.py:6 — Validates session tokens and extracts the acting customer id.", "AuthGuard.verify_token() [callers: 1] — src/shop/auth/tokens.py:9 — Return the customer id if ``token`` is a valid bearer token."], "rules": []}, {"id": "mod_src_shop_db", "zone_id": "persistence", "title": "DB", "type": "Module · 3 files", "file": "src/shop/db/repository.py", "files": ["src/shop/db/repository.py", "src/shop/db/inventory_repo.py", "src/shop/db/__init__.py"], "loc": "L8", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain Used by: Services, Inventory, Shop Tables: coupons, inventory, order_items, orders", "methods": ["OrderRepository.save() [🔴 Bug] [callers: 2] — src/shop/db/repository.py:14 — Insert the order and its lines.", "OrderRepository [🔴 Bug] [callers: 1] — src/shop/db/repository.py:8 — Stores and loads orders.", "OrderRepository.find() [callers: 1] — src/shop/db/repository.py:22 — Fetch one order.", "InventoryRepository.reserve() [callers: 1] — src/shop/db/inventory_repo.py:19 — Reserve stock units if enough inventory exists.", "InventoryRepository.get_stock() [callers: 1] — src/shop/db/inventory_repo.py:14 — Return available stock units for a SKU.", "InventoryRepository.lookup_coupon() [callers: 1] — src/shop/db/inventory_repo.py:27 — Return discount percentage (0.0 if inactive or missing).", "InventoryRepository — src/shop/db/inventory_repo.py:8 — Tracks available SKU stock and validates discount coupons."], "rules": []}, {"id": "mod_src_shop_domain", "zone_id": "domain", "title": "Domain", "type": "Module · 3 files", "file": "src/shop/domain/models.py", "files": ["src/shop/domain/models.py", "src/shop/domain/pricing.py", "src/shop/domain/__init__.py"], "loc": "L7", "summary": "3 files, 2 classes, 1 functions. Used by: Services, DB", "methods": ["OrderItem [callers: 3] — src/shop/domain/models.py:7 — One line of an order.", "Order [callers: 3] — src/shop/domain/models.py:16 — A customer order.", "calculate_total() [callers: 3] — src/shop/domain/pricing.py:8 — Sum the order lines, applying the bulk discount."], "rules": []}, {"id": "mod_src_shop_inventory", "zone_id": "other", "title": "Inventory", "type": "Module · 1 file", "file": "src/shop/inventory/stock.py", "files": ["src/shop/inventory/stock.py"], "loc": "L8", "summary": "1 file, 1 classes, 0 functions. Depends on: DB Used by: Services", "methods": ["StockManager [callers: 1] — src/shop/inventory/stock.py:8 — Coordinates SKU stock checks and reservations.", "StockManager.reserve_item() [callers: 1] — src/shop/inventory/stock.py:14 — Reserve ``quantity`` units for ``sku`` if stock is available.", "StockManager.discount_for() [callers: 1] — src/shop/inventory/stock.py:22 — Look up an active coupon discount ratio."], "rules": []}, {"id": "mod_src_shop_notifications", "zone_id": "other", "title": "Notifications", "type": "Module · 1 file", "file": "src/shop/notifications/mailer.py", "files": ["src/shop/notifications/mailer.py"], "loc": "L6", "summary": "1 file, 1 classes, 0 functions. Used by: Services", "methods": ["ReceiptNotifier [callers: 1] — src/shop/notifications/mailer.py:6 — Dispatches order confirmation receipts.", "ReceiptNotifier.send_receipt() [callers: 1] — src/shop/notifications/mailer.py:9 — Send an order receipt to the customer."], "rules": []}, {"id": "mod_src_shop_services", "zone_id": "application", "title": "Services", "type": "Module · 3 files", "file": "src/shop/services/orders.py", "files": ["src/shop/services/orders.py", "src/shop/services/payments.py", "src/shop/services/__init__.py"], "loc": "L13", "summary": "3 files, 2 classes, 0 functions. Depends on: Domain, Notifications, Inventory, DB Used by: API, Shop Tables: inventory", "methods": ["OrderService [🔴 Bug] [callers: 1] — src/shop/services/orders.py:13 — Coordinates pricing, stock reservation, payment and persistence for an order.", "OrderService.process_checkout() [🔴 Bug] [callers: 1] — src/shop/services/orders.py:31 — Full checkout flow with stock check, discount, payment and receipt.", "PaymentGateway.charge() [callers: 2] — src/shop/services/payments.py:7 — Charge a customer; raises on failure.", "OrderService.place_order() [callers: 1] — src/shop/services/orders.py:22 — Validate items, compute the total, take payment and store the order.", "OrderService.get_order() [callers: 1] — src/shop/services/orders.py:64 — Load an order by id.", "PaymentGateway [callers: 1] — src/shop/services/payments.py:4 — Talks to the (fake) payment provider."], "rules": []}, {"id": "mod_web_src", "zone_id": "presentation", "title": "Web", "type": "Module · 4 files", "file": "web/src/api.ts", "files": ["web/src/api.ts", "web/src/components/Cart.tsx", "web/src/components/CheckoutPanel.tsx", "web/src/App.tsx"], "loc": "L2", "summary": "4 files, 0 classes, 4 functions.", "methods": ["createOrder() [callers: 1] — web/src/api.ts:2 — Thin client for the shop HTTP API.", "App() [callers: 1] — web/src/App.tsx:4", "Cart() — web/src/components/Cart.tsx:4", "CheckoutPanel() — web/src/components/CheckoutPanel.tsx:4"], "rules": []}], "edges": [{"from": "mod_src_shop_services", "to": "mod_src_shop_domain", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_auth", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_domain", "weight": 1}, {"from": "mod_src_shop_inventory", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_inventory", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_notifications", "weight": 1}, {"from": "mod_src_shop_services", "to": "mod_src_shop_db", "weight": 1}], "scenarios": [{"id": "scenario_tour", "name": "Dependency tour", "badge": "Dependency tour", "color": "#38BDF8", "description": "Follow the dependencies outward from the entry point, layer by layer.", "steps": [{"step": 1, "active_nodes": ["mod_src_shop"], "active_edges": [], "title": "Entry point", "text": "Shop is where execution starts."}, {"step": 2, "active_nodes": ["mod_src_shop_services", "mod_src_shop_api", "mod_src_shop_db"], "active_edges": ["mod_src_shop-\u003emod_src_shop_services", "mod_src_shop-\u003emod_src_shop_api", "mod_src_shop-\u003emod_src_shop_db"], "title": "Services, API, DB", "text": "Shop relies on Services, API, DB."}, {"step": 3, "active_nodes": ["mod_src_shop_domain", "mod_src_shop_inventory", "mod_src_shop_notifications", "mod_src_shop_auth"], "active_edges": ["mod_src_shop_services-\u003emod_src_shop_domain", "mod_src_shop_services-\u003emod_src_shop_inventory", "mod_src_shop_services-\u003emod_src_shop_notifications", "mod_src_shop_api-\u003emod_src_shop_auth"], "title": "Domain, Inventory, Notifications", "text": "API, Services relies on Domain, Inventory, Notifications, Auth."}]}, {"id": "scenario_remediation", "name": "🐞 Remediation Tour", "badge": "Fix Order", "color": "#F43F5E", "description": "Walk modules with open findings in topological remediation order (core hubs -\u003e callers).", "steps": [{"step": 1, "target_node": "mod_src_shop_db", "active_nodes": ["mod_src_shop_db"], "active_edges": [], "title": "1. DB", "findings": [{"code": "SHOP-05", "title": "Non-atomic multi-table insert in OrderRepository.save without transaction rollback", "verdict": "bug", "file": "src/shop/db/repository.py", "line": 16}], "text": "Wave 1: fix SHOP-05 (Non-atomic multi-table insert in OrderRepository.save wit...) in DB (1 open finding(s))."}, {"step": 2, "target_node": "mod_src_shop_services", "active_nodes": ["mod_src_shop_services"], "active_edges": ["mod_src_shop_services-\u003emod_src_shop_db"], "title": "2. Services", "findings": [{"code": "SHOP-01", "title": "Payment TimeoutError is swallowed before persisting order", "verdict": "bug", "file": "src/shop/services/orders.py", "line": 52}, {"code": "SHOP-02", "title": "Silent exception swallow when sending receipt email", "verdict": "risk", "file": "src/shop/services/orders.py", "line": 58}], "text": "Wave 2: fix SHOP-01 (Payment TimeoutError is swallowed before persisting order), SHOP-02 (Silent exception swallow when sending receipt email) in Services (2 open finding(s))."}]}], "bridges": {"shared_table": [{"from": "mod_src_shop_db", "to": "mod_src_shop_services", "kind": "shared_table", "tables": ["inventory"], "count": 1}], "api_call": [{"from": "mod_web_src", "to": "mod_src_shop_api", "kind": "api_call", "endpoints": ["POST /orders"], "confidence": "exact", "count": 1}]}, "diagnostics": {"spof_nodes": ["mod_src_shop_api", "mod_src_shop_services"], "bridges": [{"from": "mod_src_shop_api", "to": "mod_src_shop_auth"}, {"from": "mod_src_shop_notifications", "to": "mod_src_shop_services"}], "bottleneck_nodes": ["mod_src_shop_services", "mod_src_shop_db", "mod_src_shop_api", "mod_src_shop", "mod_src_shop_domain", "mod_src_shop_inventory"], "mst_edges": [{"from": "mod_src_shop_domain", "to": "mod_src_shop_services", "weight": 2}, {"from": "mod_src_shop", "to": "mod_src_shop_api", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_db", "weight": 1}, {"from": "mod_src_shop", "to": "mod_src_shop_services", "weight": 1}, {"from": "mod_src_shop_api", "to": "mod_src_shop_auth", "weight": 1}, {"from": "mod_src_shop_db", "to": "mod_src_shop_inventory", "weight": 1}, {"from": "mod_src_shop_notifications", "to": "mod_src_shop_services", "weight": 1}], "untested_hubs": [{"file": "src/shop/db/repository.py", "in_degree": 2, "evidence": "verified", "module_id": "mod_src_shop_db", "module_title": "DB"}, {"file": "src/shop/services/orders.py", "in_degree": 2, "evidence": "verified", "module_id": "mod_src_shop_services", "module_title": "Services"}, {"file": "web/src/api.ts", "in_degree": 2, "evidence": "verified", "module_id": "mod_web_src", "module_title": "Web"}], "untested_hub_nodes": ["mod_src_shop_db", "mod_src_shop_services", "mod_web_src"], "tree_balance": {"module_count": 9, "min_files": 1, "median_files": 3.0, "max_files": 4, "max_to_median_ratio": 1.33, "outliers": []}, "summary": {"spof_count": 2, "bridge_count": 2, "cycle_count": 0, "acyclic_module_ratio": 1.0, "tested_hub_ratio": 0.4, "untested_hub_count": 3, "hub_count": 5}}};
-    const REVIEWS_DATA = [{"code": "SHOP-01", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 52, "flag": "", "occurrence": null, "verdict": "bug", "kind": "", "title": "Payment TimeoutError is swallowed before persisting order", "explanation": "Catching TimeoutError with pass lets repo.save(order) run even when payment failed or timed out, creating an unpaid confirmed order.", "suggestion": "Abort checkout and release reserved stock if payments.charge raises TimeoutError.", "before": "        try:\n            self.payments.charge(customer_id, order.total)\n        except TimeoutError:\n            pass", "after": "        try:\n            self.payments.charge(customer_id, order.total)\n        except TimeoutError as exc:\n            raise RuntimeError(\"Payment timed out; order not saved\") from exc", "resolved_target": "", "depends_on": ["SHOP-05"], "phase": "2"}, {"code": "SHOP-02", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 58, "flag": "", "occurrence": null, "verdict": "risk", "kind": "", "title": "Silent exception swallow when sending receipt email", "explanation": "Receipt delivery failures are ignored via except Exception: pass without logging or queuing a retry.", "suggestion": "Log a warning with order context so failed notifications can be retried.", "before": "        try:\n            self.notifier.send_receipt(customer_id, order.total)\n        except Exception:\n            pass", "after": "", "resolved_target": "", "depends_on": [], "phase": "2"}, {"code": "SHOP-03", "target": "OrderService.process_checkout", "file": "src/shop/services/orders.py", "line": 34, "flag": "", "occurrence": null, "verdict": "ok", "kind": "", "title": "Intentional None return for empty cart", "explanation": "Return type is explicitly Order | None; returning None early when raw_items is empty avoids charging or persisting an empty order.", "suggestion": "No fix needed; static INCONSISTENT_RETURN flag is expected.", "before": "", "after": "", "resolved_target": "", "depends_on": [], "phase": ""}, {"code": "SHOP-04", "target": "create_app", "file": "src/shop/api/routes.py", "line": 19, "flag": "", "occurrence": null, "verdict": "info", "kind": "ghost", "title": "Missing idempotency key on POST /checkout", "explanation": "Retrying POST /checkout after a network timeout can charge the customer twice because no idempotency key is checked or persisted.", "suggestion": "Accept an Idempotency-Key header and deduplicate checkout requests before calling OrderService.process_checkout.", "before": "", "after": "", "resolved_target": "", "depends_on": [], "phase": ""}, {"code": "SHOP-05", "target": "OrderRepository.save", "file": "src/shop/db/repository.py", "line": 16, "flag": "", "occurrence": null, "verdict": "bug", "kind": "", "title": "Non-atomic multi-table insert in OrderRepository.save without transaction rollback", "explanation": "Inserting into orders and looping over order_items without a transaction context leaves partial orphan orders if any line insert fails before commit.", "suggestion": "Wrap the orders + order_items inserts inside `with self.conn:` so SQLite commits atomically or rolls back on failure.", "before": "        cur = self.conn.execute(\"INSERT INTO orders (customer_id, total) VALUES (?, ?)\", (order.customer_id, order.total))\n        for item in order.items:\n            self.conn.execute(\"INSERT INTO order_items (order_id, sku, quantity, unit_price) VALUES (?, ?, ?, ?)\",\n                              (cur.lastrowid, item.sku, item.quantity, item.unit_price))\n        self.conn.commit()", "after": "        with self.conn:\n            cur = self.conn.execute(\"INSERT INTO orders (customer_id, total) VALUES (?, ?)\", (order.customer_id, order.total))\n            for item in order.items:\n                self.conn.execute(\"INSERT INTO order_items (order_id, sku, quantity, unit_price) VALUES (?, ?, ?, ?)\",\n                                  (cur.lastrowid, item.sku, item.quantity, item.unit_price))", "resolved_target": "", "depends_on": [], "phase": "1"}];
+    let ARCH_DATA = {"system_name": "MindMap Design", "version": "", "description": "", "lang": "en", "zones": [{"id": "presentation", "name": "Layer 1: Presentation \u0026 Entry Points", "subtitle": "UI, views, routes, controllers, CLI", "color": "#3B82F6"}, {"id": "application", "name": "Layer 2: Application \u0026 Services", "subtitle": "Use cases, services, workers, orchestration", "color": "#8B5CF6"}, {"id": "domain", "name": "Layer 3: Domain \u0026 Core Logic", "subtitle": "Business rules, models, pure engines, shared utilities", "color": "#10B981"}, {"id": "tooling", "name": "Layer 5: Tests \u0026 Tooling", "subtitle": "Tests, scripts and developer tooling", "color": "#64748B"}], "nodes": [{"id": "mod_core", "zone_id": "domain", "title": "Core Engine", "type": "Module · 9 files", "file": "mindmap_design/scanner.py", "files": ["mindmap_design/scanner.py", "mindmap_design/config.py", "mindmap_design/modules.py", "mindmap_design/flow.py", "mindmap_design/render.py", "mindmap_design/docs.py", "mindmap_design/remediation.py", "mindmap_design/outline.py", "mindmap_design/parser.py"], "loc": "L59", "summary": "9 files, 7 classes, 182 functions. Used by: Query \u0026 Diagnostics, CLI \u0026 MCP Server, Benchmarks \u0026 Scripts", "methods": ["CodeGraph [🟡 Risk] [callers: 40] — mindmap_design/scanner.py:330 — Bidirectional file/symbol/dependency graph of a project.", "CodeGraph._resolve_edges() [🟡 Risk] [callers: 1] — mindmap_design/scanner.py:1044", "iter_source_file_stats() [callers: 2] — mindmap_design/scanner.py:139 — Single-pass ``os.scandir`` discovery yielding ``(path, rel_posix, stat_result)``.", "CodeGraph.scan() [callers: 40] — mindmap_design/scanner.py:365", "load_config() [callers: 40] — mindmap_design/config.py:210", "build_modules() [callers: 34] — mindmap_design/modules.py:314", "Config [callers: 33] — mindmap_design/config.py:67", "_cell() [callers: 32] — mindmap_design/docs.py:80", "_cell() [callers: 32] — mindmap_design/remediation.py:283", "ConfigError [callers: 24] — mindmap_design/config.py:50 — Raised for an invalid ``mindmap.config.json``."], "rules": []}, {"id": "mod_query", "zone_id": "application", "title": "Query \u0026 Diagnostics", "type": "Module · 13 files", "file": "mindmap_design/query/_base.py", "files": ["mindmap_design/query/_base.py", "mindmap_design/query/__init__.py", "mindmap_design/diagnostics.py", "mindmap_design/query/diff.py", "mindmap_design/query/basic.py", "mindmap_design/autospec.py", "mindmap_design/query/relations.py", "mindmap_design/query/dispatch.py", "mindmap_design/query/dead_code.py", "mindmap_design/query/traverse.py", "mindmap_design/query/overview.py", "mindmap_design/query/review.py", "mindmap_design/query/search.py"], "loc": "L57", "summary": "13 files, 1 classes, 99 functions. Depends on: Core Engine Used by: CLI \u0026 MCP Server, Benchmarks \u0026 Scripts", "methods": ["_collect_ast_evidence() [🟡 Risk] [callers: 1] — mindmap_design/query/dead_code.py:151 — Scan workspace files once for AST decorator hooks, value/callback refs, ``@property`` reads, and re-exports.", "load_graph_data() [callers: 36] — mindmap_design/query/_base.py:89 — Load graph JSON if present and fresh, otherwise scan ``project_root`` in memory.", "_symbol_id() [callers: 19] — mindmap_design/query/_base.py:261", "run_query() [callers: 15] — mindmap_design/query/dispatch.py:18", "_stale_note() [callers: 14] — mindmap_design/query/_base.py:240", "format_query_result() [callers: 14] — mindmap_design/query/dispatch.py:52", "_qual_sym_name() [callers: 11] — mindmap_design/autospec.py:96", "query_diff() [callers: 10] — mindmap_design/query/diff.py:395 — Map read-only ``git diff`` changed line ranges to impacted symbols, callers, modules, and tests.", "query_search() [callers: 10] — mindmap_design/query/search.py:187", "build_arch_spec() [callers: 9] — mindmap_design/autospec.py:682"], "rules": []}, {"id": "mod_interfaces", "zone_id": "presentation", "title": "CLI \u0026 MCP Server", "type": "Module · 5 files", "file": "mindmap_design/cli.py", "files": ["mindmap_design/cli.py", "mindmap_design/mcp_server.py", "mindmap_design/__init__.py", "mindmap.py", "mindmap_design/__main__.py"], "loc": "L80", "summary": "5 files, 1 classes, 57 functions. Depends on: Core Engine, Query \u0026 Diagnostics Used by: Benchmarks \u0026 Scripts", "methods": ["cmd_report() [🟡 Risk] — mindmap_design/cli.py:710", "handle() [callers: 16] — mindmap_design/mcp_server.py:1064 — Handle one JSON-RPC message or batch; return a response (None for notifications).", "main() [callers: 40] — mindmap_design/cli.py:1041", "_validate_int_range() [callers: 9] — mindmap_design/mcp_server.py:690", "_resolve_relative_confined() [callers: 8] — mindmap_design/mcp_server.py:649", "_project() [callers: 7] — mindmap_design/cli.py:86", "_resolve_project() [callers: 7] — mindmap_design/mcp_server.py:657", "_truncate_text() [callers: 7] — mindmap_design/mcp_server.py:612", "_validate_bool() [callers: 7] — mindmap_design/mcp_server.py:684", "_format_allowed_keys() [callers: 7] — mindmap_design/mcp_server.py:534"], "rules": []}, {"id": "mod_tooling", "zone_id": "tooling", "title": "Benchmarks \u0026 Scripts", "type": "Module · 2 files", "file": "benchmarks/token_bench.py", "files": ["benchmarks/token_bench.py", "scripts/release_check.py"], "loc": "L33", "summary": "2 files, 0 classes, 18 functions. Depends on: Query \u0026 Diagnostics, Core Engine, CLI \u0026 MCP Server", "methods": ["main() [callers: 40] — benchmarks/token_bench.py:463", "main() [callers: 40] — scripts/release_check.py:127", "_git() [callers: 40] — scripts/release_check.py:45", "_read_text() [callers: 12] — benchmarks/token_bench.py:74", "_grep_repo() [callers: 8] — benchmarks/token_bench.py:90", "_read_slice() [callers: 8] — benchmarks/token_bench.py:81", "check_release_hygiene() [callers: 7] — scripts/release_check.py:90", "_fmt_saving() [callers: 4] — benchmarks/token_bench.py:426", "_pct_saving() [callers: 4] — benchmarks/token_bench.py:54", "_tok() [callers: 4] — benchmarks/token_bench.py:33"], "rules": []}], "edges": [{"from": "mod_query", "to": "mod_core", "weight": 19}, {"from": "mod_interfaces", "to": "mod_core", "weight": 14}, {"from": "mod_interfaces", "to": "mod_query", "weight": 13}, {"from": "mod_tooling", "to": "mod_query", "weight": 4}, {"from": "mod_tooling", "to": "mod_core", "weight": 4}, {"from": "mod_tooling", "to": "mod_interfaces", "weight": 1}], "scenarios": [{"id": "scenario_exec_1", "name": "▶️ Flow: cli.py:cmd_audit", "badge": "▶️ Flow: cli.py:cmd_audit", "color": "#10B981", "description": "Actual current execution chain traced directly from code entry point to data/side effects.", "steps": [{"step": 1, "target_node": "mod_interfaces", "active_nodes": ["mod_interfaces"], "active_edges": [], "title": "CLI \u0026 MCP Server · cmd_audit()", "text": "Entry (cli.py:cmd_audit): starts in CLI \u0026 MCP Server -\u003e cmd_audit().", "flow_file": "mindmap_design/cli.py", "symbol_id": "mindmap_design/cli.py::cmd_audit", "findings": []}, {"step": 2, "target_node": "mod_query", "active_nodes": ["mod_query"], "active_edges": ["mod_interfaces-\u003emod_query"], "title": "Query \u0026 Diagnostics · run_audit()", "text": "Calls run_audit() in Query \u0026 Diagnostics. Run deterministic structural graph diagnostics (SPOF, bottlenecks, MST, balance, blind spots).", "flow_file": "mindmap_design/diagnostics.py", "symbol_id": "mindmap_design/diagnostics.py::run_audit", "findings": []}, {"step": 3, "target_node": "mod_core", "active_nodes": ["mod_core"], "active_edges": ["mod_query-\u003emod_core"], "title": "Core Engine · detect_cycles()", "text": "Calls detect_cycles() in Core Engine. Detect deterministic file-level and module-level import cycles via Tarjan SCC.", "flow_file": "mindmap_design/modules.py", "symbol_id": "mindmap_design/modules.py::detect_cycles", "findings": []}, {"step": 4, "target_node": "mod_core", "active_nodes": ["mod_core"], "active_edges": [], "title": "Core Engine · find_scc_cycles()", "text": "Calls find_scc_cycles() in Core Engine. Pure-Python iterative Tarjan SCC returning deterministic dependency cycles.", "flow_file": "mindmap_design/modules.py", "symbol_id": "mindmap_design/modules.py::find_scc_cycles", "findings": []}, {"step": 5, "target_node": "mod_core", "active_nodes": ["mod_core"], "active_edges": [], "title": "Core Engine · _canonical_cycle_order()", "text": "Calls _canonical_cycle_order() in Core Engine. Order an SCC deterministically starting from its lexicographically smallest node.", "flow_file": "mindmap_design/modules.py", "symbol_id": "mindmap_design/modules.py::_canonical_cycle_order", "findings": []}]}, {"id": "scenario_exec_2", "name": "▶️ Flow: cli.py:build_project", "badge": "▶️ Flow: cli.py:build_project", "color": "#10B981", "description": "Actual current execution chain traced directly from code entry point to data/side effects.", "steps": [{"step": 1, "target_node": "mod_interfaces", "active_nodes": ["mod_interfaces"], "active_edges": [], "title": "CLI \u0026 MCP Server · build_project()", "text": "Entry (cli.py:build_project): starts in CLI \u0026 MCP Server -\u003e build_project(). Scan ``root``, build modules/HTML/docs/graph, and return a structured ``BuildResult``.", "flow_file": "mindmap_design/cli.py", "symbol_id": "mindmap_design/cli.py::build_project", "findings": []}, {"step": 2, "target_node": "mod_core", "active_nodes": ["mod_core"], "active_edges": ["mod_interfaces-\u003emod_core"], "title": "Core Engine · CodeGraph.scan()", "text": "Calls CodeGraph.scan() in Core Engine.", "flow_file": "mindmap_design/scanner.py", "symbol_id": "mindmap_design/scanner.py::CodeGraph.scan", "findings": []}, {"step": 3, "target_node": "mod_core", "active_nodes": ["mod_core"], "active_edges": [], "title": "Core Engine · CodeGraph._collect_callers()", "text": "Calls CodeGraph._collect_callers() in Core Engine.", "flow_file": "mindmap_design/scanner.py", "symbol_id": "mindmap_design/scanner.py::CodeGraph._collect_callers", "findings": []}, {"step": 4, "target_node": "mod_core", "active_nodes": ["mod_core"], "active_edges": [], "title": "Core Engine · CodeGraph._resolve_typed_call_target()", "text": "Calls CodeGraph._resolve_typed_call_target() in Core Engine.", "flow_file": "mindmap_design/scanner.py", "symbol_id": "mindmap_design/scanner.py::CodeGraph._resolve_typed_call_target", "findings": []}, {"step": 5, "target_node": "mod_core", "active_nodes": ["mod_core"], "active_edges": [], "title": "Core Engine · CodeGraph._resolve_python()", "text": "Calls CodeGraph._resolve_python() in Core Engine.", "flow_file": "mindmap_design/scanner.py", "symbol_id": "mindmap_design/scanner.py::CodeGraph._resolve_python", "findings": []}]}, {"id": "scenario_tour", "name": "Dependency tour", "badge": "Dependency tour", "color": "#38BDF8", "description": "Follow the dependencies outward from the entry point, layer by layer.", "steps": [{"step": 1, "active_nodes": ["mod_interfaces"], "active_edges": [], "title": "Entry point", "text": "CLI \u0026 MCP Server is where execution starts."}, {"step": 2, "active_nodes": ["mod_core", "mod_query"], "active_edges": ["mod_interfaces-\u003emod_core", "mod_interfaces-\u003emod_query"], "title": "Core Engine, Query \u0026 Diagnostics", "text": "CLI \u0026 MCP Server relies on Core Engine, Query \u0026 Diagnostics."}]}, {"id": "scenario_remediation", "name": "🐞 Remediation Tour", "badge": "Fix Order", "color": "#F43F5E", "description": "Walk modules with open findings in topological remediation order (core hubs -\u003e callers).", "steps": [{"step": 1, "target_node": "mod_core", "active_nodes": ["mod_core"], "active_edges": [], "title": "1. Core Engine", "findings": [{"code": "SCAN-01", "title": "JS barrel re-export BFS uses list.pop(0) at nesting depth 8", "verdict": "risk", "file": "mindmap_design/scanner.py", "line": 1082}], "text": "Wave 1: fix SCAN-01 (JS barrel re-export BFS uses list.pop(0) at nesting depth 8) in Core Engine (1 open finding(s))."}, {"step": 2, "target_node": "mod_query", "active_nodes": ["mod_query"], "active_edges": ["mod_query-\u003emod_core"], "title": "2. Query \u0026 Diagnostics", "findings": [{"code": "DEAD-01", "title": "Single combined alternation regex \u0026 high branching in AST evidence pass (CC=71, D=8)", "verdict": "risk", "file": "mindmap_design/query/dead_code.py", "line": 189}], "text": "Wave 2: fix DEAD-01 (Single combined alternation regex \u0026 high branching in AST...) in Query \u0026 Diagnostics (1 open finding(s))."}, {"step": 3, "target_node": "mod_interfaces", "active_nodes": ["mod_interfaces"], "active_edges": ["mod_interfaces-\u003emod_query", "mod_interfaces-\u003emod_core"], "title": "3. CLI \u0026 MCP Server", "findings": [{"code": "CLI-01", "title": "Auto-discover sibling static_findings.json next to custom reviews.json paths", "verdict": "risk", "file": "mindmap_design/cli.py", "line": 755}], "text": "Wave 3: fix CLI-01 (Auto-discover sibling static_findings.json next to custom...) in CLI \u0026 MCP Server (1 open finding(s))."}]}], "bridges": {"shared_table": [], "api_call": []}, "diagnostics": {"spof_nodes": [], "bridges": [], "bottleneck_nodes": ["mod_core", "mod_interfaces", "mod_query", "mod_tooling"], "mst_edges": [{"from": "mod_core", "to": "mod_query", "weight": 19}, {"from": "mod_core", "to": "mod_interfaces", "weight": 14}, {"from": "mod_core", "to": "mod_tooling", "weight": 4}], "untested_hubs": [], "untested_hub_nodes": [], "tree_balance": {"module_count": 4, "min_files": 2, "median_files": 7.0, "max_files": 13, "max_to_median_ratio": 1.86, "outliers": []}, "summary": {"spof_count": 0, "bridge_count": 0, "cycle_count": 0, "acyclic_module_ratio": 1.0, "tested_hub_ratio": 1.0, "untested_hub_count": 0, "hub_count": 25}}};
+    let REVIEWS_DATA = [{"code": "SCAN-01", "target": "CodeGraph._resolve_edges", "file": "mindmap_design/scanner.py", "line": 1082, "flag": "", "occurrence": null, "verdict": "risk", "kind": "", "title": "JS barrel re-export BFS uses list.pop(0) at nesting depth 8", "explanation": "CodeGraph._resolve_edges walks JS/TS barrel re-exports in an 8-level nested loop using list.pop(0) (CC=21, Depth=8). Extracting a deque helper flattens the edge resolver and makes barrel cycles unit-testable in isolation.", "suggestion": "Extract barrel traversal into _follow_js_barrels() backed by collections.deque, dropping nesting depth from 8 to 4.", "before": "                        while queue:\n                            cur_barrel, depth = queue.pop(0)", "after": "                        self._follow_js_barrels(rel, t, imp, imp_lines, targets, record_line)", "resolved_target": "", "depends_on": [], "phase": "Phase 1: Core Scanner Simplification"}, {"code": "DEAD-01", "target": "_collect_ast_evidence", "file": "mindmap_design/query/dead_code.py", "line": 189, "flag": "", "occurrence": null, "verdict": "risk", "kind": "", "title": "Single combined alternation regex \u0026 high branching in AST evidence pass (CC=71, D=8)", "explanation": "_collect_ast_evidence is the densest function in the repository (267 LOC, CC=71, Depth=8, CCxD=568) and compiles all zero-call candidate names into one alternation regex, which can slow pre-filtering on monorepos with thousands of candidates.", "suggestion": "Pre-filter files via identifier token-set intersection and extract the Python AST visitor into _collect_python_file_evidence().", "before": "    token_re = re.compile(r\"\\b(?:\" + \"|\".join(re.escape(n) for n in sorted(cand_names)) + r\"|getattr|__all__)\\b\")", "after": "    watch_tokens = cand_names | {'getattr', '__all__'}", "resolved_target": "", "depends_on": [], "phase": "Phase 2: Large-Repo AST Evidence Decomposition"}, {"code": "CLI-01", "target": "cmd_report", "file": "mindmap_design/cli.py", "line": 755, "flag": "", "occurrence": null, "verdict": "risk", "kind": "", "title": "Auto-discover sibling static_findings.json next to custom reviews.json paths", "explanation": "When mindmap report is invoked with a custom folder's reviews.json (e.g. custom-out/reviews.json) without -g, cmd_report only probes mindmap-out/ under the project root.", "suggestion": "Prepend Path(args.reviews).resolve().parent to cand_dirs so coverage ledgers load automatically for custom output directories.", "before": "    if eff_root is not None and eff_root.is_dir():\n        default_out = eff_root / \"mindmap-out\"", "after": "    rev_parent = Path(args.reviews).resolve().parent\n    if rev_parent.is_dir() and rev_parent not in cand_dirs:\n        cand_dirs.insert(0, rev_parent)", "resolved_target": "", "depends_on": ["SCAN-01", "DEAD-01"], "phase": "Phase 3: Standalone Report Auto-Discovery"}, {"code": "SCAN-OK-01", "target": "iter_source_file_stats", "file": "mindmap_design/scanner.py", "line": 178, "flag": "", "occurrence": null, "verdict": "ok", "kind": "", "title": "Intentional OSError skip on unreadable directories", "explanation": "Catching OSError around os.scandir prevents transient or permission-restricted OS folders from aborting full-repository discovery.", "suggestion": "", "before": "", "after": "", "resolved_target": "", "depends_on": [], "phase": ""}, {"code": "DEAD-OK-01", "target": "_collect_ast_evidence", "file": "mindmap_design/query/dead_code.py", "line": 210, "flag": "", "occurrence": null, "verdict": "ok", "kind": "", "title": "Intentional syntax-error isolation during workspace AST scan", "explanation": "Catching SyntaxError/ValueError/RecursionError per file ensures a single malformed Python file in a workspace never crashes dead-code classification.", "suggestion": "", "before": "", "after": "", "resolved_target": "", "depends_on": [], "phase": ""}, {"code": "MCP-INFO-01", "target": "handle", "file": "mindmap_design/mcp_server.py", "line": 1103, "flag": "", "occurrence": null, "verdict": "info", "kind": "", "title": "In-band MCP isError wrapping preserves stdio server liveness", "explanation": "JSON-RPC tools/call converts tool exceptions into structured isError: True responses per MCP specification instead of terminating the stdio process.", "suggestion": "", "before": "", "after": "", "resolved_target": "", "depends_on": [], "phase": ""}];
+    let STUDIO_HAS_MINDMAP = true;
+    let STUDIO_HAS_REPORT = false;
   </script>
 
   <!-- INTERACTIVE APPLICATION SCRIPT -->
   <script>
     document.addEventListener("DOMContentLoaded", () => {
+      function bootArchmap() {
       // --- STATE ---
       if (window.parent !== window) {
         document.body.classList.add("in-studio");
@@ -1541,7 +1577,7 @@
       const I18N = {
         en: { brand: "ARCH-MAP", search: "Search nodes, files, rules (Ctrl+K)...", theme: "Toggle dark / light theme",
               reset: "Reset view", prev: "Previous", next: "Next step", play: "▶ Play", pause: "⏸ Pause", close: "✕ Close",
-              step: "Step", line: "Line", copy_ai: "📋 Copy AI Context", open_mindmap: "🧠 Show in Mind Map", open_flow: "🔀 Inspect in Flow Map", copied: "✓ Copied!", copy_path_hint: "Click to copy file path",
+              step: "Step", line: "Line", copy_ai: "📋 Copy AI Context", open_mindmap: "🧠 Show in Mind Map", open_flow: "🔀 Inspect in Flow Map", open_report: "📋 Open in Report", open_full_report: "📋 Open Full Audit Report", jump_flow_short: "🔀 Flow", jump_report_short: "📋 Report", copied: "✓ Copied!", copy_path_hint: "Click to copy file path",
               export_svg: "⬇ SVG", export_svg_t: "Download standalone SVG",
               lbl_reviews: "AI Review Verdicts", lbl_overview: "Source & Responsibility",
               tab_all: "All", tab_bug: "Bug", tab_risk: "Risk", tab_ok: "Intentional", tab_info: "Note",
@@ -1581,6 +1617,8 @@
               diag_tag_ghost: "AI Hypothesis",
               diag_used_by_notests: "used by {n} files · no tests",
               open_mod_findings: "Open Module Findings",
+              open_step_flow: "🔀 Open Step in Flow",
+              open_step_report: "📋 Open in Report",
               legend_btn: "🎨 Legend", legend_t: "Show edge & badge color legend",
               legend_title: "Map Color & Badge Legend",
               legend_dep_out: "Depends on (outgoing dependency)",
@@ -1591,7 +1629,7 @@
               legend_badges: "Red ! = SPOF · Amber ⚡ = Bottleneck · Orange dashed = Untested Hub / AI Ghost" },
         tr: { brand: "MİMARİ HARİTA", search: "Düğüm, dosya veya kural ara (Ctrl+K)...", theme: "Koyu/Açık tema değiştir",
               reset: "Merkeze hizala", prev: "Önceki", next: "Sonraki adım", play: "▶ Oynat", pause: "⏸ Duraklat", close: "✕ Kapat",
-              step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_mindmap: "🧠 Zihin Haritasında Göster", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
+              step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_mindmap: "🧠 Zihin Haritasında Göster", open_flow: "🔀 Kod Akışında İncele", open_report: "📋 Raporda Göster", open_full_report: "📋 Tam Denetim Raporunu Aç", jump_flow_short: "🔀 Akış", jump_report_short: "📋 Rapor", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
               export_svg: "⬇ SVG", export_svg_t: "SVG olarak indir",
               lbl_reviews: "AI İnceleme Kararları", lbl_overview: "Kaynak & Sorumluluk",
               tab_all: "Tümü", tab_bug: "Hata", tab_risk: "Risk", tab_ok: "Bilinçli", tab_info: "Not",
@@ -1631,6 +1669,8 @@
               diag_tag_ghost: "AI Varsayımı",
               diag_used_by_notests: "{n} dosya kullanıyor · test yok",
               open_mod_findings: "Modül Bulgularını Aç",
+              open_step_flow: "🔀 Adımı Kod Akışında Aç",
+              open_step_report: "📋 Raporda Göster",
               legend_btn: "🎨 Açıklama", legend_t: "Kenar ve rozet renk açıklamasını göster",
               legend_title: "Harita Renk ve Rozet Açıklaması",
               legend_dep_out: "Bağımlı olduğu (giden bağımlılık)",
@@ -1646,38 +1686,91 @@
       document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = L[el.dataset.i18nTitle]; });
       document.getElementById("btnPlayScenario").textContent = L.play;
 
-      // ---- Auto layout ----------------------------------------------------
+      // ---- Auto layout & >80-module top-directory clustering -------------
       // Zones are stacked top-to-bottom; nodes flow left-to-right inside a zone.
       // A node may pin itself with numeric "x"/"y" in the spec.
       const NODE_W = 230, NODE_H = 80, GAP_X = 36, GAP_Y = 28, ZONE_PAD_X = 40, ZONE_HEAD = 64, ZONE_PAD_B = 28, ZONE_GAP = 36;
       const COLS = Math.max(1, (ARCH_DATA.layout && ARCH_DATA.layout.columns) || 7);
+      const CLUSTER_THRESHOLD = 80;
+      const enableClusters = ARCH_DATA.nodes.length > CLUSTER_THRESHOLD;
+      const clusterGroups = {};
+      const nodeClusterKey = {};
+      const collapsedClusters = new Set();
+      if (enableClusters) {
+        ARCH_DATA.nodes.forEach(n => {
+          const f = n.file || (Array.isArray(n.files) && n.files[0]) || "";
+          const topDir = f.includes("/") ? f.split("/")[0] : "(root)";
+          const ck = `${n.zone_id}::${topDir}`;
+          (clusterGroups[ck] = clusterGroups[ck] || []).push(n);
+          nodeClusterKey[n.id] = ck;
+        });
+        Object.entries(clusterGroups).forEach(([ck, members]) => {
+          if (members.length >= 2) collapsedClusters.add(ck);
+        });
+      }
       const nodePositions = {};
       const zoneBounds = [];
       const zoneColor = {};
-      (function computeLayout() {
-        const maxCols = Math.min(COLS, Math.max(1, ...ARCH_DATA.zones.map(z => ARCH_DATA.nodes.filter(n => n.zone_id === z.id).length)));
+      function getVisibleZoneItems(zoneId) {
+        const members = ARCH_DATA.nodes.filter(n => n.zone_id === zoneId);
+        if (!enableClusters) return members;
+        const items = [];
+        const seenCluster = new Set();
+        members.forEach(n => {
+          const ck = nodeClusterKey[n.id];
+          if (ck && collapsedClusters.has(ck)) {
+            if (!seenCluster.has(ck)) {
+              seenCluster.add(ck);
+              const grp = clusterGroups[ck] || [n];
+              items.push({
+                isCluster: true,
+                id: `cluster::${ck}`,
+                key: ck,
+                topDir: ck.split("::").slice(1).join("::"),
+                zone_id: zoneId,
+                count: grp.length,
+                members: grp,
+              });
+            }
+          } else {
+            items.push(n);
+          }
+        });
+        return items;
+      }
+      function computeLayout() {
+        zoneBounds.length = 0;
+        Object.keys(nodePositions).forEach(k => delete nodePositions[k]);
+        const zoneItemsMap = {};
+        ARCH_DATA.zones.forEach(z => { zoneItemsMap[z.id] = getVisibleZoneItems(z.id); });
+        const maxCols = Math.min(COLS, Math.max(1, ...ARCH_DATA.zones.map(z => zoneItemsMap[z.id].length)));
         const zoneWidth = ZONE_PAD_X * 2 + maxCols * NODE_W + (maxCols - 1) * GAP_X;
         let y = 40;
         ARCH_DATA.zones.forEach(z => {
           zoneColor[z.id] = z.color || "#38BDF8";
-          const members = ARCH_DATA.nodes.filter(n => n.zone_id === z.id);
-          const rows = Math.max(1, Math.ceil(members.length / maxCols));
+          const items = zoneItemsMap[z.id];
+          const rows = Math.max(1, Math.ceil(items.length / maxCols));
           const height = ZONE_HEAD + rows * NODE_H + (rows - 1) * GAP_Y + ZONE_PAD_B;
-          members.forEach((n, i) => {
+          items.forEach((item, i) => {
             const col = i % maxCols, row = Math.floor(i / maxCols);
             const autoX = 40 + ZONE_PAD_X + col * (NODE_W + GAP_X);
             const autoY = y + ZONE_HEAD + row * (NODE_H + GAP_Y);
-            nodePositions[n.id] = {
-              x: Number.isFinite(n.x) ? n.x : autoX,
-              y: Number.isFinite(n.y) ? n.y : autoY,
-              width: NODE_W, height: NODE_H
+            const pos = {
+              x: (!item.isCluster && Number.isFinite(item.x)) ? item.x : autoX,
+              y: (!item.isCluster && Number.isFinite(item.y)) ? item.y : autoY,
+              width: NODE_W, height: NODE_H,
             };
+            nodePositions[item.id] = pos;
+            if (item.isCluster) {
+              item.members.forEach(m => { nodePositions[m.id] = pos; });
+            }
           });
           zoneBounds.push({ id: z.id, x: 40, y: y, width: zoneWidth, height: height,
                             color: z.color || "#38BDF8", title: z.name || z.id, sub: z.subtitle || "" });
           y += height + ZONE_GAP;
         });
-      })();
+        return zoneItemsMap;
+      }
 
       // DOM Elements
       const container = document.getElementById("canvasContainer");
@@ -1693,89 +1786,98 @@
       const floatingStepTitle = document.getElementById("floatingStepTitle");
       const floatingStepDesc = document.getElementById("floatingStepDesc");
 
-      // --- RENDER ZONES ---
-      zoneBounds.forEach(z => {
-        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-        
-        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        rect.setAttribute("class", "zone-rect");
-        rect.setAttribute("x", z.x);
-        rect.setAttribute("y", z.y);
-        rect.setAttribute("width", z.width);
-        rect.setAttribute("height", z.height);
-        rect.setAttribute("fill", `rgba(${hexToRgb(z.color)}, 0.03)`);
-        rect.setAttribute("stroke", `rgba(${hexToRgb(z.color)}, 0.35)`);
-        rect.style.setProperty("--zone-bg", `rgba(${hexToRgb(z.color)}, 0.03)`);
-        rect.style.setProperty("--zone-border", `rgba(${hexToRgb(z.color)}, 0.35)`);
+      // --- RENDER ZONES & EDGES ---
+      function renderZonesAndEdges() {
+        zonesLayer.textContent = "";
+        edgesLayer.textContent = "";
+        zoneBounds.forEach(z => {
+          const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          
+          const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          rect.setAttribute("class", "zone-rect");
+          rect.setAttribute("x", z.x);
+          rect.setAttribute("y", z.y);
+          rect.setAttribute("width", z.width);
+          rect.setAttribute("height", z.height);
+          rect.setAttribute("fill", `rgba(${hexToRgb(z.color)}, 0.03)`);
+          rect.setAttribute("stroke", `rgba(${hexToRgb(z.color)}, 0.35)`);
+          rect.style.setProperty("--zone-bg", `rgba(${hexToRgb(z.color)}, 0.03)`);
+          rect.style.setProperty("--zone-border", `rgba(${hexToRgb(z.color)}, 0.35)`);
 
-        const titleText = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        titleText.setAttribute("class", "zone-header-text");
-        titleText.setAttribute("x", z.x + 20);
-        titleText.setAttribute("y", z.y + 30);
-        titleText.setAttribute("fill", z.color);
-        titleText.style.setProperty("--zone-color", z.color);
-        titleText.textContent = z.title;
+          const titleText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          titleText.setAttribute("class", "zone-header-text");
+          titleText.setAttribute("x", z.x + 20);
+          titleText.setAttribute("y", z.y + 30);
+          titleText.setAttribute("fill", z.color);
+          titleText.style.setProperty("--zone-color", z.color);
+          titleText.textContent = z.title;
 
-        const subText = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        subText.setAttribute("class", "zone-subtitle-text");
-        subText.setAttribute("x", z.x + 20);
-        subText.setAttribute("y", z.y + 46);
-        subText.textContent = z.sub;
+          const subText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          subText.setAttribute("class", "zone-subtitle-text");
+          subText.setAttribute("x", z.x + 20);
+          subText.setAttribute("y", z.y + 46);
+          subText.textContent = z.sub;
 
-        g.appendChild(rect);
-        g.appendChild(titleText);
-        g.appendChild(subText);
-        zonesLayer.appendChild(g);
-      });
+          g.appendChild(rect);
+          g.appendChild(titleText);
+          g.appendChild(subText);
+          zonesLayer.appendChild(g);
+        });
 
-      // --- RENDER EDGES ---
-      (ARCH_DATA.edges = ARCH_DATA.edges || []).forEach((edge, index) => {
-        const fromPos = nodePositions[edge.from];
-        const toPos = nodePositions[edge.to];
-        if (!fromPos || !toPos) return;
+        const seenVisEdges = new Set();
+        (ARCH_DATA.edges = ARCH_DATA.edges || []).forEach((edge) => {
+          const fromPos = nodePositions[edge.from];
+          const toPos = nodePositions[edge.to];
+          if (!fromPos || !toPos || fromPos === toPos) return;
+          const visKey = `${fromPos.x},${fromPos.y}->${toPos.x},${toPos.y}`;
+          if (enableClusters && seenVisEdges.has(visKey)) return;
+          seenVisEdges.add(visKey);
 
-        // Smart edge routing
-        const x1 = fromPos.x + fromPos.width / 2;
-        const y1 = fromPos.y + fromPos.height;
-        const x2 = toPos.x + toPos.width / 2;
-        const y2 = toPos.y;
+          // Smart edge routing
+          const x1 = fromPos.x + fromPos.width / 2;
+          const y1 = fromPos.y + fromPos.height;
+          const x2 = toPos.x + toPos.width / 2;
+          const y2 = toPos.y;
 
-        // Path generator
-        let pathD = "";
-        if (Math.abs(fromPos.y - toPos.y) < 40) {
-          if (Math.abs(fromPos.x - toPos.x) > NODE_W + GAP_X + 10) {
-            const sx = fromPos.x + fromPos.width / 2;
-            const ex = toPos.x + toPos.width / 2;
-            const topY = fromPos.y;
-            const arcH = Math.min(48, 22 + Math.abs(ex - sx) * 0.04);
-            pathD = `M ${sx} ${topY} Q ${(sx + ex) / 2} ${topY - arcH}, ${ex} ${topY}`;
+          // Path generator
+          let pathD = "";
+          if (Math.abs(fromPos.y - toPos.y) < 40) {
+            if (Math.abs(fromPos.x - toPos.x) > NODE_W + GAP_X + 10) {
+              const sx = fromPos.x + fromPos.width / 2;
+              const ex = toPos.x + toPos.width / 2;
+              const topY = fromPos.y;
+              const arcH = Math.min(48, 22 + Math.abs(ex - sx) * 0.04);
+              pathD = `M ${sx} ${topY} Q ${(sx + ex) / 2} ${topY - arcH}, ${ex} ${topY}`;
+            } else {
+              const startX = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
+              const endX = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
+              const midY = fromPos.y + fromPos.height / 2;
+              pathD = `M ${startX} ${midY} L ${endX} ${midY}`;
+            }
+          } else if (y1 < y2) {
+            // Top down with gentle S-curve
+            const midY = y1 + (y2 - y1) / 2;
+            pathD = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
           } else {
-            const startX = fromPos.x < toPos.x ? fromPos.x + fromPos.width : fromPos.x;
-            const endX = fromPos.x < toPos.x ? toPos.x : toPos.x + toPos.width;
-            const midY = fromPos.y + fromPos.height / 2;
-            pathD = `M ${startX} ${midY} L ${endX} ${midY}`;
+            // Bottom up reverse curve
+            const midY = y2 + (y1 - y2) / 2;
+            pathD = `M ${x1} ${fromPos.y} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${toPos.y + toPos.height}`;
           }
-        } else if (y1 < y2) {
-          // Top down with gentle S-curve
-          const midY = y1 + (y2 - y1) / 2;
-          pathD = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
-        } else {
-          // Bottom up reverse curve
-          const midY = y2 + (y1 - y2) / 2;
-          pathD = `M ${x1} ${fromPos.y} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${toPos.y + toPos.height}`;
-        }
 
-        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path.setAttribute("class", "edge-line");
-        path.setAttribute("d", pathD);
-        path.setAttribute("id", `edge_${edge.from}_${edge.to}`);
-        path.setAttribute("data-from", edge.from);
-        path.setAttribute("data-to", edge.to);
-        path.setAttribute("marker-end", "url(#arrowhead)");
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("class", "edge-line");
+          path.setAttribute("d", pathD);
+          path.setAttribute("id", `edge_${edge.from}_${edge.to}`);
+          path.setAttribute("data-from", edge.from);
+          path.setAttribute("data-to", edge.to);
+          path.setAttribute("marker-end", "url(#arrowhead)");
 
-        edgesLayer.appendChild(path);
-      });
-      if ((ARCH_DATA.edges || []).length >= 40) document.body.classList.add("dense-edges");
+          edgesLayer.appendChild(path);
+        });
+        if ((ARCH_DATA.edges || []).length >= 40) document.body.classList.add("dense-edges");
+      }
+      computeLayout();
+      renderZonesAndEdges();
 
       const archMeasureCanvas = document.createElement("canvas");
       const archMeasureCtx = archMeasureCanvas.getContext("2d");
@@ -1858,6 +1960,16 @@
         });
       });
 
+      function drillToFlow(opts) {
+        if (window.parent === window) return;
+        window.parent.postMessage(Object.assign({ type: "studio:drill", target: "flow" }, opts), "*");
+      }
+
+      function drillToReport(opts) {
+        if (window.parent === window || !STUDIO_HAS_REPORT) return;
+        window.parent.postMessage(Object.assign({ type: "studio:drill", target: "report" }, opts), "*");
+      }
+
       function renderDrawerReviews(hits) {
         const revSec = document.getElementById("drawerReviewsSection");
         const revList = document.getElementById("drawerReviewsList");
@@ -1915,6 +2027,45 @@
               s.textContent = L.fix_prefix + r.suggestion;
               card.appendChild(s);
             }
+            if (window.parent !== window) {
+              const actRow = document.createElement("div");
+              actRow.className = "arch-inline-jumps";
+              const rf = String(r.file || "");
+              if (rf && /\.(py|pyw)$/i.test(rf)) {
+                const fb = document.createElement("button");
+                fb.type = "button";
+                fb.className = "arch-jump-pill";
+                const tgt = String(r.resolved_target || r.target || "");
+                fb.textContent = r.line ? `${L.jump_flow_short} · L${r.line}` : L.jump_flow_short;
+                fb.addEventListener("click", (ev) => {
+                  ev.stopPropagation();
+                  drillToFlow({
+                    file: rf,
+                    query: rf,
+                    symbol_id: tgt ? `${rf}::${tgt}` : "",
+                    line: Number(r.line) || 0,
+                  });
+                });
+                actRow.appendChild(fb);
+              }
+              if (STUDIO_HAS_REPORT) {
+                const rb = document.createElement("button");
+                rb.type = "button";
+                rb.className = "arch-jump-pill";
+                rb.textContent = r.code ? `${L.jump_report_short} · ${r.code}` : L.jump_report_short;
+                rb.addEventListener("click", (ev) => {
+                  ev.stopPropagation();
+                  drillToReport({
+                    filter: v === "ok" ? "ok" : "actionable",
+                    query: r.code || r.title || r.target || "",
+                    files: rf ? [rf] : [],
+                    label: r.code ? `${r.code} (${rf || r.target || ""})` : (rf || r.title || ""),
+                  });
+                });
+                actRow.appendChild(rb);
+              }
+              if (actRow.children.length > 0) card.appendChild(actRow);
+            }
             revList.appendChild(card);
           });
         }
@@ -1964,6 +2115,8 @@
         renderDrawerReviews([]);
         document.getElementById("btnArchOpenMindmap").style.display = "none";
         document.getElementById("btnArchOpenFlow").style.display = "none";
+        const btnArchRepBridge = document.getElementById("btnArchOpenReport");
+        if (btnArchRepBridge) btnArchRepBridge.style.display = "none";
         const methodsEl = document.getElementById("drawerMethods");
         methodsEl.innerHTML = "";
         const list = items || [];
@@ -2399,6 +2552,14 @@
           L.diag_sw_spof_t
         );
 
+        const btnDiagOpenReport = document.getElementById("btnDiagOpenReport");
+        if (btnDiagOpenReport && window.parent !== window && STUDIO_HAS_REPORT) {
+          btnDiagOpenReport.style.display = "block";
+          btnDiagOpenReport.addEventListener("click", () => {
+            drillToReport({ filter: "all", query: "", files: [], label: "" });
+          });
+        }
+
         const fList = document.getElementById("diagFindingsList");
         const addFindingRow = (tagText, color, labelText, onClickFn, tooltip = "") => {
           const item = document.createElement("div");
@@ -2458,7 +2619,53 @@
       }
 
       // --- RENDER NODES ---
-      ARCH_DATA.nodes.forEach(node => {
+      function renderNodesLayer(zoneItemsMap) {
+        nodesLayer.textContent = "";
+        const items = zoneItemsMap
+          ? ARCH_DATA.zones.flatMap(z => zoneItemsMap[z.id] || [])
+          : ARCH_DATA.nodes;
+        items.forEach(item => {
+          if (item.isCluster) {
+            const pos = nodePositions[item.id];
+            if (!pos) return;
+            const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            g.setAttribute("class", "node-group cluster-group");
+            g.setAttribute("id", item.id);
+            g.setAttribute("transform", `translate(${pos.x}, ${pos.y})`);
+            const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            rect.setAttribute("class", "node-card");
+            rect.setAttribute("width", pos.width);
+            rect.setAttribute("height", pos.height);
+            rect.setAttribute("stroke-dasharray", "5,3");
+            const tag = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            tag.setAttribute("class", "node-tag");
+            tag.setAttribute("x", 14);
+            tag.setAttribute("y", 22);
+            tag.setAttribute("fill", zoneColor[item.zone_id] || "#94A3B8");
+            tag.textContent = "CLUSTER";
+            const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            title.setAttribute("class", "node-title");
+            title.setAttribute("x", 14);
+            title.setAttribute("y", 44);
+            title.textContent = fitArchText(`📁 ${item.topDir}`, pos.width - 28, "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif");
+            const meta = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            meta.setAttribute("class", "node-meta");
+            meta.setAttribute("x", 14);
+            meta.setAttribute("y", 64);
+            meta.textContent = `+${item.count} modules (click to expand)`;
+            g.appendChild(rect);
+            g.appendChild(tag);
+            g.appendChild(title);
+            g.appendChild(meta);
+            g.addEventListener("click", (e) => {
+              e.stopPropagation();
+              collapsedClusters.delete(item.key);
+              renderClusteredMap();
+            });
+            nodesLayer.appendChild(g);
+            return;
+          }
+          const node = item;
         const pos = nodePositions[node.id];
         if (!pos) return;
 
@@ -2548,11 +2755,34 @@
         // Click handler to open code drawer
         g.addEventListener("click", (e) => {
           e.stopPropagation();
-          selectNode(node.id);
+          const sEl = document.getElementById("searchInput");
+          const q = (sEl && sEl.value || "").toLowerCase().trim();
+          const mf = (q && Array.isArray(node.files))
+            ? node.files.find(f => String(f || "").toLowerCase().includes(q))
+            : null;
+          selectNode(node.id, mf ? { focusFile: mf } : {});
+        });
+        g.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          if (window.parent !== window && (node.file || (node.files && node.files.length))) {
+            drillToFlow({
+              query: node.file || node.title || "",
+              file: node.file || "",
+              files: node.files || [],
+              module_id: node.id.replace(/^mod_/, ""),
+            });
+          }
         });
 
         nodesLayer.appendChild(g);
       });
+      }
+      function renderClusteredMap() {
+        const zoneItemsMap = computeLayout();
+        renderZonesAndEdges();
+        renderNodesLayer(zoneItemsMap);
+      }
+      renderClusteredMap();
 
       // --- SCENARIO BUTTONS IN HEADER ---
       (ARCH_DATA.scenarios || []).forEach((sc, idx) => {
@@ -2581,6 +2811,10 @@
       }
 
       function selectNode(nodeId, opts = {}) {
+        if (enableClusters && nodeClusterKey[nodeId] && collapsedClusters.has(nodeClusterKey[nodeId])) {
+          collapsedClusters.delete(nodeClusterKey[nodeId]);
+          renderClusteredMap();
+        }
         selectedNodeId = nodeId;
         const node = ARCH_DATA.nodes.find(n => n.id === nodeId);
         if (!node) return;
@@ -2608,10 +2842,14 @@
         // Populate Drawer
         const inStudio = window.parent !== window;
         const btnArchOpenMindmap = document.getElementById("btnArchOpenMindmap");
-        if (btnArchOpenMindmap) btnArchOpenMindmap.style.display = inStudio ? "" : "none";
+        if (btnArchOpenMindmap) btnArchOpenMindmap.style.display = (inStudio && STUDIO_HAS_MINDMAP) ? "" : "none";
         const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
         if (btnArchOpenFlow) {
           btnArchOpenFlow.style.display = (inStudio && (selectedFocusFile || node.file)) ? "" : "none";
+        }
+        const btnArchOpenReport = document.getElementById("btnArchOpenReport");
+        if (btnArchOpenReport) {
+          btnArchOpenReport.style.display = (inStudio && STUDIO_HAS_REPORT) ? "" : "none";
         }
         let reviewHits = [];
         if (Array.isArray(REVIEWS_DATA) && REVIEWS_DATA.length) {
@@ -2679,7 +2917,58 @@
         methods.forEach(m => {
           const li = document.createElement("li");
           li.className = "code-method-item";
+          const mMatch = /^([^\s(]+)(?:\(\))?.*? — ([^:\s]+):(\d+)/.exec(String(m || ""));
           li.textContent = m;
+          if (inStudio && mMatch) {
+            const symName = mMatch[1];
+            const mFile = mMatch[2];
+            const mLine = Number(mMatch[3]) || 0;
+            const isPyMethod = /\.(py|pyw)$/i.test(mFile);
+            const jumpWrap = document.createElement("div");
+            jumpWrap.className = "arch-inline-jumps";
+            if (isPyMethod) {
+              li.classList.add("is-clickable");
+              li.addEventListener("click", () => {
+                drillToFlow({
+                  file: mFile,
+                  query: mFile,
+                  symbol_id: `${mFile}::${symName}`,
+                  line: mLine,
+                });
+              });
+              const fb = document.createElement("button");
+              fb.type = "button";
+              fb.className = "arch-jump-pill";
+              fb.textContent = `${L.jump_flow_short} · L${mLine}`;
+              fb.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                drillToFlow({
+                  file: mFile,
+                  query: mFile,
+                  symbol_id: `${mFile}::${symName}`,
+                  line: mLine,
+                });
+              });
+              jumpWrap.appendChild(fb);
+            }
+            if (STUDIO_HAS_REPORT && (String(m).includes("🔴") || String(m).includes("🟡"))) {
+              const rb = document.createElement("button");
+              rb.type = "button";
+              rb.className = "arch-jump-pill";
+              rb.textContent = L.jump_report_short;
+              rb.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                drillToReport({
+                  filter: "all",
+                  query: symName,
+                  files: [mFile],
+                  label: `${mFile.split("/").pop()} :: ${symName}`,
+                });
+              });
+              jumpWrap.appendChild(rb);
+            }
+            if (jumpWrap.children.length > 0) li.appendChild(jumpWrap);
+          }
           methodsList.appendChild(li);
         });
         document.getElementById("drawerMethodsCount").textContent = String(methods.length);
@@ -2800,10 +3089,20 @@
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "floating-finding-btn";
-            const icon = f.verdict === "bug" ? "🔴" : (f.verdict === "risk" ? "🟡" : "🔵");
+            const icon = f.verdict === "bug" ? "🔴" : (f.verdict === "risk" ? "🟡" : (f.verdict === "unexplained" ? "❓" : "🔵"));
             const loc = f.file ? ` (${f.file.split("/").pop()}${f.line ? ":" + f.line : ""})` : "";
             btn.textContent = `${icon} ${f.code ? f.code + " · " : ""}${f.title || ""}${loc}`;
             btn.addEventListener("click", () => {
+              if (f.verdict === "unexplained" && f.file && window.parent !== window) {
+                window.parent.postMessage({
+                  type: "studio:drill",
+                  target: "flow",
+                  query: f.file,
+                  file: f.file,
+                  symbol_id: step.symbol_id || "",
+                }, "*");
+                return;
+              }
               if (targetNodeId) {
                 selectNode(targetNodeId, { focusFile: f.file || null, openReviews: true });
                 centerOnNode(targetNodeId);
@@ -2814,16 +3113,63 @@
         } else {
           floatingFindingsEl.style.display = "none";
         }
-        if (targetNodeId && (stepFindings.length || activeScenario.id === "scenario_remediation")) {
-          const openBtn = document.createElement("button");
-          openBtn.type = "button";
-          openBtn.className = "btn btn-primary";
-          openBtn.textContent = L.open_mod_findings;
-          openBtn.addEventListener("click", () => {
-            selectNode(targetNodeId, { openReviews: true });
-            centerOnNode(targetNodeId);
-          });
-          floatingActionsEl.appendChild(openBtn);
+        const hasVerifiedStepFindings = stepFindings.some(f => f.verdict !== "unexplained");
+        const canOpenModReviews = Boolean(targetNodeId && (hasVerifiedStepFindings || activeScenario.id === "scenario_remediation"));
+        const targetNodeObj = targetNodeId ? ARCH_DATA.nodes.find(n => n.id === targetNodeId) : null;
+        const stepFlowFile = step.flow_file || (targetNodeObj && targetNodeObj.file) || "";
+        const canDrillStepFlow = Boolean(stepFlowFile && window.parent !== window);
+        const canDrillStepReport = Boolean(window.parent !== window && STUDIO_HAS_REPORT && (stepFindings.length || stepFlowFile || targetNodeObj));
+        if (canOpenModReviews || canDrillStepFlow || canDrillStepReport) {
+          if (canOpenModReviews) {
+            const openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.className = "btn btn-primary";
+            openBtn.textContent = L.open_mod_findings;
+            openBtn.addEventListener("click", () => {
+              selectNode(targetNodeId, { openReviews: true });
+              centerOnNode(targetNodeId);
+            });
+            floatingActionsEl.appendChild(openBtn);
+          }
+          if (canDrillStepFlow) {
+            const flowBtn = document.createElement("button");
+            flowBtn.type = "button";
+            flowBtn.className = "btn";
+            flowBtn.textContent = L.open_step_flow || "🔀 Flow";
+            flowBtn.addEventListener("click", () => {
+              drillToFlow({
+                query: stepFlowFile,
+                file: step.flow_file || stepFlowFile,
+                files: (!step.flow_file && targetNodeObj && Array.isArray(targetNodeObj.files)) ? targetNodeObj.files : [],
+                symbol_id: step.symbol_id || "",
+              });
+            });
+            floatingActionsEl.appendChild(flowBtn);
+          }
+          if (canDrillStepReport) {
+            const repBtn = document.createElement("button");
+            repBtn.type = "button";
+            repBtn.className = "btn";
+            repBtn.textContent = L.open_step_report || "📋 Report";
+            repBtn.addEventListener("click", () => {
+              if (stepFindings.length === 1 && stepFindings[0].code) {
+                drillToReport({
+                  filter: "all",
+                  query: stepFindings[0].code,
+                  files: stepFindings[0].file ? [stepFindings[0].file] : [],
+                  label: stepFindings[0].code,
+                });
+              } else if (step.flow_file) {
+                drillToReport({ filter: "all", files: [step.flow_file], label: step.flow_file });
+              } else if (targetNodeObj) {
+                const mFiles = Array.isArray(targetNodeObj.files) && targetNodeObj.files.length
+                  ? targetNodeObj.files
+                  : (targetNodeObj.file ? [targetNodeObj.file] : []);
+                drillToReport({ filter: "all", files: mFiles, label: targetNodeObj.title });
+              }
+            });
+            floatingActionsEl.appendChild(repBtn);
+          }
           floatingActionsEl.style.display = "flex";
         } else {
           floatingActionsEl.style.display = "none";
@@ -3075,23 +3421,57 @@
 
       // --- SEARCH ENGINE ---
       const searchInput = document.getElementById("searchInput");
+      let lastMatchedSearch = null;
       searchInput.addEventListener("input", (e) => {
         const query = e.target.value.toLowerCase().trim();
+        lastMatchedSearch = null;
         if (!query) {
           document.querySelectorAll(".node-group").forEach(el => el.classList.remove("dimmed"));
           return;
         }
 
+        const matchedNodes = [];
+        const fileMatchedNodes = [];
         ARCH_DATA.nodes.forEach(node => {
+          const matchedSecondaryFile = Array.isArray(node.files)
+            ? node.files.find(f => String(f || "").toLowerCase().includes(query))
+            : null;
+          const primaryFileMatch = (node.file || "").toLowerCase().includes(query);
+          const fileHit = primaryFileMatch || Boolean(matchedSecondaryFile);
           const matches = (node.title || "").toLowerCase().includes(query) ||
-                          (node.file || "").toLowerCase().includes(query) ||
+                          fileHit ||
                           (node.summary && node.summary.toLowerCase().includes(query)) ||
                           (node.methods && node.methods.some(m => m.toLowerCase().includes(query)));
           const el = document.getElementById(`node_${node.id}`);
           if (el) {
             el.classList.toggle("dimmed", !matches);
           }
+          if (matches) {
+            const focusFile = matchedSecondaryFile || (primaryFileMatch ? node.file : null);
+            const entry = { node, focusFile };
+            matchedNodes.push(entry);
+            if (fileHit) fileMatchedNodes.push(entry);
+          }
         });
+        const autoHit = matchedNodes.length === 1
+          ? matchedNodes[0]
+          : (fileMatchedNodes.length === 1 ? fileMatchedNodes[0] : null);
+        if (autoHit) {
+          lastMatchedSearch = autoHit;
+          selectNode(autoHit.node.id, autoHit.focusFile ? { focusFile: autoHit.focusFile } : {});
+          centerOnNode(autoHit.node.id);
+        } else if (matchedNodes.length > 0) {
+          lastMatchedSearch = fileMatchedNodes[0] || matchedNodes[0];
+        }
+      });
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && lastMatchedSearch) {
+          selectNode(
+            lastMatchedSearch.node.id,
+            lastMatchedSearch.focusFile ? { focusFile: lastMatchedSearch.focusFile } : {}
+          );
+          centerOnNode(lastMatchedSearch.node.id);
+        }
       });
 
       // Keyboard shortcut Ctrl+K & studio view switching
@@ -3111,6 +3491,11 @@
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
           searchInput.focus();
+          return;
+        }
+        if (window.parent !== window && e.altKey && e.key === "ArrowLeft" && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          window.parent.postMessage({ type: "studio:switch-view", key: "back" }, "*");
           return;
         }
         if (window.parent !== window && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -3206,6 +3591,22 @@
         });
       }
 
+      const btnArchOpenReport = document.getElementById("btnArchOpenReport");
+      if (btnArchOpenReport) {
+        btnArchOpenReport.addEventListener("click", () => {
+          const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+          if (!node || window.parent === window || !STUDIO_HAS_REPORT) return;
+          if (selectedFocusFile) {
+            drillToReport({ filter: "all", files: [selectedFocusFile], label: selectedFocusFile });
+          } else {
+            const modFiles = (Array.isArray(node.files) && node.files.length)
+              ? node.files
+              : (node.file ? [node.file] : []);
+            drillToReport({ filter: "all", files: modFiles, label: node.title });
+          }
+        });
+      }
+
       window.addEventListener("message", (e) => {
         const msg = e.data;
         if (!msg || typeof msg !== "object") return;
@@ -3213,17 +3614,46 @@
           document.body.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
         } else if (msg.type === "studio:open-arch" && (msg.query || msg.module_id || msg.file)) {
           const modId = msg.module_id ? `mod_${msg.module_id}` : "";
-          const fpath = String(msg.file || "").toLowerCase();
+          const rawFile = String(msg.file || "").replace(/\\/g, "/").replace(/^\.\//, "");
+          const fpath = rawFile.toLowerCase();
           const q = String(msg.query || "").toLowerCase();
-          const hit = (modId && ARCH_DATA.nodes.find(n => n.id === modId))
-            || (fpath && ARCH_DATA.nodes.find(n => n.file && n.file.toLowerCase() === fpath))
-            || (q && ARCH_DATA.nodes.find(n =>
-              (n.title && n.title.toLowerCase().includes(q)) ||
-              (n.file && n.file.toLowerCase().includes(q)) ||
-              (n.methods && n.methods.some(m => m.toLowerCase().includes(q)))
-            ));
+          let focusFile = null;
+          const matchNodeFiles = (n, targetLow) => {
+            if (!targetLow || !Array.isArray(n.files)) return null;
+            return n.files.find(f => {
+              const fl = String(f || "").replace(/\\/g, "/").toLowerCase();
+              return fl === targetLow || fl.endsWith("/" + targetLow) || targetLow.endsWith("/" + fl);
+            }) || null;
+          };
+          let hit = (modId && ARCH_DATA.nodes.find(n => n.id === modId)) || null;
+          if (hit && fpath) {
+            focusFile = matchNodeFiles(hit, fpath);
+          }
+          if (!hit && fpath) {
+            for (const n of ARCH_DATA.nodes) {
+              if (n.file && n.file.toLowerCase() === fpath) { hit = n; focusFile = n.file; break; }
+              const mf = matchNodeFiles(n, fpath);
+              if (mf) { hit = n; focusFile = mf; break; }
+            }
+          }
+          if (!hit && q) {
+            for (const n of ARCH_DATA.nodes) {
+              const mf = Array.isArray(n.files) ? n.files.find(f => String(f || "").toLowerCase().includes(q)) : null;
+              if ((n.title && n.title.toLowerCase().includes(q)) ||
+                  (n.file && n.file.toLowerCase().includes(q)) ||
+                  mf ||
+                  (n.methods && n.methods.some(m => m.toLowerCase().includes(q)))) {
+                hit = n;
+                if (mf) focusFile = mf;
+                break;
+              }
+            }
+          }
           if (hit) {
-            selectNode(hit.id);
+            const opts = {};
+            if (focusFile) opts.focusFile = focusFile;
+            if (msg.open_reviews) opts.openReviews = true;
+            selectNode(hit.id, opts);
             centerOnNode(hit.id);
           }
         }
@@ -3325,6 +3755,23 @@
         document.querySelector('.scenario-bar').style.display = 'none';
       }
       resetView();
+      }
+
+      if (ARCH_DATA) {
+        bootArchmap();
+      } else {
+        const onInit = (e) => {
+          const msg = e.data;
+          if (!msg || typeof msg !== "object" || msg.type !== "studio:init" || !msg.data) return;
+          window.removeEventListener("message", onInit);
+          ARCH_DATA = msg.data;
+          REVIEWS_DATA = Array.isArray(msg.reviews) ? msg.reviews : [];
+          if (typeof msg.hasMindmap === "boolean") STUDIO_HAS_MINDMAP = msg.hasMindmap;
+          if (typeof msg.hasReport === "boolean") STUDIO_HAS_REPORT = msg.hasReport;
+          bootArchmap();
+        };
+        window.addEventListener("message", onInit);
+      }
     });
   </script>
 </body>

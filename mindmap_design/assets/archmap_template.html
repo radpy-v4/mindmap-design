@@ -1049,6 +1049,29 @@
       font-size: 10px; font-weight: 700;
       letter-spacing: 0.04em; margin-bottom: 4px;
     }
+    .arch-inline-jumps {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    .arch-jump-pill {
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: var(--accent-blue);
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .arch-jump-pill:hover {
+      background: var(--accent-blue);
+      color: #090D16;
+    }
 
     .code-method-list {
       list-style: none;
@@ -1066,6 +1089,14 @@
       font-size: 11px;
       color: var(--text-muted);
       border-left: 3px solid var(--accent-purple);
+    }
+    .code-method-item.is-clickable {
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .code-method-item.is-clickable:hover {
+      border-color: var(--accent-blue);
+      color: var(--text);
     }
 
     .rule-bullet-list {
@@ -1381,6 +1412,7 @@
   <aside class="diag-panel diag-right-panel" id="diagRightPanel">
     <div class="diag-panel-title" id="diagRightTitle">Audit Report & Metrics</div>
     <div id="diagGaugesBox" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <button type="button" class="drawer-ai-btn" id="btnDiagOpenReport" data-i18n="open_full_report" style="display:none;flex:0 0 auto;"></button>
     <div class="diag-panel-title" id="diagFindingsTitle" style="margin-top:4px;">Structural Findings</div>
     <div class="diag-findings-list" id="diagFindingsList"></div>
   </aside>
@@ -1418,6 +1450,7 @@
         <button class="drawer-ai-btn" id="btnCopyArchContext" data-i18n="copy_ai">📋 Copy AI Context</button>
         <button class="drawer-ai-btn" id="btnArchOpenMindmap" data-i18n="open_mindmap" style="display:none;">🧠 Show in Mind Map</button>
         <button class="drawer-ai-btn" id="btnArchOpenFlow" data-i18n="open_flow" style="display:none;">🔀 Inspect in Flow Map</button>
+        <button class="drawer-ai-btn" id="btnArchOpenReport" data-i18n="open_report" style="display:none;">📋 Open in Report</button>
       </div>
 
       <div class="drawer-accordion" id="drawerAccordion">
@@ -1510,6 +1543,8 @@
   <script>
     let ARCH_DATA = __ARCH_DATA_JSON__;
     let REVIEWS_DATA = __REVIEWS_JSON__;
+    let STUDIO_HAS_MINDMAP = true;
+    let STUDIO_HAS_REPORT = false;
   </script>
 
   <!-- INTERACTIVE APPLICATION SCRIPT -->
@@ -1542,7 +1577,7 @@
       const I18N = {
         en: { brand: "ARCH-MAP", search: "Search nodes, files, rules (Ctrl+K)...", theme: "Toggle dark / light theme",
               reset: "Reset view", prev: "Previous", next: "Next step", play: "▶ Play", pause: "⏸ Pause", close: "✕ Close",
-              step: "Step", line: "Line", copy_ai: "📋 Copy AI Context", open_mindmap: "🧠 Show in Mind Map", open_flow: "🔀 Inspect in Flow Map", copied: "✓ Copied!", copy_path_hint: "Click to copy file path",
+              step: "Step", line: "Line", copy_ai: "📋 Copy AI Context", open_mindmap: "🧠 Show in Mind Map", open_flow: "🔀 Inspect in Flow Map", open_report: "📋 Open in Report", open_full_report: "📋 Open Full Audit Report", jump_flow_short: "🔀 Flow", jump_report_short: "📋 Report", copied: "✓ Copied!", copy_path_hint: "Click to copy file path",
               export_svg: "⬇ SVG", export_svg_t: "Download standalone SVG",
               lbl_reviews: "AI Review Verdicts", lbl_overview: "Source & Responsibility",
               tab_all: "All", tab_bug: "Bug", tab_risk: "Risk", tab_ok: "Intentional", tab_info: "Note",
@@ -1582,6 +1617,8 @@
               diag_tag_ghost: "AI Hypothesis",
               diag_used_by_notests: "used by {n} files · no tests",
               open_mod_findings: "Open Module Findings",
+              open_step_flow: "🔀 Open Step in Flow",
+              open_step_report: "📋 Open in Report",
               legend_btn: "🎨 Legend", legend_t: "Show edge & badge color legend",
               legend_title: "Map Color & Badge Legend",
               legend_dep_out: "Depends on (outgoing dependency)",
@@ -1592,7 +1629,7 @@
               legend_badges: "Red ! = SPOF · Amber ⚡ = Bottleneck · Orange dashed = Untested Hub / AI Ghost" },
         tr: { brand: "MİMARİ HARİTA", search: "Düğüm, dosya veya kural ara (Ctrl+K)...", theme: "Koyu/Açık tema değiştir",
               reset: "Merkeze hizala", prev: "Önceki", next: "Sonraki adım", play: "▶ Oynat", pause: "⏸ Duraklat", close: "✕ Kapat",
-              step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_mindmap: "🧠 Zihin Haritasında Göster", open_flow: "🔀 Kod Akışında İncele", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
+              step: "Adım", line: "Satır", copy_ai: "📋 AI Bağlamı Kopyala", open_mindmap: "🧠 Zihin Haritasında Göster", open_flow: "🔀 Kod Akışında İncele", open_report: "📋 Raporda Göster", open_full_report: "📋 Tam Denetim Raporunu Aç", jump_flow_short: "🔀 Akış", jump_report_short: "📋 Rapor", copied: "✓ Kopyalandı!", copy_path_hint: "Dosya yolunu kopyalamak için tıkla",
               export_svg: "⬇ SVG", export_svg_t: "SVG olarak indir",
               lbl_reviews: "AI İnceleme Kararları", lbl_overview: "Kaynak & Sorumluluk",
               tab_all: "Tümü", tab_bug: "Hata", tab_risk: "Risk", tab_ok: "Bilinçli", tab_info: "Not",
@@ -1632,6 +1669,8 @@
               diag_tag_ghost: "AI Varsayımı",
               diag_used_by_notests: "{n} dosya kullanıyor · test yok",
               open_mod_findings: "Modül Bulgularını Aç",
+              open_step_flow: "🔀 Adımı Kod Akışında Aç",
+              open_step_report: "📋 Raporda Göster",
               legend_btn: "🎨 Açıklama", legend_t: "Kenar ve rozet renk açıklamasını göster",
               legend_title: "Harita Renk ve Rozet Açıklaması",
               legend_dep_out: "Bağımlı olduğu (giden bağımlılık)",
@@ -1921,6 +1960,16 @@
         });
       });
 
+      function drillToFlow(opts) {
+        if (window.parent === window) return;
+        window.parent.postMessage(Object.assign({ type: "studio:drill", target: "flow" }, opts), "*");
+      }
+
+      function drillToReport(opts) {
+        if (window.parent === window || !STUDIO_HAS_REPORT) return;
+        window.parent.postMessage(Object.assign({ type: "studio:drill", target: "report" }, opts), "*");
+      }
+
       function renderDrawerReviews(hits) {
         const revSec = document.getElementById("drawerReviewsSection");
         const revList = document.getElementById("drawerReviewsList");
@@ -1978,6 +2027,45 @@
               s.textContent = L.fix_prefix + r.suggestion;
               card.appendChild(s);
             }
+            if (window.parent !== window) {
+              const actRow = document.createElement("div");
+              actRow.className = "arch-inline-jumps";
+              const rf = String(r.file || "");
+              if (rf && /\.(py|pyw)$/i.test(rf)) {
+                const fb = document.createElement("button");
+                fb.type = "button";
+                fb.className = "arch-jump-pill";
+                const tgt = String(r.resolved_target || r.target || "");
+                fb.textContent = r.line ? `${L.jump_flow_short} · L${r.line}` : L.jump_flow_short;
+                fb.addEventListener("click", (ev) => {
+                  ev.stopPropagation();
+                  drillToFlow({
+                    file: rf,
+                    query: rf,
+                    symbol_id: tgt ? `${rf}::${tgt}` : "",
+                    line: Number(r.line) || 0,
+                  });
+                });
+                actRow.appendChild(fb);
+              }
+              if (STUDIO_HAS_REPORT) {
+                const rb = document.createElement("button");
+                rb.type = "button";
+                rb.className = "arch-jump-pill";
+                rb.textContent = r.code ? `${L.jump_report_short} · ${r.code}` : L.jump_report_short;
+                rb.addEventListener("click", (ev) => {
+                  ev.stopPropagation();
+                  drillToReport({
+                    filter: v === "ok" ? "ok" : "actionable",
+                    query: r.code || r.title || r.target || "",
+                    files: rf ? [rf] : [],
+                    label: r.code ? `${r.code} (${rf || r.target || ""})` : (rf || r.title || ""),
+                  });
+                });
+                actRow.appendChild(rb);
+              }
+              if (actRow.children.length > 0) card.appendChild(actRow);
+            }
             revList.appendChild(card);
           });
         }
@@ -2027,6 +2115,8 @@
         renderDrawerReviews([]);
         document.getElementById("btnArchOpenMindmap").style.display = "none";
         document.getElementById("btnArchOpenFlow").style.display = "none";
+        const btnArchRepBridge = document.getElementById("btnArchOpenReport");
+        if (btnArchRepBridge) btnArchRepBridge.style.display = "none";
         const methodsEl = document.getElementById("drawerMethods");
         methodsEl.innerHTML = "";
         const list = items || [];
@@ -2462,6 +2552,14 @@
           L.diag_sw_spof_t
         );
 
+        const btnDiagOpenReport = document.getElementById("btnDiagOpenReport");
+        if (btnDiagOpenReport && window.parent !== window && STUDIO_HAS_REPORT) {
+          btnDiagOpenReport.style.display = "block";
+          btnDiagOpenReport.addEventListener("click", () => {
+            drillToReport({ filter: "all", query: "", files: [], label: "" });
+          });
+        }
+
         const fList = document.getElementById("diagFindingsList");
         const addFindingRow = (tagText, color, labelText, onClickFn, tooltip = "") => {
           const item = document.createElement("div");
@@ -2657,7 +2755,23 @@
         // Click handler to open code drawer
         g.addEventListener("click", (e) => {
           e.stopPropagation();
-          selectNode(node.id);
+          const sEl = document.getElementById("searchInput");
+          const q = (sEl && sEl.value || "").toLowerCase().trim();
+          const mf = (q && Array.isArray(node.files))
+            ? node.files.find(f => String(f || "").toLowerCase().includes(q))
+            : null;
+          selectNode(node.id, mf ? { focusFile: mf } : {});
+        });
+        g.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          if (window.parent !== window && (node.file || (node.files && node.files.length))) {
+            drillToFlow({
+              query: node.file || node.title || "",
+              file: node.file || "",
+              files: node.files || [],
+              module_id: node.id.replace(/^mod_/, ""),
+            });
+          }
         });
 
         nodesLayer.appendChild(g);
@@ -2728,10 +2842,14 @@
         // Populate Drawer
         const inStudio = window.parent !== window;
         const btnArchOpenMindmap = document.getElementById("btnArchOpenMindmap");
-        if (btnArchOpenMindmap) btnArchOpenMindmap.style.display = inStudio ? "" : "none";
+        if (btnArchOpenMindmap) btnArchOpenMindmap.style.display = (inStudio && STUDIO_HAS_MINDMAP) ? "" : "none";
         const btnArchOpenFlow = document.getElementById("btnArchOpenFlow");
         if (btnArchOpenFlow) {
           btnArchOpenFlow.style.display = (inStudio && (selectedFocusFile || node.file)) ? "" : "none";
+        }
+        const btnArchOpenReport = document.getElementById("btnArchOpenReport");
+        if (btnArchOpenReport) {
+          btnArchOpenReport.style.display = (inStudio && STUDIO_HAS_REPORT) ? "" : "none";
         }
         let reviewHits = [];
         if (Array.isArray(REVIEWS_DATA) && REVIEWS_DATA.length) {
@@ -2799,7 +2917,58 @@
         methods.forEach(m => {
           const li = document.createElement("li");
           li.className = "code-method-item";
+          const mMatch = /^([^\s(]+)(?:\(\))?.*? — ([^:\s]+):(\d+)/.exec(String(m || ""));
           li.textContent = m;
+          if (inStudio && mMatch) {
+            const symName = mMatch[1];
+            const mFile = mMatch[2];
+            const mLine = Number(mMatch[3]) || 0;
+            const isPyMethod = /\.(py|pyw)$/i.test(mFile);
+            const jumpWrap = document.createElement("div");
+            jumpWrap.className = "arch-inline-jumps";
+            if (isPyMethod) {
+              li.classList.add("is-clickable");
+              li.addEventListener("click", () => {
+                drillToFlow({
+                  file: mFile,
+                  query: mFile,
+                  symbol_id: `${mFile}::${symName}`,
+                  line: mLine,
+                });
+              });
+              const fb = document.createElement("button");
+              fb.type = "button";
+              fb.className = "arch-jump-pill";
+              fb.textContent = `${L.jump_flow_short} · L${mLine}`;
+              fb.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                drillToFlow({
+                  file: mFile,
+                  query: mFile,
+                  symbol_id: `${mFile}::${symName}`,
+                  line: mLine,
+                });
+              });
+              jumpWrap.appendChild(fb);
+            }
+            if (STUDIO_HAS_REPORT && (String(m).includes("🔴") || String(m).includes("🟡"))) {
+              const rb = document.createElement("button");
+              rb.type = "button";
+              rb.className = "arch-jump-pill";
+              rb.textContent = L.jump_report_short;
+              rb.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                drillToReport({
+                  filter: "all",
+                  query: symName,
+                  files: [mFile],
+                  label: `${mFile.split("/").pop()} :: ${symName}`,
+                });
+              });
+              jumpWrap.appendChild(rb);
+            }
+            if (jumpWrap.children.length > 0) li.appendChild(jumpWrap);
+          }
           methodsList.appendChild(li);
         });
         document.getElementById("drawerMethodsCount").textContent = String(methods.length);
@@ -2920,10 +3089,20 @@
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "floating-finding-btn";
-            const icon = f.verdict === "bug" ? "🔴" : (f.verdict === "risk" ? "🟡" : "🔵");
+            const icon = f.verdict === "bug" ? "🔴" : (f.verdict === "risk" ? "🟡" : (f.verdict === "unexplained" ? "❓" : "🔵"));
             const loc = f.file ? ` (${f.file.split("/").pop()}${f.line ? ":" + f.line : ""})` : "";
             btn.textContent = `${icon} ${f.code ? f.code + " · " : ""}${f.title || ""}${loc}`;
             btn.addEventListener("click", () => {
+              if (f.verdict === "unexplained" && f.file && window.parent !== window) {
+                window.parent.postMessage({
+                  type: "studio:drill",
+                  target: "flow",
+                  query: f.file,
+                  file: f.file,
+                  symbol_id: step.symbol_id || "",
+                }, "*");
+                return;
+              }
               if (targetNodeId) {
                 selectNode(targetNodeId, { focusFile: f.file || null, openReviews: true });
                 centerOnNode(targetNodeId);
@@ -2934,16 +3113,63 @@
         } else {
           floatingFindingsEl.style.display = "none";
         }
-        if (targetNodeId && (stepFindings.length || activeScenario.id === "scenario_remediation")) {
-          const openBtn = document.createElement("button");
-          openBtn.type = "button";
-          openBtn.className = "btn btn-primary";
-          openBtn.textContent = L.open_mod_findings;
-          openBtn.addEventListener("click", () => {
-            selectNode(targetNodeId, { openReviews: true });
-            centerOnNode(targetNodeId);
-          });
-          floatingActionsEl.appendChild(openBtn);
+        const hasVerifiedStepFindings = stepFindings.some(f => f.verdict !== "unexplained");
+        const canOpenModReviews = Boolean(targetNodeId && (hasVerifiedStepFindings || activeScenario.id === "scenario_remediation"));
+        const targetNodeObj = targetNodeId ? ARCH_DATA.nodes.find(n => n.id === targetNodeId) : null;
+        const stepFlowFile = step.flow_file || (targetNodeObj && targetNodeObj.file) || "";
+        const canDrillStepFlow = Boolean(stepFlowFile && window.parent !== window);
+        const canDrillStepReport = Boolean(window.parent !== window && STUDIO_HAS_REPORT && (stepFindings.length || stepFlowFile || targetNodeObj));
+        if (canOpenModReviews || canDrillStepFlow || canDrillStepReport) {
+          if (canOpenModReviews) {
+            const openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.className = "btn btn-primary";
+            openBtn.textContent = L.open_mod_findings;
+            openBtn.addEventListener("click", () => {
+              selectNode(targetNodeId, { openReviews: true });
+              centerOnNode(targetNodeId);
+            });
+            floatingActionsEl.appendChild(openBtn);
+          }
+          if (canDrillStepFlow) {
+            const flowBtn = document.createElement("button");
+            flowBtn.type = "button";
+            flowBtn.className = "btn";
+            flowBtn.textContent = L.open_step_flow || "🔀 Flow";
+            flowBtn.addEventListener("click", () => {
+              drillToFlow({
+                query: stepFlowFile,
+                file: step.flow_file || stepFlowFile,
+                files: (!step.flow_file && targetNodeObj && Array.isArray(targetNodeObj.files)) ? targetNodeObj.files : [],
+                symbol_id: step.symbol_id || "",
+              });
+            });
+            floatingActionsEl.appendChild(flowBtn);
+          }
+          if (canDrillStepReport) {
+            const repBtn = document.createElement("button");
+            repBtn.type = "button";
+            repBtn.className = "btn";
+            repBtn.textContent = L.open_step_report || "📋 Report";
+            repBtn.addEventListener("click", () => {
+              if (stepFindings.length === 1 && stepFindings[0].code) {
+                drillToReport({
+                  filter: "all",
+                  query: stepFindings[0].code,
+                  files: stepFindings[0].file ? [stepFindings[0].file] : [],
+                  label: stepFindings[0].code,
+                });
+              } else if (step.flow_file) {
+                drillToReport({ filter: "all", files: [step.flow_file], label: step.flow_file });
+              } else if (targetNodeObj) {
+                const mFiles = Array.isArray(targetNodeObj.files) && targetNodeObj.files.length
+                  ? targetNodeObj.files
+                  : (targetNodeObj.file ? [targetNodeObj.file] : []);
+                drillToReport({ filter: "all", files: mFiles, label: targetNodeObj.title });
+              }
+            });
+            floatingActionsEl.appendChild(repBtn);
+          }
           floatingActionsEl.style.display = "flex";
         } else {
           floatingActionsEl.style.display = "none";
@@ -3195,23 +3421,57 @@
 
       // --- SEARCH ENGINE ---
       const searchInput = document.getElementById("searchInput");
+      let lastMatchedSearch = null;
       searchInput.addEventListener("input", (e) => {
         const query = e.target.value.toLowerCase().trim();
+        lastMatchedSearch = null;
         if (!query) {
           document.querySelectorAll(".node-group").forEach(el => el.classList.remove("dimmed"));
           return;
         }
 
+        const matchedNodes = [];
+        const fileMatchedNodes = [];
         ARCH_DATA.nodes.forEach(node => {
+          const matchedSecondaryFile = Array.isArray(node.files)
+            ? node.files.find(f => String(f || "").toLowerCase().includes(query))
+            : null;
+          const primaryFileMatch = (node.file || "").toLowerCase().includes(query);
+          const fileHit = primaryFileMatch || Boolean(matchedSecondaryFile);
           const matches = (node.title || "").toLowerCase().includes(query) ||
-                          (node.file || "").toLowerCase().includes(query) ||
+                          fileHit ||
                           (node.summary && node.summary.toLowerCase().includes(query)) ||
                           (node.methods && node.methods.some(m => m.toLowerCase().includes(query)));
           const el = document.getElementById(`node_${node.id}`);
           if (el) {
             el.classList.toggle("dimmed", !matches);
           }
+          if (matches) {
+            const focusFile = matchedSecondaryFile || (primaryFileMatch ? node.file : null);
+            const entry = { node, focusFile };
+            matchedNodes.push(entry);
+            if (fileHit) fileMatchedNodes.push(entry);
+          }
         });
+        const autoHit = matchedNodes.length === 1
+          ? matchedNodes[0]
+          : (fileMatchedNodes.length === 1 ? fileMatchedNodes[0] : null);
+        if (autoHit) {
+          lastMatchedSearch = autoHit;
+          selectNode(autoHit.node.id, autoHit.focusFile ? { focusFile: autoHit.focusFile } : {});
+          centerOnNode(autoHit.node.id);
+        } else if (matchedNodes.length > 0) {
+          lastMatchedSearch = fileMatchedNodes[0] || matchedNodes[0];
+        }
+      });
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && lastMatchedSearch) {
+          selectNode(
+            lastMatchedSearch.node.id,
+            lastMatchedSearch.focusFile ? { focusFile: lastMatchedSearch.focusFile } : {}
+          );
+          centerOnNode(lastMatchedSearch.node.id);
+        }
       });
 
       // Keyboard shortcut Ctrl+K & studio view switching
@@ -3231,6 +3491,11 @@
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
           searchInput.focus();
+          return;
+        }
+        if (window.parent !== window && e.altKey && e.key === "ArrowLeft" && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          window.parent.postMessage({ type: "studio:switch-view", key: "back" }, "*");
           return;
         }
         if (window.parent !== window && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -3326,6 +3591,22 @@
         });
       }
 
+      const btnArchOpenReport = document.getElementById("btnArchOpenReport");
+      if (btnArchOpenReport) {
+        btnArchOpenReport.addEventListener("click", () => {
+          const node = ARCH_DATA.nodes.find(n => n.id === selectedNodeId);
+          if (!node || window.parent === window || !STUDIO_HAS_REPORT) return;
+          if (selectedFocusFile) {
+            drillToReport({ filter: "all", files: [selectedFocusFile], label: selectedFocusFile });
+          } else {
+            const modFiles = (Array.isArray(node.files) && node.files.length)
+              ? node.files
+              : (node.file ? [node.file] : []);
+            drillToReport({ filter: "all", files: modFiles, label: node.title });
+          }
+        });
+      }
+
       window.addEventListener("message", (e) => {
         const msg = e.data;
         if (!msg || typeof msg !== "object") return;
@@ -3333,17 +3614,46 @@
           document.body.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
         } else if (msg.type === "studio:open-arch" && (msg.query || msg.module_id || msg.file)) {
           const modId = msg.module_id ? `mod_${msg.module_id}` : "";
-          const fpath = String(msg.file || "").toLowerCase();
+          const rawFile = String(msg.file || "").replace(/\\/g, "/").replace(/^\.\//, "");
+          const fpath = rawFile.toLowerCase();
           const q = String(msg.query || "").toLowerCase();
-          const hit = (modId && ARCH_DATA.nodes.find(n => n.id === modId))
-            || (fpath && ARCH_DATA.nodes.find(n => n.file && n.file.toLowerCase() === fpath))
-            || (q && ARCH_DATA.nodes.find(n =>
-              (n.title && n.title.toLowerCase().includes(q)) ||
-              (n.file && n.file.toLowerCase().includes(q)) ||
-              (n.methods && n.methods.some(m => m.toLowerCase().includes(q)))
-            ));
+          let focusFile = null;
+          const matchNodeFiles = (n, targetLow) => {
+            if (!targetLow || !Array.isArray(n.files)) return null;
+            return n.files.find(f => {
+              const fl = String(f || "").replace(/\\/g, "/").toLowerCase();
+              return fl === targetLow || fl.endsWith("/" + targetLow) || targetLow.endsWith("/" + fl);
+            }) || null;
+          };
+          let hit = (modId && ARCH_DATA.nodes.find(n => n.id === modId)) || null;
+          if (hit && fpath) {
+            focusFile = matchNodeFiles(hit, fpath);
+          }
+          if (!hit && fpath) {
+            for (const n of ARCH_DATA.nodes) {
+              if (n.file && n.file.toLowerCase() === fpath) { hit = n; focusFile = n.file; break; }
+              const mf = matchNodeFiles(n, fpath);
+              if (mf) { hit = n; focusFile = mf; break; }
+            }
+          }
+          if (!hit && q) {
+            for (const n of ARCH_DATA.nodes) {
+              const mf = Array.isArray(n.files) ? n.files.find(f => String(f || "").toLowerCase().includes(q)) : null;
+              if ((n.title && n.title.toLowerCase().includes(q)) ||
+                  (n.file && n.file.toLowerCase().includes(q)) ||
+                  mf ||
+                  (n.methods && n.methods.some(m => m.toLowerCase().includes(q)))) {
+                hit = n;
+                if (mf) focusFile = mf;
+                break;
+              }
+            }
+          }
           if (hit) {
-            selectNode(hit.id);
+            const opts = {};
+            if (focusFile) opts.focusFile = focusFile;
+            if (msg.open_reviews) opts.openReviews = true;
+            selectNode(hit.id, opts);
             centerOnNode(hit.id);
           }
         }
@@ -3456,6 +3766,8 @@
           window.removeEventListener("message", onInit);
           ARCH_DATA = msg.data;
           REVIEWS_DATA = Array.isArray(msg.reviews) ? msg.reviews : [];
+          if (typeof msg.hasMindmap === "boolean") STUDIO_HAS_MINDMAP = msg.hasMindmap;
+          if (typeof msg.hasReport === "boolean") STUDIO_HAS_REPORT = msg.hasReport;
           bootArchmap();
         };
         window.addEventListener("message", onInit);
