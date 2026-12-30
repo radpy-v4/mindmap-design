@@ -3,7 +3,7 @@ name: mindmap-design
 description: Turn any code base or Markdown notes into an offline 3-tab HTML studio (Archify-style layered architecture map with live execution flows, Visustin-style control-flow flowchart, and interactive Audit & Transparency Report, plus opt-in NotebookLM mind map), module-first Markdown docs, instant code-graph & 3-tier dead-code queries, and grounded AI code-review verdicts. Use when the user asks to map a codebase, visualize architecture or execution flows, find bugs or dead code, inspect complex functions, analyze impact before/after editing, or turn notes into a mind map.
 license: MIT
 metadata:
-  version: "2.7.1"
+  version: "2.7.2"
 ---
 
 # MindMap Design
@@ -27,7 +27,7 @@ All three default views share one offline HTML studio (`index.html`), support cr
 | *"Map this repo", "onboard me", "generate docs"* | **🗺️ Codebase Exploration** | `mindmap build <dir> -o mindmap-out --docs --cache` (add `--lang tr` for Turkish) |
 | *"Design/curate architecture & walkthrough flows"* | **🏗️ Curated Architecture** | Read [`references/authoring-contract.md`](references/authoring-contract.md) → `mindmap build --cache` → hand-curate `mindmap.md` + `spec.json` → `mindmap merge` |
 | *"Turn these notes / paper / plan into a mind map"* | **🧠 Concept Mind Map** | Read [`references/authoring-contract.md`](references/authoring-contract.md) → `mindmap render outline.md -o map.html` |
-| *"Why is X failing?", "where is Y handled?"* | **🔍 Target Discovery** | `query overview` / `audit` → `query search` (`sym:`/`doc:`/`route:`/`table:`/`path:`) → declare target → `mindmap_review_context` / `query callers` |
+| *"Why is X failing?", "where is Y handled?"* | **🔍 Target Discovery** | Check `mindmap-out/docs/README.md` → `modules/<id>/{README,files,graph,schema}.md` (or `query overview` / `audit`) → `query search` (`sym:`/`doc:`/`route:`/`table:`/`path:`) → declare target → `mindmap_review_context` / `query callers` |
 | *"Verify these changes", "check for drift"* | **✅ Independent Verify** | Read **only** declaration(s), git diff, and `mindmap_diff` (never worker transcript); re-run `query callers` / `mindmap_diff` / `mindmap_review_context` yourself (rebuild with `mindmap build --cache` if `stale: true`); verdict: `PASS` / `FAIL` / `DRIFT` |
 
 **Declare the target before the first tool call:** In 1–5 short lines state: (1) target symbol(s)/files (or `"unknown — discovering"`), (2) the question you are answering, (3) what `"done"` looks like, (4) expected blast radius from `query callers <target>`, and (5) falsifier (`"I was wrong if test T fails or anything outside (4) changes"`). On re-declaration append a new declaration (never edit or delete the old one); do not drift silently.

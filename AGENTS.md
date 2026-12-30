@@ -17,9 +17,15 @@ mindmap query file <file>      -g mindmap-out/code_graph.json
 mindmap query dead_code        -p <project_dir>                 # 3-tier dead-code check
 ```
 Open `mindmap-out/index.html` (unified 3-tab Studio: Architecture · Flow · Audit Report) or `architecture.html` in a browser (pass `--mindmap` to also generate standalone `mindmap.html`).
-Read `mindmap-out/docs/README.md` and `docs/modules/*/{README,files,graph,schema}.md` for grounded context.
 Full workflow and outline syntax: [`skills/mindmap-design/SKILL.md`](skills/mindmap-design/SKILL.md).
 Config reference: [`docs/reference.md`](docs/reference.md).
+
+## Navigation Rule (Docs & Graph First — No Blind Reads)
+Before answering a codebase question, searching randomly, or editing code, **do not** run blind `grep`/full-file reads across the repo:
+1. Read `mindmap-out/docs/README.md` first (if `mindmap-out/docs/` is missing or stale, refresh it first with `python mindmap.py build . -o mindmap-out --docs --cache --no-html`).
+2. Match the task to the primary module and read `mindmap-out/docs/modules/<id>/README.md`, then `files.md`, `graph.md`, or `schema.md` in that folder as needed.
+3. Run `mindmap query callers <Symbol>` / `deps <file>` / `file <file>` / `search <query>` (with `-g mindmap-out/code_graph.json`, or MCP `mindmap_query` / `mindmap_review_context`) to pin exact files and line ranges.
+4. Read source files only at the targeted line ranges identified by steps 1–3.
 
 ## Develop this repo
 ```bash

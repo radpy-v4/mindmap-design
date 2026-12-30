@@ -250,6 +250,37 @@ class QueryV232Tests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertIn("grafik dosyası diskteki kaynak dosyalara göre eski", buf.getvalue())
 
+    def test_cached_query_auto_refreshes_stale_graph_and_docs_with_snapshot(self):
+        import contextlib
+        import io
+        import time
+
+        from mindmap_design.cli import main as cli_main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            src = proj / "mod.py"
+            src.write_text("def alpha():\n    return 1\n", encoding="utf-8")
+            out_dir = proj / "mindmap-out"
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = cli_main(["build", str(proj), "-o", str(out_dir), "--docs", "--cache", "--no-html", "--lang", "tr"])
+            self.assertEqual(rc, 0)
+            hub_readme = out_dir / "docs" / "README.md"
+            self.assertIn("Anlık Görüntü:", hub_readme.read_text(encoding="utf-8"))
+
+            time.sleep(0.05)
+            src.write_text("def alpha():\n    return 1\n\ndef beta():\n    return alpha()\n", encoding="utf-8")
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = cli_main(["query", "callers", "alpha", "-p", str(proj), "--lang", "tr"])
+            self.assertEqual(rc, 0)
+            out_txt = buf.getvalue()
+            self.assertIn("beta", out_txt)
+            self.assertNotIn("grafik dosyası diskteki kaynak dosyalara göre eski", out_txt)
+            self.assertIn("1 dosya · 2 sembol", hub_readme.read_text(encoding="utf-8"))
+
     def test_r1_g1_no_substring_fallback_and_did_you_mean(self):
         import time
 

@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.7.2] - 2026-12-30
+
+### Added
+
+- **Docs-first navigation rule (`AGENTS.md`, `skills/mindmap-design/SKILL.md`):** Instructs AI agents to read `mindmap-out/docs/README.md` → `modules/<id>/{README,files,graph,schema}.md` and run `mindmap query` before reading targeted source slices instead of blind repo-wide `grep`/full-file reads.
+- **Freshness snapshot stamp in generated docs (`docs.py`):** Prepends UTC timestamp, short git commit SHA, file count, and symbol count to `docs/README.md` with the incremental refresh command.
+- **Auto-refreshing cached graph & docs (`query/_base.py`):** When `code_graph.json` is stale relative to source files on disk and `scan_cache.json` exists, `load_graph_data` incrementally re-scans, updates `code_graph.json` / `scan_cache.json`, and refreshes `docs/` (preserving existing Turkish docs language when no config overrides it); uncached graphs continue returning `_stale: True`.
+
+### Changed
+
+- **Refreshed real-world MCP benchmarks (`README.md`, `README.tr.md`):** Updated the benchmark table with measured full-file and targeted-slice baselines on an active 1,073-file, 10,609-symbol (25-module) Python + TypeScript codebase.
+
 ## [2.7.1] - 2026-12-29
 
 ### Added

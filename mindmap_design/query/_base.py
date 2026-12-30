@@ -86,6 +86,50 @@ def _is_cache_fresh(root: Path, cfg: Config, payload: dict[str, Any]) -> bool:
     return True
 
 
+def _graph_to_query_payload(root: Path, graph: CodeGraph) -> dict[str, Any]:
+    return {
+        "_project_root": str(root),
+        "root": graph.root.name,
+        "graph_digest": graph.graph_digest,
+        "files": graph.files,
+        "edges": [[a, b, n] for (a, b), n in sorted(graph.edges.items())],
+        "callers": dict(graph.callers),
+        "callers_by_id": dict(graph.callers_by_id),
+        "tables": sorted(graph.known_tables),
+        "table_schemas": graph.table_schemas,
+        "stats": graph.stats,
+        "ambiguous_callers": graph.ambiguous_callers,
+        "truncated": {
+            "callers": graph.truncated_callers,
+            "callers_by_id": graph.truncated_callers_by_id,
+            "files": sorted(set(graph.truncated_files)),
+        },
+    }
+
+
+def _refresh_cached_graph_and_docs(root: Path, cfg: Config, cache_path: Path) -> dict[str, Any]:
+    """Incrementally re-scan using ``scan_cache.json`` and refresh ``code_graph.json`` (+ ``docs/`` if present)."""
+    graph = CodeGraph(cfg).scan(cache_path=cache_path)
+    try:
+        graph.save(cache_path, scan_cache=True)
+        docs_dir = cache_path.parent / "docs"
+        hub_readme = docs_dir / "README.md"
+        if hub_readme.is_file():
+            from dataclasses import replace
+
+            from ..docs import write_docs
+            from ..modules import build_modules
+
+            docs_cfg = cfg
+            if docs_cfg.lang == "en" and "Mimari Dokümantasyon Merkezi" in hub_readme.read_text(encoding="utf-8"):
+                docs_cfg = replace(docs_cfg, lang="tr")
+            modules = build_modules(graph, docs_cfg)
+            write_docs(graph, modules, docs_cfg, docs_dir, refresh_readmes=False)
+    except OSError:
+        pass
+    return _graph_to_query_payload(root, graph)
+
+
 def load_graph_data(
     graph_path: Path | None = None,
     project_root: Path | None = None,
@@ -103,6 +147,8 @@ def load_graph_data(
             if payload.get("root") == root.name:
                 cfg = load_config(root, config_path.resolve() if config_path else None)
                 if not _is_cache_fresh(root, cfg, payload):
+                    if graph_path.with_name("scan_cache.json").is_file():
+                        return _refresh_cached_graph_and_docs(root, cfg, graph_path)
                     return {**payload, "_stale": True, "_project_root": str(root)}
             return {**payload, "_project_root": str(root)}
         return payload
@@ -122,28 +168,14 @@ def load_graph_data(
             payload = _load_json_cached(default_cache)
         except (OSError, ValueError):
             payload = None
-        if isinstance(payload, dict) and _is_cache_fresh(root, cfg, payload):
-            return {**payload, "_project_root": str(root)}
+        if isinstance(payload, dict):
+            if _is_cache_fresh(root, cfg, payload):
+                return {**payload, "_project_root": str(root)}
+            if default_cache.with_name("scan_cache.json").is_file():
+                return _refresh_cached_graph_and_docs(root, cfg, default_cache)
 
     graph = CodeGraph(cfg).scan(cache_path=default_cache if default_cache.is_file() else None)
-    return {
-        "_project_root": str(root),
-        "root": graph.root.name,
-        "graph_digest": graph.graph_digest,
-        "files": graph.files,
-        "edges": [[a, b, n] for (a, b), n in sorted(graph.edges.items())],
-        "callers": dict(graph.callers),
-        "callers_by_id": dict(graph.callers_by_id),
-        "tables": sorted(graph.known_tables),
-        "table_schemas": graph.table_schemas,
-        "stats": graph.stats,
-        "ambiguous_callers": graph.ambiguous_callers,
-        "truncated": {
-            "callers": graph.truncated_callers,
-            "callers_by_id": graph.truncated_callers_by_id,
-            "files": sorted(set(graph.truncated_files)),
-        },
-    }
+    return _graph_to_query_payload(root, graph)
 
 
 def _find_definitions_with_match(files: dict[str, Any], symbol: str) -> tuple[list[tuple[str, dict[str, Any]]], str]:
