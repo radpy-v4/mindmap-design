@@ -11,6 +11,17 @@
 
 ---
 
+## Audit Transparency & Coverage Ledger
+
+> 🔍 **Partial Audit (0.0% explained):** 0 of 1 static bug-risk candidate(s) have been explained; **1 candidate(s) have not been opened/explained by AI yet**.
+> ⚠️ Includes **1 high-risk broad `SWALLOWED_EXCEPTION`** block(s) still unexplained.
+
+| Flag | Total | 🔴/🟡 Bug & Risk | ✅ Intentional (ok) | ❓ Unexplained |
+| :-- | --: | --: | --: | --: |
+| `SWALLOWED_EXCEPTION` | 1 | 0 | 0 | **1** |
+
+---
+
 ## Deterministic Remediation Plan
 
 > Ordered topologically so core/high-fan-in contracts are stabilized before downstream callers (explicit `depends_on` overrides structural edges for caller-prep migrations).
@@ -33,7 +44,7 @@ flowchart TD
 | :--- | :--- | :--- | :---: | :--- | :--- |
 | `SCAN-01` | 🔴 HUB | Core Engine | `30 / 1` | `interfaces`, `query`, `tooling` | `CLI-01`, `DEAD-01` |
 | `DEAD-01` | 🔴 HUB | Query & Diagnostics | `5 / 1` | `interfaces`, `tooling` | `CLI-01` |
-| `CLI-01` | 🔴 HUB | CLI & MCP Server | `19 / 0` | `tooling` | — |
+| `CLI-01` | 🔴 HUB | CLI & MCP Server | `20 / 0` | `tooling` | — |
 
 ### Phase & Topological Fix Order
 
@@ -118,9 +129,9 @@ flowchart TD
 
 | CC \ Depth | `<= 3` (Flat) | `4–5` (Nested) | `6+` (Deep) |
 | :-- | --: | --: | --: |
-| `<10` | 0 | 5 | 0 |
-| `10-19` | 26 | 29 | 3 |
-| `20-39` | 2 | 8 | 5 |
+| `<10` | 0 | 4 | 0 |
+| `10-19` | 25 | 30 | 3 |
+| `20-39` | 3 | 8 | 5 |
 | `40+` | 0 | 0 | 2 |
 
 ### 🔴 Active Structural Refactor Targets (1)
