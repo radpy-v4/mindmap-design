@@ -36,6 +36,8 @@ Note any `[truncated: showing X of Y callers]` warning; never claim a symbol is 
 | `SWALLOWED_EXCEPTION` | Critical DB/IO/auth failure silently ignored, causing corrupt state downstream | Broad `except Exception: pass` without logging | Explicitly documented best-effort cleanup (e.g. closing temp/UI resource) |
 | `INCONSISTENT_RETURN` | Caller expects typed value/tuple; `None` fall-through causes `TypeError`/`AttributeError` | Missing explicit `return None` makes contract ambiguous | Lookup helper (`get_*`) intentionally returning value or falling through to `None` |
 | `INFINITE_LOOP_RISK` | Loop genuinely cannot terminate under normal input | Exit relies on external exception/signal | Intentional daemon/event loop (document exit condition) |
+| `ONE_ITERATION_LOOP` | Misindented `return`/`break`/`raise` aborts multi-item processing after item 1 | Loop used as ad-hoc single-attempt block that obscures intent | Intentional first-match/peek extraction over non-empty iterator |
+| `QUADRATIC_LOOP_RISK` | Repeated linear scan/shift (`in list`, `pop(0)`, cross-fn scan) over unbounded input (`files`, `rows`, `events`) | Medium-sized list that could grow under large projects/batches | Bounded small list (`<= ~20` items) where `list` is simpler and fast |
 | `DEEP_NESTING` / `HIGH_COMPLEXITY` | Deep branch hides missed edge case or wrong `else` binding | Hard to test/maintain; high regression risk | Generated/dispatch table that is clearer as-is |
 
 ### Step 5: Write `reviews.json` & Render HTML

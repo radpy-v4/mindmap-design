@@ -25,7 +25,7 @@ flowchart TD
     A["1. Install & Connect (CLI / Agent Skill / MCP Server)"] --> B["2. Configure (Auto-Detect or mindmap.config.json)"]
     B --> C["3. Static Graph Scanner (scanner.py -> code_graph.json + scan_cache.json)"]
     C --> D["4. Module & Layer Grouping (modules.py + diagnostics.py)"]
-    C --> E["5. Python AST Flow & Flag Engine (flow.py -> static_findings.json)"]
+    C --> E["5. Python AST Flow & Loop Engine (flow.py + complexity.py -> static_findings.json)"]
     C --> F["6. Instant Graph Queries & 3-Tier Dead-Code Classifier (query/ + dead_code.py)"]
     E --> G["7. Initial Output: 3-Tab index.html + static_findings.md + docs/"]
     G --> H["8. AI Review Loop (mindmap_findings + mindmap_review_context -> reviews.json)"]
@@ -132,23 +132,25 @@ Every symbol receives a unique `<file>::<Class.method>` ID so methods sharing a 
 - **`name-only`:** Receiver type unknown statically, matched to a non-ambiguous project symbol name.
 - **`ambiguous`:** Unknown receiver calling a name shared with Python built-in container/file types (`x.get()`, `x.update()`), hidden from callers to prevent false-positive noise.
 
-### 3.3. Python Control-Flow (CFG) & Static Flag Engine ([`flow.py`](../mindmap_design/flow.py))
+### 3.3. Python Control-Flow (CFG), Loop & Bottleneck Engine ([`flow.py`](../mindmap_design/flow.py), [`complexity.py`](../mindmap_design/complexity.py))
 Builds Visustin-style control-flow graphs for Python functions and separates signals into **two distinct categories**:
 
-#### A) Bug-Risk Candidates (`bug_risk` — 6 Flags)
+#### A) Bug-Risk Candidates (`bug_risk` — 7 Flags)
 Every flag carries both its technical code and a plain-language **process consequence (`human_impact`)**:
 
 | Flag Code | Plain-Language Consequence | AST Triage Detail |
 | :--- | :--- | :--- |
 | `UNREACHABLE_CODE` | This step sits after an exit (`return`/`raise`/`break`) and never executes in actual runs. | Confirmed dead branch (`error` severity). |
 | `INFINITE_LOOP_RISK` | Loop has no visible exit condition and may freeze the process. | Recognizes exits inside `except` / `match` and `yield` generators. |
+| `ONE_ITERATION_LOOP` | This loop exits on its very first item and never checks the remaining items. | Verifies zero `loop_back` CFG edges (including `continue`); exempts `yield` generators, `while False:`, and 1-statement `for k, v in d.items(): return k, v` peeks. |
 | `FINALLY_OVERRIDES_EXIT` | Cleanup (`finally`) block overrides the outcome and silently discards active errors. | Records exact `try_line..try_end_line` span. |
 | `SWALLOWED_EXCEPTION` | If an error occurs here, execution does not stop — it hides the failure and continues. | Classified via AST body inspection into **`high`** (broad `Exception` + DB/I/O write or state mutation), **`medium`**, or **`low`** (narrow cleanup like `close()`/`int()`); isolates nested `try` blocks. |
 | `INCONSISTENT_RETURN` | Some conditions return data while others silently fall through empty (`None`). | Compares explicit value returns against implicit fallthroughs. |
 | `MUTABLE_DEFAULT_ARG` | Default collection (`[]`, `{}`) is shared across calls and may leak state between operations. | Checks positional and keyword-only defaults. |
 
-#### B) Maintainability Signals & Pragmatic Refactor Matrix (`CC × Depth × LOC`)
-`HIGH_COMPLEXITY` (`CC >= 10`) and `DEEP_NESTING` (`Depth >= 4`) are maintainability signals, not bugs. Functions triggering both are deduplicated per function and grouped into **3 pragmatic tiers** so working flat code is never drowned in refactor noise:
+#### B) Maintainability Signals, Quadratic Loop Bottlenecks & Pragmatic Refactor Matrix (`CC × Depth × LOC`)
+- **`QUADRATIC_LOOP_RISK` (`complexity.py` + 1-hop `code_graph.json` propagation):** Tracks 4-tier collection evidence (`dyn_list`, `const_seq`, `fast_lookup`, `unknown`) and amortized two-pointer `while` loops so sets, dicts, deques, fixed literal lists, and sliding windows produce zero noise. Flags proven linear-in-loop traps (`x in dyn_list`, `list.pop(0)` / `insert(0, ...)`, `list.remove/index`, `sorted()` / `.sort()`, and 1-hop cross-file linear helper calls over invariant outer collections) with ready-to-use `trap_kind` and `hint` fields (`deque.popleft()`, companion `set`) without inflating `bug_risk` audit coverage or the structural refactor matrix.
+- **`HIGH_COMPLEXITY` (`CC >= 10`) and `DEEP_NESTING` (`Depth >= 4`):** Maintainability signals deduplicated per function and grouped into **3 pragmatic tiers** so working flat code is never drowned in refactor noise:
 1. 🔴 **Deep Monoliths (`monolith` — `350+` LOC with high `CC × Depth`):** Active structural refactor targets.
 2. 🟡 **Compact Dense Logic (`dense` — `< 350` LOC, `CC >= 10` or `Depth >= 4`):** Guard-clause and unit-test candidates.
 3. ⚪ **Flat Long Flows (`flat_long` — `170–349` LOC, `Depth <= 3`):** Working sequential validation/form flows intentionally excluded from the active refactor queue.
@@ -175,7 +177,7 @@ Instead of dumping every zero-call symbol into one noisy list, `dead_code` scans
 
 | MCP Tool | Read-Only? | When to Use |
 | :--- | :---: | :--- |
-| `mindmap_review_context` | Yes | Before reviewing `1..10` symbols: bundles source slice, enclosing class contract (`__init__`), callers, downstream `[HUB]` contracts, `tests_for`, and AST flags (`risk_tier`, `try -> ...`, `LOC`) in **one call**. |
+| `mindmap_review_context` | Yes | Before reviewing `1..10` symbols: bundles source slice, enclosing class contract (`__init__`), callers, downstream `[HUB]` contracts, `tests_for`, and AST flags (`risk_tier`, `try -> ...`, `trap`, `hint`, `LOC`) in **one call**. |
 | `mindmap_query` | Yes | Instant single lookups: `overview`, `callers`, `callees`, `trace` (`1..5` hops), `deps`, `file`, `search` (`sym:`, `doc:`, `route:`, `table:`, `path:`), `tests_for`, `subclasses`, and **`dead_code`**. |
 | `mindmap_findings` | Yes | Filter and page through `static_findings.json` without re-parsing AST (`scope`, `flag`, `swallow_risk`, `min_cc`, `min_loc`, `min_depth`, `unreviewed_only`, `offset`, `limit`) + live **audit `coverage` ledger**. |
 | `mindmap_flow` | Yes | Single-file Python CFG and static flag summary without running a project build first. |

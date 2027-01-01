@@ -536,10 +536,12 @@ STATIC_TEXT = {
         "meaning": {
             "UNREACHABLE_CODE": "Code after return/raise/break/continue never runs.",
             "INFINITE_LOOP_RISK": "`while True` without break, return or raise.",
+            "ONE_ITERATION_LOOP": "Loop body exits unconditionally on its first item and never iterates again.",
             "FINALLY_OVERRIDES_EXIT": "`return`/`break`/`continue` inside `finally` discards active exceptions.",
             "SWALLOWED_EXCEPTION": "`except` block does nothing.",
             "INCONSISTENT_RETURN": "Some paths return a value, others use bare return or fall through.",
             "MUTABLE_DEFAULT_ARG": "Mutable default argument (`[]`, `{}`, `set()`) is shared across calls.",
+            "QUADRATIC_LOOP_RISK": "Repeated linear list scan or shift inside a loop can slow down as data grows.",
             "DEEP_NESTING": "Control-flow nesting depth >= 4.",
             "HIGH_COMPLEXITY": "Cyclomatic complexity >= 10.",
         },
@@ -578,10 +580,12 @@ STATIC_TEXT = {
         "meaning": {
             "UNREACHABLE_CODE": "return/raise/break/continue sonrası kod hiç çalışmaz.",
             "INFINITE_LOOP_RISK": "`while True` içinde break, return veya raise yok.",
+            "ONE_ITERATION_LOOP": "Döngü gövdesi ilk öğede koşulsuz çıkar; kalan öğelere hiç bakmaz.",
             "FINALLY_OVERRIDES_EXIT": "`finally` içindeki `return`/`break`/`continue` aktif istisnaları yutar.",
             "SWALLOWED_EXCEPTION": "`except` bloğu hiçbir şey yapmıyor.",
             "INCONSISTENT_RETURN": "Bazı dallar değer döner, diğerleri boş return yapar veya sona düşer.",
             "MUTABLE_DEFAULT_ARG": "Değiştirilebilir varsayılan argüman (`[]`, `{}`, `set()`) çağrılar arasında paylaşılır.",
+            "QUADRATIC_LOOP_RISK": "Döngü içinde büyüyen listede tekrarlı arama/kaydırma veri arttıkça yavaşlama yaratır.",
             "DEEP_NESTING": "Kontrol akışı iç içe derinliği >= 4.",
             "HIGH_COMPLEXITY": "Siklomatik karmaşıklık >= 10.",
         },
@@ -591,14 +595,16 @@ STATIC_TEXT = {
 _CODE_ORDER = [
     "UNREACHABLE_CODE",
     "INFINITE_LOOP_RISK",
+    "ONE_ITERATION_LOOP",
     "FINALLY_OVERRIDES_EXIT",
     "SWALLOWED_EXCEPTION",
     "INCONSISTENT_RETURN",
     "MUTABLE_DEFAULT_ARG",
+    "QUADRATIC_LOOP_RISK",
     "DEEP_NESTING",
     "HIGH_COMPLEXITY",
 ]
-_MAINTAINABILITY = {"DEEP_NESTING", "HIGH_COMPLEXITY"}
+_MAINTAINABILITY = {"DEEP_NESTING", "HIGH_COMPLEXITY", "QUADRATIC_LOOP_RISK"}
 _VERDICT_ICON = {"bug": "🔴", "risk": "🟡", "info": "🟢", "ok": "✅"}
 MAINTAINABILITY_ROW_CAP = 100
 
@@ -1070,7 +1076,7 @@ def write_static_findings(findings: list[dict[str, Any]], output_path: str | Pat
     return out
 
 
-FINDINGS_SCHEMA_VERSION = 1
+FINDINGS_SCHEMA_VERSION = 2
 _FINDINGS_MEM_CACHE: dict[Path, tuple[int, int, dict[str, Any]]] = {}
 
 
@@ -1323,9 +1329,10 @@ def format_findings(result: dict[str, Any]) -> str:
             mod = f" mod={f['module']}" if f.get("module") else ""
             loc_txt = f" LOC={f['fn_loc']}" if f.get("fn_loc") else ""
             risk_txt = f" [risk={f['risk_tier']}]" if f.get("risk_tier") else ""
+            trap_txt = f" [trap={f['trap_kind']}]" if f.get("trap_kind") else ""
             rev = f" [incelendi: {', '.join(f['related_reviews'])}]" if f.get("related_reviews") else ""
             lines.append(
-                f"{i}. [{f['severity']}] {f['code']}{risk_txt} @ {f['file']}:{f['line']} "
+                f"{i}. [{f['severity']}] {f['code']}{risk_txt}{trap_txt} @ {f['file']}:{f['line']} "
                 f"({f['function']},{mod} KK={f['complexity']} D={f.get('max_depth', 0)}{loc_txt}){rev}"
             )
         if result["truncated"]:
@@ -1357,9 +1364,10 @@ def format_findings(result: dict[str, Any]) -> str:
         mod = f" mod={f['module']}" if f.get("module") else ""
         loc_txt = f" LOC={f['fn_loc']}" if f.get("fn_loc") else ""
         risk_txt = f" [risk={f['risk_tier']}]" if f.get("risk_tier") else ""
+        trap_txt = f" [trap={f['trap_kind']}]" if f.get("trap_kind") else ""
         rev = f" [reviewed: {', '.join(f['related_reviews'])}]" if f.get("related_reviews") else ""
         lines.append(
-            f"{i}. [{f['severity']}] {f['code']}{risk_txt} @ {f['file']}:{f['line']} "
+            f"{i}. [{f['severity']}] {f['code']}{risk_txt}{trap_txt} @ {f['file']}:{f['line']} "
             f"({f['function']},{mod} CC={f['complexity']} D={f.get('max_depth', 0)}{loc_txt}){rev}"
         )
     if result["truncated"]:

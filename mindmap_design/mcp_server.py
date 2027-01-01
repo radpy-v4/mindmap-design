@@ -271,10 +271,12 @@ TOOLS: list[dict[str, Any]] = [
                     "enum": [
                         "UNREACHABLE_CODE",
                         "INFINITE_LOOP_RISK",
+                        "ONE_ITERATION_LOOP",
                         "FINALLY_OVERRIDES_EXIT",
                         "SWALLOWED_EXCEPTION",
                         "INCONSISTENT_RETURN",
                         "MUTABLE_DEFAULT_ARG",
+                        "QUADRATIC_LOOP_RISK",
                         "DEEP_NESTING",
                         "HIGH_COMPLEXITY",
                     ],
@@ -649,8 +651,9 @@ def _resolve_confined(value: str, root: Path | str | None = None) -> str:
 
 
 _VALID_FLAGS = frozenset({
-    "UNREACHABLE_CODE", "INFINITE_LOOP_RISK", "FINALLY_OVERRIDES_EXIT", "SWALLOWED_EXCEPTION",
-    "INCONSISTENT_RETURN", "MUTABLE_DEFAULT_ARG", "DEEP_NESTING", "HIGH_COMPLEXITY",
+    "UNREACHABLE_CODE", "INFINITE_LOOP_RISK", "ONE_ITERATION_LOOP", "FINALLY_OVERRIDES_EXIT",
+    "SWALLOWED_EXCEPTION", "INCONSISTENT_RETURN", "MUTABLE_DEFAULT_ARG", "QUADRATIC_LOOP_RISK",
+    "DEEP_NESTING", "HIGH_COMPLEXITY",
 })
 
 

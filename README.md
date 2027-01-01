@@ -47,9 +47,9 @@ Open `mindmap-out/index.html` in your browser (`1` Architecture Map · `2` Flow 
 | :-- | :-- |
 | `index.html` | 3-tab offline studio (`1` Architecture · `2` Flow · `3` Audit Report) with `explained / total` pill, `Ctrl+K`/shortcuts, and shared Dark/Light theme |
 | `architecture.html` | Layered modules (`80+` clustering), SQL/API bridges, `▶️ Flow:` scenarios, *Fix Order* tour, and Diagnostics Mode |
-| `mindmap flow <file.py>` | 3-pane Flow Map (`Core→UI` queue, Visustin CFG, `CC×Depth×LOC` matrix, AI verdicts, synced code & bug-hunt prompt) |
+| `mindmap flow <file.py>` | 3-pane Flow Map (`Core→UI` queue, Visustin CFG, `ONE_ITERATION_LOOP` & `QUADRATIC_LOOP_RISK` loop checks, `CC×Depth×LOC` matrix, AI verdicts, synced code & bug-hunt prompt) |
 | `audit_report.md` / `.html` | Coverage ledger, `--plan` fix waves, side-effect shadows, Before/After diffs, and refactor matrix |
-| `static_findings.md` / `.json` | Full static risk ledger, import cycles, and rule violations for paged MCP review |
+| `static_findings.md` / `.json` | Full static risk & loop-bottleneck ledger (with ready-to-use fix `hint`s), import cycles, and rule violations for paged MCP review |
 | `mindmap.html` / `mindmap.md` | Opt-in concept & symbol tree (`--mindmap`, `mindmap render`, `mindmap merge`) |
 
 Supported code: **Python-first** (AST, CFG, MCP flow), JavaScript/TypeScript (regex symbols/routes), Go, Java, Kotlin, C#, Rust, PHP, Ruby (lightweight mapping), and SQL `CREATE TABLE` links.

@@ -25,7 +25,7 @@ flowchart TD
     A["1. Kurulum & Bağlantı (CLI / Skill / MCP Sunucusu)"] --> B["2. Yapılandırma (Otomatik Algılama veya mindmap.config.json)"]
     B --> C["3. Statik Tarama Motoru (scanner.py -> code_graph.json + scan_cache.json)"]
     C --> D["4. Modül & Katman Gruplama (modules.py + diagnostics.py)"]
-    C --> E["5. Python AST Akış & Bayrak Analizi (flow.py -> static_findings.json)"]
+    C --> E["5. Python AST Akış & Döngü Analizi (flow.py + complexity.py -> static_findings.json)"]
     C --> F["6. Anlık Graf Sorguları & 3 Katmanlı Ölü Kod Tespiti (query/ + dead_code.py)"]
     E --> G["7. İlk Çıktı: 3 Sekmeli index.html + static_findings.md + docs/"]
     G --> H["8. AI İnceleme Döngüsü (mindmap_findings + mindmap_review_context -> reviews.json)"]
@@ -132,23 +132,25 @@ Aynı isimli metotların (`OrderRepo.save` ile `Cache.save`) birbirine karışma
 - **`name-only`:** Alıcı tipi statik olarak bilinemeyen ancak proje sembolüyle eşleşen çağrı.
 - **`ambiguous`:** `x.get()`, `x.update()` gibi yerleşik Python veri tipleriyle (`dict`, `list`, `str`) çakışan belirsiz çağrılar (yanlış pozitif üretmemek için gizlenir ve sayacı tutulur).
 
-### 3.3. Python Kontrol Akışı (CFG) ve Statik Bayrak Motoru ([`flow.py`](../mindmap_design/flow.py))
+### 3.3. Python Kontrol Akışı (CFG), Döngü ve Darboğaz Motoru ([`flow.py`](../mindmap_design/flow.py), [`complexity.py`](../mindmap_design/complexity.py))
 Her Python fonksiyonunun Visustin tarzı karar/döngü/hata akış grafiği çıkarılır ve sinyaller **iki ayrı kategoriye** bölünür:
 
-#### A) Hata Riski Adayları (`bug_risk` — 6 Bayrak)
+#### A) Hata Riski Adayları (`bug_risk` — 7 Bayrak)
 Her bayrak hem teknik kodu hem de kod bilmeyen bir uzmanın anlayacağı **sade iş sonucunu (`human_impact`)** taşır:
 
 | Bayrak Kodu | Sade İş Etkisi (`--lang tr`) | Özel AST Detayı |
 | :--- | :--- | :--- |
 | `UNREACHABLE_CODE` | Bu adım bir çıkışın (`return`/`raise`/`break`) arkasında kaldığı için gerçek çalışmada hiç devreye girmez. | Kesin ölü dal (`error` seviyesi). |
 | `INFINITE_LOOP_RISK` | Döngünün görünür bir çıkış koşulu yok; işlemi kilitleyebilir. | `except` / `match` içindeki çıkışları ve `yield` üreteçlerini doğru tanır. |
+| `ONE_ITERATION_LOOP` | Bu döngü daha ilk öğede işlemden çıkıyor; listedeki kalan öğelere hiç bakmaz. | CFG'de sıfır `loop_back` kenarı (`continue` dahil) olduğunu doğrular; `yield` üreteçlerini, `while False:` dallarını ve tek satırlık `for k, v in d.items(): return k, v` kalıbını hariç tutar. |
 | `FINALLY_OVERRIDES_EXIT` | Temizlik (`finally`) bloğu önceki sonucu ezer ve oluşmuş hataları sessizce yok sayar. | Tam `try_line..try_end_line` aralığını kaydeder. |
 | `SWALLOWED_EXCEPTION` | Bu adımda hata çıkarsa sistem durmaz; hatayı gizleyip sonraki adıma devam eder. | AST gövdesine göre **`high`** (geniş `Exception` + DB/dosya yazma veya durum değişimi), **`medium`**, **`low`** (`close()`/`int()` gibi dar temizlik) risk derecesine ayrılır; iç içe `try` bloklarını izole eder. |
 | `INCONSISTENT_RETURN` | Bazı durumlar veri dönerken bazı durumlar sessizce boş (`None`) döner. | Açık değer dönüşü ile son satırdan düşmeyi karşılaştırır. |
 | `MUTABLE_DEFAULT_ARG` | Varsayılan koleksiyon (`[]`, `{}`) çağrılar arasında ortak kullanılır; önceki işlemin verisi sızabilir. | Konumsal ve `kwonly` argümanları tarar. |
 
-#### B) Bakım Sinyalleri ve Pragmatik Refaktör Matrisi (`KK × Derinlik × Satır`)
-`HIGH_COMPLEXITY` (`KK >= 10`) ve `DEEP_NESTING` (`Derinlik >= 4`) hata değil bakım sinyalidir. Aynı fonksiyon iki bayrağı birden tetiklediğinde fonksiyon bazında tekilleştirilir ve çalışan düz kodu gereksiz bölme baskısından korumak için **3 kümeye** ayrılır:
+#### B) Bakım Sinyalleri, Döngü Darboğazları ve Pragmatik Refaktör Matrisi (`KK × Derinlik × Satır`)
+- **`QUADRATIC_LOOP_RISK` (`complexity.py` + 1-hop `code_graph.json` yayılımı):** 4 kanıt sınıflı koleksiyon takibi (`dyn_list`, `const_seq`, `fast_lookup`, `unknown`) ve amortize iki-gösterge (`two-pointer`) `while` kontrolü sayesinde `set`, `dict`, `deque`, sabit literaller ve kayan pencerelerde sıfır gürültü üretir. Kanıtlanmış döngü içi doğrusal işlemleri (`x in dyn_list`, `list.pop(0)` / `insert(0, ...)`, `list.remove/index`, `sorted()` / `.sort()` ve dış koleksiyonla çağrılan 1-hop dosyalar arası doğrusal yardımcıları) `trap_kind` ve hazır çözüm ipucu (`hint`: `deque.popleft()`, `set`) ile işaretler; `bug_risk` denetim kapsamını veya yapısal refaktör matrisini şişirmez.
+- **`HIGH_COMPLEXITY` (`KK >= 10`) ve `DEEP_NESTING` (`Derinlik >= 4`):** Aynı fonksiyon iki bayrağı birden tetiklediğinde fonksiyon bazında tekilleştirilir ve çalışan düz kodu gereksiz bölme baskısından korumak için **3 kümeye** ayrılır:
 1. 🔴 **Derin Monolit (`monolith` — `350+` satır ve yüksek `KK × Derinlik`):** Aktif yapısal refaktör hedefi.
 2. 🟡 **Yoğun Mantık (`dense` — `< 350` satır, `KK >= 10` veya `Derinlik >= 4`):** Erken dönüş (`guard clause`) ve birim testi adayı.
 3. ⚪ **Uzun ama Düz Akış (`flat_long` — `170–349` satır, `Derinlik <= 3`):** Ardışık form/doğrulama adımları gibi çalışan düz kod; aktif refaktör listesini şişirmemek için bilinçli olarak ayrılır.
@@ -177,7 +179,7 @@ Kod değiştirmeden önce veya değişiklik sonrasında hem CLI hem de MCP üzer
 
 | MCP Aracı | Salt Okunur mu? | Ne Zaman Kullanılır? |
 | :--- | :---: | :--- |
-| `mindmap_review_context` | Evet | `1..10` sembolü incelemeden önce: kaynak kod dilimini, sınıf sözleşmesini (`__init__`), çağıranları, alt `[HUB]` sözleşmelerini, ilgili testleri ve AST bayraklarını (`risk_tier`, `try -> ...`, `LOC`) **tek çağrıda** getirir. |
+| `mindmap_review_context` | Evet | `1..10` sembolü incelemeden önce: kaynak kod dilimini, sınıf sözleşmesini (`__init__`), çağıranları, alt `[HUB]` sözleşmelerini, ilgili testleri ve AST bayraklarını (`risk_tier`, `try -> ...`, `trap`, `hint`, `LOC`) **tek çağrıda** getirir. |
 | `mindmap_query` | Evet | Tekil graf sorguları: `overview`, `callers`, `callees`, `trace` (`1..5` adım), `deps`, `file`, `search` (`sym:`, `doc:`, `route:`, `table:`, `path:`), `tests_for`, `subclasses` ve **`dead_code`**. |
 | `mindmap_findings` | Evet | `mindmap_build` sonrası `static_findings.json` üzerinde AST'yi yeniden ayrıştırmadan filtreleme ve sayfalama (`scope`, `flag`, `swallow_risk`, `min_cc`, `min_loc`, `min_depth`, `unreviewed_only`, `offset`, `limit`) + **anlık kapsam muhasebesi (`coverage`)**. |
 | `mindmap_flow` | Evet | Henüz `build` alınmamış tek bir `.py` dosyasının fonksiyon bazlı CFG ve statik bayrak özeti. |

@@ -43,5 +43,5 @@ python -m compileall -q .
 
 ## Layout
 `scanner.py` (file/symbol graph) · `modules.py` (grouping) · `diagnostics.py` (SPOF/MST/audit) · `remediation.py` (fix waves & side-effect shadows) ·
-`outline.py`/`parser.py` (Markdown outline) · `render.py`/`autospec.py` (HTML) · `flow.py` (control-flow & refactor matrix) ·
+`outline.py`/`parser.py` (Markdown outline) · `render.py`/`autospec.py` (HTML) · `flow.py`/`complexity.py` (control-flow, loop bottlenecks & refactor matrix) ·
 `docs.py` (Markdown docs & audit coverage) · `query/` (`callers`/`trace`/`diff`/`dead_code`/`review`) · `mcp_server.py` · `cli.py` · `config.py`.

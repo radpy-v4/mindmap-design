@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.7.3] - 2027-01-01
+
+### Added
+
+- **Premature one-iteration loop bug detection (`ONE_ITERATION_LOOP` in `flow.py`):** `_CFGBuilder` flags `for` / `async for` / `while` loops whose body has zero `loop_back` edges (including `continue`), excluding `yield` generators, `while False:`, and idiomatic single-statement first-item extractors (`for k, v in d.items(): return k, v`), with plain-language EN/TR `human_impact` labels.
+- **Conservative quadratic-loop & 1-hop cross-file bottleneck analyzer (`QUADRATIC_LOOP_RISK` in `complexity.py`, `flow.py`, `query/review.py`):** Tracks 4-tier collection evidence (`dyn_list`, `const_seq`, `fast_lookup`, `unknown`) and amortized two-pointer `while` loops to detect proven linear-in-loop operations (`x in dyn_list`, `list.pop(0)` / `insert(0, ...)`, `list.remove/index`, `sorted()` / `.sort()`) plus 1-hop `code_graph.json` cross-file linear helper calls on invariant outer collections. Classified under `maintainability` so audit `bug_risk` coverage and the `CC × Depth × LOC` refactor matrix are never inflated, while `mindmap_review_context` and `mindmap_findings` deliver ready-to-use `[trap=..., hint=...]` fix guidance with zero extra agent commands.
+
+### Changed
+
+- **Static findings cache schema (`docs.py`, `mcp_server.py`, HTML templates, `review-contract.md`):** Bumped `FINDINGS_SCHEMA_VERSION` to `2` so cached `static_findings.json` files auto-refresh once, extended `mindmap_findings` `flag` enum, wired plain-language EN/TR consequences in `flow_template.html` / `report_template.html`, and updated review triage contracts.
+
 ## [2.7.2] - 2026-12-30
 
 ### Added

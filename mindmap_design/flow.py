@@ -9,12 +9,13 @@ from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
+from .complexity import FunctionLoopProfile, LoopCallSite, QuadraticTrap, analyze_function_loops
 from .remediation import classify_file_role
 
 _MATCH_TYPE = getattr(ast, "Match", None)
 _TRY_STAR_TYPE = getattr(ast, "TryStar", None)
 
-MAINTAINABILITY_CODES = frozenset({"DEEP_NESTING", "HIGH_COMPLEXITY"})
+MAINTAINABILITY_CODES = frozenset({"DEEP_NESTING", "HIGH_COMPLEXITY", "QUADRATIC_LOOP_RISK"})
 _MUTABLE_CALL_NAMES = frozenset({"list", "dict", "set", "bytearray"})
 MAX_FUNCTIONS_PER_QUEUED_FILE = 8
 MAX_EMBEDDED_REFACTOR_CANDIDATES = 80
@@ -40,20 +41,24 @@ HUMAN_IMPACT = {
     "en": {
         "UNREACHABLE_CODE": "This step sits after an exit and never executes in actual runs.",
         "INFINITE_LOOP_RISK": "Loop has no visible exit condition and may freeze the process.",
+        "ONE_ITERATION_LOOP": "This loop exits on its very first item and never checks the remaining items.",
         "FINALLY_OVERRIDES_EXIT": "Cleanup block overrides the outcome and silently discards active errors.",
         "SWALLOWED_EXCEPTION": "If an error occurs here, execution does not stop — it hides the failure and continues.",
         "INCONSISTENT_RETURN": "Some conditions return data while others silently fall through empty (None).",
         "MUTABLE_DEFAULT_ARG": "Default collection is shared across calls and may leak state between operations.",
+        "QUADRATIC_LOOP_RISK": "Repeatedly scans or shifts a growing list inside a loop; can noticeably slow down as data grows.",
         "DEEP_NESTING": "Many conditions are nested inside each other; edge cases are harder to verify.",
         "HIGH_COMPLEXITY": "High number of decision branches packed into a single step.",
     },
     "tr": {
         "UNREACHABLE_CODE": "Bu adım bir çıkışın arkasında kaldığı için gerçek çalışmada hiç devreye girmez.",
         "INFINITE_LOOP_RISK": "Döngünün görünür bir çıkış koşulu yok; işlemi kilitleyebilir.",
+        "ONE_ITERATION_LOOP": "Bu döngü daha ilk öğede işlemden çıkıyor; listedeki kalan öğelere hiç bakmaz.",
         "FINALLY_OVERRIDES_EXIT": "Temizlik (finally) bloğu önceki sonucu ezer ve oluşmuş hataları sessizce yok sayar.",
         "SWALLOWED_EXCEPTION": "Bu adımda hata çıkarsa sistem durmaz; hatayı gizleyip sonraki adıma devam eder.",
         "INCONSISTENT_RETURN": "Bazı durumlar veri dönerken bazı durumlar sessizce boş (None) döner.",
         "MUTABLE_DEFAULT_ARG": "Varsayılan koleksiyon çağrılar arasında ortak kullanılır; önceki işlemin verisi sızabilir.",
+        "QUADRATIC_LOOP_RISK": "Döngü içinde büyüyen bir listeyi her adımda baştan tarıyor veya kaydırıyor; veri arttığında sistemi ciddi yavaşlatabilir.",
         "DEEP_NESTING": "Çok sayıda koşul birbiri içine geçmiş; kenar durumların doğrulanması zorlaşır.",
         "HIGH_COMPLEXITY": "Tek adımda çok fazla karar dalı toplanmış.",
     },
@@ -68,8 +73,10 @@ TEXT = {
         "swallowed": "Swallowed exception: except block does nothing.",
         "inconsistent_return": "Inconsistent return: some paths return a value while others use bare return or fall through.",
         "infinite_loop": "Possible infinite loop: 'while True' has no break, return, or raise.",
+        "one_iteration_loop": "Loop exits unconditionally on its first iteration (no path loops back).",
         "finally_override": "Control-flow exit ('{kind}') inside 'finally' silently discards active exceptions.",
         "mutable_default": "Mutable default argument ({expr}): shared across calls unless copied.",
+        "quadratic_loop": "Repeated linear operation inside loop ({expr}). {hint}",
         "deep_nesting": "Deep control-flow nesting (depth {d} >= 4).",
         "high_complexity": "High cyclomatic complexity (CC = {cc} >= 10).",
     },
@@ -81,8 +88,10 @@ TEXT = {
         "swallowed": "Yutulmuş istisna: except bloğu hiçbir işlem yapmıyor.",
         "inconsistent_return": "Tutarsız return: bazı dallar değer dönerken diğerleri boş return yapıyor veya fonksiyon sonuna düşüyor.",
         "infinite_loop": "Sonsuz döngü riski: 'while True' içinde break, return veya raise yok.",
+        "one_iteration_loop": "Döngü ilk turda koşulsuz çıkıyor (hiçbir dal döngü başına geri dönmüyor).",
         "finally_override": "'finally' bloğu içindeki '{kind}' aktif istisnaları sessizce yutar ve dönüş değerini ezer.",
         "mutable_default": "Değiştirilebilir varsayılan argüman ({expr}): çağrılar arasında aynı nesne paylaşılır.",
+        "quadratic_loop": "Döngü içinde tekrarlı doğrusal işlem ({expr}). {hint}",
         "deep_nesting": "Derin iç içe dallanma (derinlik {d} >= 4).",
         "high_complexity": "Yüksek siklomatik karmaşıklık (CC = {cc} >= 10).",
     },
@@ -630,6 +639,9 @@ class _CFGBuilder:
             self._loop_stack.pop()
             for tid, _ in body_tails:
                 self._add_edge(tid, loop_id, kind="loop_back", label="next")
+            has_back_edge = any(e["kind"] == "loop_back" and e["to"] == loop_id for e in self.edges)
+            if not has_back_edge and not _has_yield(stmt.body) and not _is_intentional_first_item_loop(stmt):
+                self._emit_finding("warn", "ONE_ITERATION_LOOP", sline, self.t["one_iteration_loop"], loop_id)
             if stmt.orelse:
                 else_tails = self._process_block(stmt.orelse, [(loop_id, "false")], depth + 1)
                 return else_tails + break_tails
@@ -648,6 +660,9 @@ class _CFGBuilder:
             self._loop_stack.pop()
             for tid, _ in body_tails:
                 self._add_edge(tid, loop_id, kind="loop_back", label="loop")
+            has_back_edge = any(e["kind"] == "loop_back" and e["to"] == loop_id for e in self.edges)
+            if not has_back_edge and not _is_always_false(stmt.test) and not _has_yield(stmt.body):
+                self._emit_finding("warn", "ONE_ITERATION_LOOP", sline, self.t["one_iteration_loop"], loop_id)
             if always_true:
                 return break_tails
             if stmt.orelse:
@@ -773,6 +788,67 @@ class _CFGBuilder:
         return [(nid, "normal")]
 
 
+def _is_intentional_first_item_loop(stmt: ast.stmt) -> bool:
+    """Allow idiomatic 1-statement ``for x in it: return x`` / ``break`` first-item extractors."""
+    if not isinstance(stmt, (ast.For, ast.AsyncFor)) or len(stmt.body) != 1:
+        return False
+    return isinstance(stmt.body[0], (ast.Return, ast.Break, ast.Raise))
+
+
+def _best_cfg_node_id(nodes: list[dict[str, Any]], line: int) -> str:
+    best_id = str(nodes[0]["id"]) if nodes else "n1"
+    best_span = 10**9
+    for node in nodes:
+        n_lo = int(node.get("line") or 0)
+        n_hi = int(node.get("end_line") or n_lo)
+        if n_lo <= line <= n_hi and node.get("kind") not in ("start", "end"):
+            span = n_hi - n_lo
+            if span <= best_span:
+                best_span = span
+                best_id = str(node["id"])
+    return best_id
+
+
+def _site_hits_iterated_param(site: LoopCallSite, callee_prof: FunctionLoopProfile) -> bool:
+    if any(pos in callee_prof.iterated_param_positions for pos in site.outer_collection_positions):
+        return True
+    return any(kw in callee_prof.iterated_param_names for kw in site.outer_collection_keywords)
+
+
+def _append_quadratic_finding(fn_dict: dict[str, Any], trap: QuadraticTrap, lang: str) -> bool:
+    existing = fn_dict.setdefault("findings", [])
+    if any(
+        f.get("code") == "QUADRATIC_LOOP_RISK"
+        and (
+            (trap.callee and f.get("callee") == trap.callee)
+            or (
+                f.get("line") == trap.line
+                and (f.get("trap_kind") == trap.trap_kind or f.get("trap_kind") != "cross_fn_linear_call")
+            )
+        )
+        for f in existing
+    ):
+        return False
+    eff_lang = lang if lang in TEXT else "en"
+    t = TEXT[eff_lang]
+    impact_t = HUMAN_IMPACT[eff_lang]
+    entry: dict[str, Any] = {
+        "severity": "warn",
+        "code": "QUADRATIC_LOOP_RISK",
+        "category": "maintainability",
+        "line": trap.line,
+        "message": t["quadratic_loop"].format(expr=trap.expr, hint=trap.hint),
+        "human_impact": impact_t.get("QUADRATIC_LOOP_RISK", ""),
+        "node_id": _best_cfg_node_id(fn_dict.get("nodes") or [], trap.line),
+        "trap_kind": trap.trap_kind,
+        "hint": trap.hint,
+    }
+    if trap.callee:
+        entry["callee"] = trap.callee
+    existing.append(entry)
+    return True
+
+
 def _collect_functions(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
     found: list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]] = []
 
@@ -790,18 +866,25 @@ def _collect_functions(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | as
     return found
 
 
-def analyze_python_source(source: str, filename: str = "<string>",
-                          func_name: str | None = None, lang: str = "en") -> dict[str, Any]:
+def analyze_python_source(
+    source: str,
+    filename: str = "<string>",
+    func_name: str | None = None,
+    lang: str = "en",
+    *,
+    _out_profiles: dict[str, FunctionLoopProfile] | None = None,
+) -> dict[str, Any]:
     """Parse Python source into Visustin-style CFGs + static bug-risk findings."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", SyntaxWarning)
         tree = ast.parse(source, filename=filename)
     source_lines = source.splitlines()
-    funcs = _collect_functions(tree)
+    all_funcs = _collect_functions(tree)
+    funcs = all_funcs
 
     if func_name:
         matched = [
-            (n, fn) for n, fn in funcs
+            (n, fn) for n, fn in all_funcs
             if n == func_name or n.endswith("." + func_name) or fn.name == func_name
         ]
         if not matched:
@@ -810,9 +893,44 @@ def analyze_python_source(source: str, filename: str = "<string>",
 
     analyzed: list[dict[str, Any]] = []
     if funcs:
+        all_profiles: dict[str, FunctionLoopProfile] = {}
+        short_to_full: dict[str, list[str]] = defaultdict(list)
+        for full_name, fn_node in all_funcs:
+            prof = analyze_function_loops(fn_node)
+            all_profiles[full_name] = prof
+            short_to_full[fn_node.name].append(full_name)
+            if _out_profiles is not None:
+                _out_profiles[full_name] = prof
+
         for full_name, fn in funcs:
             end_line = getattr(fn, "end_lineno", fn.lineno) or fn.lineno
-            analyzed.append(_CFGBuilder(lang=lang).build_function(fn, full_name, fn.lineno, end_line))
+            fn_dict = _CFGBuilder(lang=lang).build_function(fn, full_name, fn.lineno, end_line)
+            prof = all_profiles[full_name]
+            for trap in prof.traps:
+                _append_quadratic_finding(fn_dict, trap, lang)
+            cls_prefix = full_name.rsplit(".", 1)[0] if "." in full_name else ""
+            for site in prof.loop_calls:
+                cand_names = short_to_full.get(site.callee_name) or []
+                target_full = ""
+                if cls_prefix and f"{cls_prefix}.{site.callee_name}" in all_profiles:
+                    target_full = f"{cls_prefix}.{site.callee_name}"
+                elif len(cand_names) == 1:
+                    target_full = cand_names[0]
+                if target_full and target_full != full_name:
+                    callee_prof = all_profiles[target_full]
+                    if _site_hits_iterated_param(site, callee_prof):
+                        _append_quadratic_finding(
+                            fn_dict,
+                            QuadraticTrap(
+                                line=site.line,
+                                trap_kind="cross_fn_linear_call",
+                                expr=site.expr,
+                                hint=f"Precompute or index '{target_full}' outside the loop.",
+                                callee=f"{filename}::{target_full}",
+                            ),
+                            lang,
+                        )
+            analyzed.append(fn_dict)
         # Sort genuine bug-risk candidates ahead of pure complexity/nesting hotspots
         analyzed.sort(key=lambda f: (-_bug_risk_count(f["findings"]), -len(f["findings"]), -f["complexity"], f["line"]))
     else:
@@ -1139,6 +1257,130 @@ def _build_file_queue_and_functions(
     return shown_functions, file_queue
 
 
+def _parse_project_py_files(
+    root: Path,
+    rel_files: list[str],
+    lang: str,
+) -> tuple[list[tuple[str, list[str], list[dict[str, Any]]]], dict[str, FunctionLoopProfile], dict[str, dict[str, Any]]]:
+    parsed_files: list[tuple[str, list[str], list[dict[str, Any]]]] = []
+    profiles_by_sid: dict[str, FunctionLoopProfile] = {}
+    fn_by_sid: dict[str, dict[str, Any]] = {}
+    for rel in rel_files:
+        if not rel.lower().endswith((".py", ".pyw")):
+            continue
+        file_profiles: dict[str, FunctionLoopProfile] = {}
+        try:
+            source = (root / rel).read_text(encoding="utf-8", errors="ignore")
+            data = analyze_python_source(source, filename=rel, lang=lang, _out_profiles=file_profiles)
+        except (OSError, SyntaxError, RecursionError, ValueError):
+            continue
+        parsed_files.append((rel, data["source_lines"], data["functions"]))
+        for fn in data["functions"]:
+            sid = f"{rel}::{fn['name']}"
+            fn_by_sid[sid] = fn
+            if fn["name"] in file_profiles:
+                profiles_by_sid[sid] = file_profiles[fn["name"]]
+    return parsed_files, profiles_by_sid, fn_by_sid
+
+
+def _propagate_callee_quadratic_edges(
+    callee_sid: str,
+    callee_prof: FunctionLoopProfile,
+    c_edges: list[Any],
+    profiles_by_sid: dict[str, FunctionLoopProfile],
+    fn_by_sid: dict[str, dict[str, Any]],
+    lang: str,
+) -> None:
+    callee_file = callee_sid.split("::", 1)[0]
+    for c_edge in c_edges:
+        if not isinstance(c_edge, dict) or c_edge.get("confidence") == "ambiguous":
+            continue
+        c_file = str(c_edge.get("file") or "")
+        c_name = str(c_edge.get("caller") or "")
+        c_line = int(c_edge.get("line") or 0)
+        if not c_file or not c_name or c_file == callee_file:
+            continue
+        caller_sid = f"{c_file}::{c_name}"
+        caller_prof = profiles_by_sid.get(caller_sid)
+        caller_fn = fn_by_sid.get(caller_sid)
+        if caller_prof is None or caller_fn is None:
+            continue
+        for site in caller_prof.loop_calls:
+            if site.line == c_line and _site_hits_iterated_param(site, callee_prof):
+                _append_quadratic_finding(
+                    caller_fn,
+                    QuadraticTrap(
+                        line=site.line,
+                        trap_kind="cross_fn_linear_call",
+                        expr=site.expr,
+                        hint=f"Precompute or index '{callee_sid}' outside the loop.",
+                        callee=callee_sid,
+                    ),
+                    lang,
+                )
+
+
+def _propagate_cross_file_quadratic_calls(
+    profiles_by_sid: dict[str, FunctionLoopProfile],
+    fn_by_sid: dict[str, dict[str, Any]],
+    callers_by_id: dict[str, Any],
+    lang: str,
+) -> None:
+    if not callers_by_id:
+        return
+    for callee_sid, callee_prof in profiles_by_sid.items():
+        if callee_prof.iterated_param_positions or callee_prof.iterated_param_names:
+            c_edges = callers_by_id.get(callee_sid) or []
+            if c_edges:
+                _propagate_callee_quadratic_edges(callee_sid, callee_prof, c_edges, profiles_by_sid, fn_by_sid, lang)
+
+
+def _lookup_fn_callers(
+    sid: str,
+    fn_name: str,
+    callers_by_id: dict[str, Any],
+    callers_by_name: dict[str, Any],
+    has_id_index: bool,
+) -> list[Any]:
+    if "." in fn_name:
+        return callers_by_id.get(sid) or ([] if has_id_index else (callers_by_name.get(fn_name) or []))
+    return callers_by_id.get(sid) or callers_by_name.get(fn_name) or []
+
+
+def _build_finding_record(f: dict[str, Any], fn: dict[str, Any], rel: str, sid: str) -> dict[str, Any]:
+    code = f["code"]
+    rec: dict[str, Any] = {
+        "severity": f["severity"],
+        "code": code,
+        "category": f.get("category") or ("maintainability" if code in MAINTAINABILITY_CODES else "bug_risk"),
+        "file": rel,
+        "line": f["line"],
+        "function": fn["name"],
+        "symbol_id": sid,
+        "fn_line": fn["line"],
+        "fn_end": fn["end_line"],
+        "fn_loc": fn["loc"],
+        "complexity": fn["complexity"],
+        "max_depth": fn["max_depth"],
+        "cc_x_depth": fn["cc_x_depth"],
+        "refactor_tier": fn["refactor_tier"],
+        "human_impact": f.get("human_impact", ""),
+    }
+    if "try_line" in f:
+        rec["try_line"] = int(f.get("try_line") or fn["line"])
+        rec["try_end_line"] = int(f.get("try_end_line") or f["line"])
+    if code == "SWALLOWED_EXCEPTION":
+        rec["risk_tier"] = f.get("risk_tier", "medium")
+        rec["handler_type"] = f.get("handler_type", "Exception")
+        rec["wrapped_calls"] = list(f.get("wrapped_calls") or [])
+        rec["has_state_write"] = bool(f.get("has_state_write"))
+    elif code == "QUADRATIC_LOOP_RISK":
+        for key in ("trap_kind", "hint", "callee"):
+            if f.get(key):
+                rec[key] = str(f[key])
+    return rec
+
+
 def analyze_project(
     root: Path,
     rel_files: list[str],
@@ -1184,58 +1426,24 @@ def analyze_project(
     callers_by_id = (graph_data or {}).get("callers_by_id") or {}
     callers_by_name = (graph_data or {}).get("callers") or {}
 
-    for rel in rel_files:
-        if not rel.lower().endswith((".py", ".pyw")):
-            continue
-        p = root / rel
-        try:
-            source = p.read_text(encoding="utf-8", errors="ignore")
-            data = analyze_python_source(source, filename=rel, lang=lang)
-        except (OSError, SyntaxError, RecursionError, ValueError):
-            continue
-        src_lines = data["source_lines"]
+    parsed_files, profiles_by_sid, fn_by_sid = _parse_project_py_files(root, rel_files, lang)
+    _propagate_cross_file_quadratic_calls(profiles_by_sid, fn_by_sid, callers_by_id, lang)
+
+    for rel, src_lines, fn_list in parsed_files:
         f_fan = len(direct_deps.get(rel, set()))
         f_role = _classify_role(rel, f_fan, max_sym_fan_map.get(rel, 0), hub_t, sym_hub_t)
-        for fn in data["functions"]:
+        for fn in fn_list:
             if fn["name"] == "<module>" and not fn["findings"] and fn["complexity"] <= 1:
                 continue
             total_functions += 1
             fn_total_by_file[rel] += 1
             sid = f"{rel}::{fn['name']}"
-            if "." in fn["name"]:
-                raw_callers = callers_by_id.get(sid) or ([] if has_id_index else (callers_by_name.get(fn["name"]) or []))
-            else:
-                raw_callers = callers_by_id.get(sid) or callers_by_name.get(fn["name"]) or []
+            raw_callers = _lookup_fn_callers(sid, fn["name"], callers_by_id, callers_by_name, has_id_index)
             sym_fan = len(raw_callers)
             if fn["findings"]:
                 flagged_functions += 1
                 for f in fn["findings"]:
-                    rec: dict[str, Any] = {
-                        "severity": f["severity"],
-                        "code": f["code"],
-                        "category": f.get("category") or ("maintainability" if f["code"] in MAINTAINABILITY_CODES else "bug_risk"),
-                        "file": rel,
-                        "line": f["line"],
-                        "function": fn["name"],
-                        "symbol_id": sid,
-                        "fn_line": fn["line"],
-                        "fn_end": fn["end_line"],
-                        "fn_loc": fn["loc"],
-                        "complexity": fn["complexity"],
-                        "max_depth": fn["max_depth"],
-                        "cc_x_depth": fn["cc_x_depth"],
-                        "refactor_tier": fn["refactor_tier"],
-                        "human_impact": f.get("human_impact", ""),
-                    }
-                    if "try_line" in f:
-                        rec["try_line"] = int(f.get("try_line") or fn["line"])
-                        rec["try_end_line"] = int(f.get("try_end_line") or f["line"])
-                    if f["code"] == "SWALLOWED_EXCEPTION":
-                        rec["risk_tier"] = f.get("risk_tier", "medium")
-                        rec["handler_type"] = f.get("handler_type", "Exception")
-                        rec["wrapped_calls"] = list(f.get("wrapped_calls") or [])
-                        rec["has_state_write"] = bool(f.get("has_state_write"))
-                    findings.append(rec)
+                    findings.append(_build_finding_record(f, fn, rel, sid))
             if fn["refactor_tier"] and fn["name"] != "<module>":
                 all_refactor_candidates.append({
                     "file": rel,

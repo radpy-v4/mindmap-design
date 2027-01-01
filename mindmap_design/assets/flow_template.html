@@ -918,10 +918,12 @@
         impact_by_code: {
           UNREACHABLE_CODE: "This step sits after an exit and never executes in actual runs.",
           INFINITE_LOOP_RISK: "Loop has no visible exit condition and may freeze the process.",
+          ONE_ITERATION_LOOP: "This loop exits on its very first item and never checks the remaining items.",
           FINALLY_OVERRIDES_EXIT: "Cleanup block overrides the outcome and silently discards active errors.",
           SWALLOWED_EXCEPTION: "If an error occurs here, execution does not stop — it hides the failure and continues.",
           INCONSISTENT_RETURN: "Some conditions return data while others silently fall through empty (None).",
           MUTABLE_DEFAULT_ARG: "Default collection is shared across calls and may leak state between operations.",
+          QUADRATIC_LOOP_RISK: "Repeatedly scans or shifts a growing list inside a loop; can noticeably slow down as data grows.",
           DEEP_NESTING: "Many conditions are nested inside each other; edge cases are harder to verify.",
           HIGH_COMPLEXITY: "High number of decision branches packed into a single step.",
         },
@@ -979,10 +981,12 @@
         impact_by_code: {
           UNREACHABLE_CODE: "Bu adım bir çıkışın arkasında kaldığı için gerçek çalışmada hiç devreye girmez.",
           INFINITE_LOOP_RISK: "Döngünün görünür bir çıkış koşulu yok; işlemi kilitleyebilir.",
+          ONE_ITERATION_LOOP: "Bu döngü daha ilk öğede işlemden çıkıyor; listedeki kalan öğelere hiç bakmaz.",
           FINALLY_OVERRIDES_EXIT: "Temizlik (finally) bloğu önceki sonucu ezer ve oluşmuş hataları sessizce yok sayar.",
           SWALLOWED_EXCEPTION: "Bu adımda hata çıkarsa sistem durmaz; hatayı gizleyip sonraki adıma devam eder.",
           INCONSISTENT_RETURN: "Bazı durumlar veri dönerken bazı durumlar sessizce boş (None) döner.",
           MUTABLE_DEFAULT_ARG: "Varsayılan koleksiyon çağrılar arasında ortak kullanılır; önceki işlemin verisi sızabilir.",
+          QUADRATIC_LOOP_RISK: "Döngü içinde büyüyen bir listeyi her adımda baştan tarıyor veya kaydırıyor; veri arttığında sistemi ciddi yavaşlatabilir.",
           DEEP_NESTING: "Çok sayıda koşul birbiri içine geçmiş; kenar durumların doğrulanması zorlaşır.",
           HIGH_COMPLEXITY: "Tek adımda çok fazla karar dalı toplanmış.",
         },
@@ -2270,7 +2274,10 @@
       ];
       if (fn.findings.length) {
         lines.push("Static Risk Flags:");
-        fn.findings.forEach(f => lines.push(`- L${f.line} [${f.code}]: ${f.message}`));
+        fn.findings.forEach(f => {
+          const calleeNote = f.callee ? ` [callee=${f.callee}]` : "";
+          lines.push(`- L${f.line} [${f.code}]${calleeNote}: ${f.message}`);
+        });
       }
       lines.push("Source Code:", "```python", srcSlice, "```");
       return lines.join("\n");

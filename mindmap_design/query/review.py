@@ -304,6 +304,12 @@ def query_review_context(
                             entry_f["risk_tier"] = fl["risk_tier"]
                         if fl.get("wrapped_calls"):
                             entry_f["wrapped_calls"] = list(fl["wrapped_calls"])
+                        if fl.get("trap_kind"):
+                            entry_f["trap_kind"] = fl["trap_kind"]
+                        if fl.get("hint"):
+                            entry_f["hint"] = fl["hint"]
+                        if fl.get("callee"):
+                            entry_f["callee"] = fl["callee"]
                         sym_findings.append(entry_f)
 
         items.append({
@@ -402,12 +408,16 @@ def format_review_context(result: dict[str, Any]) -> str:
             extras: list[str] = []
             if f.get("risk_tier"):
                 extras.append(f"risk={f['risk_tier']}")
+            if f.get("trap_kind"):
+                extras.append(f"trap={f['trap_kind']}")
             if f.get("fn_loc"):
                 extras.append(f"D={f.get('max_depth', 0)}")
                 extras.append(f"LOC={f['fn_loc']}")
             wcalls = [str(w) for w in list(f.get("wrapped_calls") or [])[:3]]
             if wcalls:
                 extras.append(f"try -> {', '.join(wcalls)}")
+            if f.get("hint"):
+                extras.append(f"hint={f['hint']}")
             extra_txt = f" [{', '.join(extras)}]" if extras else ""
             lines.append(
                 f"  [{f.get('severity', 'warn')}] {f.get('code')} @ L{f.get('line')} "

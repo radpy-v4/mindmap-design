@@ -10,6 +10,7 @@
         "mindmap_design/scanner.py",
         "mindmap_design/modules.py",
         "mindmap_design/flow.py",
+        "mindmap_design/complexity.py",
         "mindmap_design/remediation.py",
         "mindmap_design/docs.py",
         "mindmap_design/outline.py",

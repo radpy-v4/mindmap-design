@@ -45,9 +45,9 @@ Tarayıcıda `mindmap-out/index.html` dosyasını açın (`1` Mimari Harita · `
 | :-- | :-- |
 | `index.html` | 3 sekmeli çevrimdışı stüdyo (`1` Mimari · `2` Akış · `3` Rapor), `açıklanan / toplam` rozeti, `Ctrl+K`/kısayollar ve Koyu/Açık tema |
 | `architecture.html` | Katmanlı modüller (`80+` kümeleme), SQL/API köprüleri, `▶️ Mevcut Akış`, *Düzeltme Sırası* turu ve Tanı Modu |
-| `mindmap flow <dosya.py>` | 3 panelli Akış Haritası (`Çekirdek→UI` kuyruğu, Visustin CFG, `KK×Derinlik×Satır` matrisi, AI kararları, senkron kod) |
+| `mindmap flow <dosya.py>` | 3 panelli Akış Haritası (`Çekirdek→UI` kuyruğu, Visustin CFG, `ONE_ITERATION_LOOP` & `QUADRATIC_LOOP_RISK` döngü kontrolleri, `KK×Derinlik×Satır` matrisi, AI kararları, senkron kod) |
 | `audit_report.md` / `.html` | Kapsam muhasebesi, `--plan` dalgaları, yan etki gölgeleri, Eski/Yeni farkları ve refaktör matrisi |
-| `static_findings.md` / `.json` | Sayfalı MCP incelemesi için tüm statik risk adayları, döngüler ve kural ihlalleri |
+| `static_findings.md` / `.json` | Sayfalı MCP incelemesi için tüm statik risk ve döngü darboğazı adayları (hazır düzeltme `hint` ipuçlarıyla), döngüler ve kural ihlalleri |
 | `mindmap.html` / `mindmap.md` | İsteğe bağlı kavram/sembol ağacı (`--mindmap`, `mindmap render`, `mindmap merge`) |
 
 Desteklenen diller: **Python-öncelikli** (AST, CFG, MCP akışı), JavaScript/TypeScript (regex sembol/rota), Go, Java, Kotlin, C#, Rust, PHP, Ruby (hafif haritalama) ve SQL `CREATE TABLE` bağlantıları.
